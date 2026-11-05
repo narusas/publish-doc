@@ -1483,6 +1483,7 @@ MDN은 태스크 큐를 하나처럼 적는다. 표준은 큐가 여럿이고 �
 - 페인트는 그리기 목록을 만드는 일과 픽셀을 채우는 일로 나뉜다. 픽셀을 채우는 쪽이 래스터다.
 - Chrome에서 메인 스레드는 그리기 목록까지 만들어 컴포지터 스레드로 넘기고, 래스터는 메인 스레드 밖에서 한다.
 - 레이어는 타일로 나뉘어 래스터되고, 뷰포트와 그 근처가 먼저 처리될 수 있다.
+- 레이어가 이미 래스터되어 있으면 스크롤 때 새 프레임을 합성하기만 하면 된다는 설명은 2018년 글의 것이다. 연도를 밝히고 쓴다.
 - 2021년 Chromium 문서는 GPU로 래스터하고 그리는 일을 Viz 프로세스에 둔다. 이 구조는 Chrome 기준이고 날짜를 함께 쓴다.
 
 **쓰지 않는다**: "래스터 스레드"를 현행 구조로 쓰는 것. web.dev 2020년 글의 "software rasterizers" 문장. 타일 크기.
@@ -1603,6 +1604,22 @@ V9에 더한다.
 - Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있어서 메인 스레드가 바빠도 진행될 수 있다. 입력 이벤트 핸들러가 걸린 영역은 메인 스레드를 기다릴 수 있고, `passive: true`는 그 대기를 없앤다.
 - D7의 측정값은 입력 지연 쪽이다. INP 전체가 아니다.
 
+**실측 기록** (1차 출처가 아니다. 본문에 쓰지 않고 D7의 구현 근거로만 둔다)
+
+Chromium 156 headless, 메인 스레드 1500ms 점유, `Input.synthesizeScrollGesture`를 점유 중에 보내고 트레이스의 시각을 점유 시작 기준으로 읽었다. 첫 합성 제스처는 렌더러 초기화 때문에 점유가 끝나야 시작되어서, 점유 전에 제스처를 먼저 한 번 보낸 뒤 쟀다.
+
+| 상자 | `ScrollBegin` | `FindScrollTargetOnMainThread` | 첫 `ScrollUpdate` |
+|---|---|---|---|
+| 모서리 없음, 클립 없음 | +272ms | 없음 | +272ms, 컴포지터 스레드 |
+| 상자에 `border-radius` | +273ms | +1501ms | +1501ms |
+| 부모가 둥근 `overflow: hidden` | +269ms | +1501ms | +1501ms |
+
+| D7 상자, radius와 데모 클립만 제거 | +274ms | +1500ms | +1501ms |
+
+튜토리얼 안에서는 radius와 클립을 없애도 대상 찾기가 남았다. 상자에 `isolation: isolate`를 더하면 DPR 1, 2 모두에서 사라졌다. `contain: paint`, `will-change: transform`, `translateZ(0)`도 사라졌고 `will-change: scroll-position`은 남았다. `isolation`만으로는 부족하고 radius 제거, 데모의 `overflow` 해제와 셋이 함께 있어야 점유 중 스크롤 테스트가 통과했다. 왜 이 조합인지는 밝히지 못했다. 개별 형제 요소를 지워도 원인이 드러나지 않았다.
+
+D7은 이 셋을 쓴다. 레이어를 강제하지 않는 `isolation`을 골랐다. 이 동작은 Chromium 구현의 세부이고 버전에 따라 다를 수 있다. 합성 제스처로 쟀고 운영체제 수준의 입력으로는 재지 않았다.
+
 **쓰지 않는다**: "Non-Fast Scrollable Region"을 현행 용어로 쓰는 것(2018). "스크롤은 메인 스레드와 무관하다"는 단정.
 
 ---
@@ -1618,6 +1635,12 @@ V9에 더한다.
 > "While the previous example uses the offsetHeight property, there are many properties to be aware of that can trigger forced synchronous layout."
 >
 > "Because of this, you should always batch your style reads and do them first (where the browser can use the previous frame's layout values) and then do any writes:"
+>
+> "Schedule our function to run at the start of the frame:"
+>
+> "Things get problematic if you've changed the styles of the box before you ask for its height:"
+>
+> "For the most part you shouldn't need to apply styles and then query values; using the last frame's values should be sufficient."
 >
 > "Running the style calculations and layout synchronously and earlier than the browser would like are potential bottlenecks, and not something you will typically want to do."
 >
@@ -1648,6 +1671,7 @@ V9에 더한다.
 - 스크립트가 도는 동안 앞 프레임의 레이아웃 값은 그대로 읽을 수 있다. 값을 바꾼 뒤 기하 속성을 읽으면 브라우저가 그 자리에서 스타일과 레이아웃을 돌린다.
 - 이것이 강제 동기 레이아웃이고, 짧은 간격으로 되풀이되면 레이아웃 스래싱이다.
 - 고치는 법은 읽기를 먼저 모으고 쓰기를 그 뒤에 하는 것이다.
+- web.dev의 `logBoxHeight` 예는 rAF로 프레임 첫머리에 도는 함수다. 그 안에서도 스타일을 바꾼 뒤 읽으면 문제가 된다. 프레임 첫머리에 읽기만 하면 앞 프레임의 값을 쓴다. 대개는 그 값으로 충분하다.
 - 읽기 자체가 비싼 것이 아니다. 바꾼 뒤의 읽기다.
 - 속성 목록은 "Chrome 기준 비공식 목록"이라고 밝히고 일부만 든다. `getComputedStyle`은 조건부다.
 - Chrome의 Forced reflow 인사이트는 30ms를 넘는 강제 리플로우가 없어야 통과한다. 이 값은 그 인사이트의 기준이다.

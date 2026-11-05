@@ -1407,6 +1407,52 @@ def test_busy_scroll_box_has_no_listeners_in_the_way(src):
     assert "scrollBox.addEventListener" not in src
 
 
+@pytest.mark.parametrize('dpr', [1, 2])
+def test_d7_box_scrolls_off_the_main_thread_during_a_block(chromium, tmp_path, dpr):
+    """둥근 클립 안의 상자는 스크롤 시작이 메인 스레드를 기다렸다. 대비가 실제로 성립하는지 트레이스로 본다.
+    첫 합성 제스처는 렌더러 초기화를 기다리므로 점유 전에 한 번 보낸다."""
+    ctx = chromium.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=dpr)
+    pg = ctx.new_page()
+    pg.goto(DOC)
+    pg.wait_for_timeout(300)
+    pg.locator('#busyScroll').scroll_into_view_if_needed()
+    pg.wait_for_timeout(300)
+    box = pg.locator('#busyScroll').bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    pg.mouse.move(x, y)
+    cdp = ctx.new_cdp_session(pg)
+
+    def gesture(dist):
+        cdp.send('Input.synthesizeScrollGesture', {'x': x, 'y': y, 'yDistance': dist, 'speed': 1200,
+                                                   'gestureSourceType': 'mouse'})
+    gesture(-60)
+    pg.wait_for_timeout(300)
+    gesture(60)
+    pg.wait_for_timeout(300)
+    path = str(tmp_path / 'scroll.json')
+    chromium.start_tracing(page=pg, path=path, categories=['devtools.timeline', 'input', 'cc'])
+    pg.wait_for_timeout(200)
+    pg.evaluate('setTimeout(() => Busy.run(1000), 100)')
+    pg.wait_for_timeout(350)
+    gesture(-200)
+    pg.wait_for_timeout(1200)
+    chromium.stop_tracing()
+    ctx.close()
+    with open(path, encoding='utf-8') as fh:
+        events = json.load(fh)['traceEvents']
+    names = {e['tid']: e['args']['name'] for e in events
+             if e.get('name') == 'thread_name' and e.get('ph') == 'M'}
+    block = max((e for e in events if e.get('name') == 'FunctionCall' and e.get('ph') == 'X'),
+                key=lambda e: e.get('dur', 0))
+    assert block['dur'] >= 900000
+    start, end = block['ts'], block['ts'] + block['dur']
+    updates = [e for e in events if e.get('name') == 'InputHandler::ScrollUpdate']
+    inside = [e for e in updates if start <= e['ts'] <= end]
+    assert inside, 'ScrollUpdate 가 점유 안에 없다'
+    assert {names.get(e['tid']) for e in inside} == {'Compositor'}
+    assert not [e for e in events if e.get('name') == 'WidgetInputHandlerManager::FindScrollTargetOnMainThread']
+
+
 # --- D8 · 스래싱 측정 ---------------------------------------------------------
 
 def test_thrash_counts_forced_layouts(browser):
@@ -1438,6 +1484,53 @@ def test_thrash_counts_match_real_layouts(chromium, tmp_path):
     assert reported == {'interleaved': 40, 'batched': 1}
     assert 40 <= got['interleaved'] <= 43, got
     assert 1 <= got['batched'] <= 3, got
+
+
+def test_thrash_writes_are_real_after_a_longer_run(chromium, tmp_path):
+    """앞선 긴 실행이 행을 목표 폭에 남겨 두면 쓰기가 값을 바꾸지 않아 Layout 이 돌지 않는다."""
+    ctx = chromium.new_context()
+    pg = ctx.new_page()
+    pg.goto(DOC)
+    pg.wait_for_timeout(300)
+    seen = []
+    for i, count in enumerate([300, 100, 300]):
+        path = str(tmp_path / ('seq%d.json' % i))
+        chromium.start_tracing(page=pg, path=path, categories=['devtools.timeline'])
+        forced = pg.evaluate("n => Thrash.run('interleaved', n).forcedLayouts", count)
+        chromium.stop_tracing()
+        with open(path, encoding='utf-8') as fh:
+            events = json.load(fh)['traceEvents']
+        seen.append((count, forced, sum(1 for e in events if e.get('name') == 'Layout')))
+    ctx.close()
+    for count, forced, layouts in seen:
+        assert forced == count, seen
+        assert count <= layouts <= count + 3, seen
+
+
+def test_thrash_capped_run_leaves_the_next_run_honest(chromium, tmp_path):
+    """상한에서 끊긴 실행은 행의 폭을 섞어 둔다. 그 뒤의 실행도 쓰기마다 값이 바뀌어야 한다."""
+    ctx = chromium.new_context()
+    pg = ctx.new_page()
+    pg.goto(DOC)
+    pg.wait_for_timeout(300)
+    pg.evaluate("""() => {
+        Thrash.run('batched', 200);
+        const real = performance.now.bind(performance);
+        let fake = real();
+        performance.now = () => (fake += 30);
+        const r = Thrash.run('interleaved', 200);
+        performance.now = real;
+        if(!r.capped) throw new Error('not capped');
+    }""")
+    path = str(tmp_path / 'after-cap.json')
+    chromium.start_tracing(page=pg, path=path, categories=['devtools.timeline'])
+    forced = pg.evaluate("Thrash.run('interleaved', 200).forcedLayouts")
+    chromium.stop_tracing()
+    with open(path, encoding='utf-8') as fh:
+        layouts = sum(1 for e in json.load(fh)['traceEvents'] if e.get('name') == 'Layout')
+    ctx.close()
+    assert forced == 200
+    assert 200 <= layouts <= 203, layouts
 
 
 def test_thrash_stops_at_the_time_cap(browser):

@@ -295,6 +295,24 @@ def test_measured_demos_are_not_model_values(sections):
         assert 'data-model="1"' not in sections[cid]
 
 
+def test_d7_does_not_claim_a_scroll_distance(sections):
+    """끝난 뒤에 읽는 거리는 점유 중의 스크롤과 점유 뒤의 스크롤을 가르지 못한다."""
+    body = sections['mainthread']
+    assert '스크롤된 거리' not in text_of(body)
+    assert 'data-k="scroll"' not in body
+
+
+def test_d7_tells_readers_which_duration_to_use_for_scrolling(sections):
+    body = sections['mainthread']
+    text = text_of(div_body(body, body.index('>', body.index('id="busyDemo"')) + 1))
+    assert '스크롤을 확인하려면 1000ms를 고르고' in text
+
+
+@pytest.mark.parametrize('claim', ['탭을 비운 만큼 어긋납니다', '이쪽 비용도 함께 늘어납니다'])
+def test_late_chapters_keep_review_softenings(sections, claim):
+    assert [c for c in PART3_LATE if claim in text_of(sections[c])] == []
+
+
 def test_d6_states_the_compositor_condition(sections):
     body = sections['pipeline']
     text = text_of(div_body(body, body.index('>', body.index('id="pipeDemo"')) + 1))
@@ -302,7 +320,9 @@ def test_d6_states_the_compositor_condition(sections):
 
 
 @pytest.mark.parametrize('claim', ['컴포지터에서만', '컴포지터만', '항상 컴포지터', '언제나 컴포지터',
-                                   '메인 스레드와 무관', '공짜로 돈다', 'GPU가 공짜'])
+                                   '메인 스레드와 무관', '공짜로 돈다', 'GPU가 공짜',
+                                   '컴포지터 쪽 슬라이드', '컴포지터가 돌렸', '컴포지터가 처리했',
+                                   '컴포지터에서 돌았', '컴포지터에서 처리됩니다', '컴포지터가 돌립니다'])
 def test_compositor_claims_stay_conditional(sections, claim):
     assert [c for c in PART3_LATE if claim in text_of(sections[c])] == []
 

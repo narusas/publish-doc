@@ -382,8 +382,11 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
 .pl-track{position:relative; height:120px; border-radius:var(--radius-sm); background:var(--bg); border:1px solid var(--border); overflow:hidden}
 .pl-box{position:absolute; top:0; left:12px; padding:4px 12px; border-radius:6px; background:var(--accent); color:#06121c; font-size:12.5px; font-weight:700}
 
-/* D7 스크롤 대비 상자. 입력 핸들러를 붙이지 않는다. */
-.bz-scroll{height:96px; margin:10px 0 0; padding:0 12px; overflow-y:auto; border-radius:var(--radius-sm);
+/* D7 스크롤 대비 상자. 입력 핸들러를 붙이지 않는다.
+   Chromium 156 트레이스에서 스크롤 시작이 메인 스레드의 대상 찾기를 기다리면 점유 중에 상자가 움직이지 않았다.
+   radius 없음, 데모의 overflow 해제, isolation 셋이 다 있어야 기다리지 않는다. 사실 노트 V31의 실측 기록을 본다. */
+#busyDemo{overflow:visible}
+.bz-scroll{height:96px; margin:10px 0 0; padding:0 12px; overflow-y:auto; isolation:isolate;
   background:var(--bg); border:1px solid var(--border); font-size:13px}
 .bz-scroll p{margin:6px 0}
 
@@ -1158,8 +1161,8 @@ slide.style.transform = 'translateX(' + x + 'px)';</code></pre>
       <span class="term" data-t="래스터">래스터</span>라고 합니다. Chrome에서 메인 스레드는 그리기 목록까지 만들어 컴포지터
       스레드로 넘기고, 래스터는 메인 스레드 밖에서 합니다.</p>
 
-      <p>페이지를 레이어로 나눠 따로 래스터해 두면 쓸모가 생깁니다. 스크롤이 일어나도 레이어는 이미 래스터되어 있으니 새 프레임을
-      합성하기만 하면 됩니다. 레이어 하나가 페이지 길이만큼 클 수도 있어서, 컴포지터는 레이어를
+      <p>페이지를 레이어로 나눠 따로 래스터해 두면 쓸모가 생깁니다. Chrome 팀의 2018년 글은 레이어가 이미 래스터되어 있으면 스크롤 때 새 프레임을
+      합성하기만 하면 된다고 설명합니다. 레이어 하나가 페이지 길이만큼 클 수도 있어서, 컴포지터는 레이어를
       <span class="term" data-t="타일">타일</span>로 잘라 처리하고 뷰포트와 그 근처를 먼저 처리할 수 있습니다. Chromium의 2021년
       문서는 GPU로 래스터하고 그리는 일을 별도의 Viz 프로세스에 둡니다. 이 구조는 Chrome의 것이고, 다른 브라우저는 다를 수
       있습니다.</p>
@@ -1344,7 +1347,7 @@ requestAnimationFrame(step);</code></pre>
       <h3>⏳ 50ms를 넘는 태스크</h3>
 
       <p>이제 김주임의 버튼을 설명할 수 있습니다. 50ms를 넘는 태스크를 <span class="term" data-t="Long Task">Long Task</span>라고
-      합니다. 긴 태스크가 도는 동안 클릭 태스크와 렌더링 갱신이 함께 기다립니다. 컴포지터 쪽 슬라이드는 움직여도 버튼은 답하지
+      합니다. 긴 태스크가 도는 동안 클릭 태스크와 렌더링 갱신이 함께 기다립니다. 컴포지터가 돌릴 수 있는 슬라이드는 움직여도 버튼은 답하지
       못합니다. 이 기다림이 어디에 잡히는지는 <span class="term" data-t="INP">INP</span>의 세 구간이 알려 줍니다.</p>
 
       <div class="tw">
@@ -1365,7 +1368,7 @@ requestAnimationFrame(step);</code></pre>
       <div class="demo" id="busyDemo" data-state="idle" data-runs="0">
         <span class="demo-tag">메인 스레드 점유</span>
         <p>"메인 스레드 막기"를 누르면 잠시 뒤 이 탭의 메인 스레드를 정해진 시간 동안 실제로 막습니다. 한 번에 최대 1초이고, 저절로
-        돌지 않습니다. 막혀 있는 동안 "반응 재기"를 눌러 보고, 아래 상자를 스크롤해 보세요.</p>
+        돌지 않습니다. 막혀 있는 동안 "반응 재기"를 눌러 봅니다. 스크롤을 확인하려면 1000ms를 고르고, 누른 뒤 바로 포인터를 아래 상자로 옮겨 휠을 굴려 봅니다.</p>
         <div class="picker" id="busyPick" role="group" aria-label="막는 시간">
           <button class="pick" data-ms="100">100ms</button>
           <button class="pick on" data-ms="300">300ms</button>
@@ -1381,17 +1384,16 @@ requestAnimationFrame(step);</code></pre>
           <li data-k="run"><span>점유 시간</span><span class="mx-v">—</span></li>
           <li data-k="timer"><span>막기 직전에 넣은 0ms 타이머가 실제로 돈 시점</span><span class="mx-v">—</span></li>
           <li data-k="ping"><span>클릭부터 핸들러 시작까지</span><span class="mx-v">—</span></li>
-          <li data-k="scroll"><span>막기 시작부터 끝난 직후까지 상자가 스크롤된 거리</span><span class="mx-v">—</span></li>
         </ul>
         <p class="measure-note"><b>이 기기의 측정값</b> · 기기와 그 순간의 부하에 따라 값이 달라집니다. 빠른 기기에서는 차이가 작을 수 있습니다.</p>
       </div>
 
       <p>"클릭부터 핸들러 시작까지"는 INP의 입력 지연에 가까운 값이고, INP 전체는 아닙니다. 막혀 있는 동안 상자가 눈앞에서 움직였다면
-      메인 스레드 밖에서 처리된 것입니다. 거리 값은 끝난 직후에 읽으므로 그 판단은 눈으로 합니다. Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있어서 메인 스레드가 바빠도 진행될 수
+      메인 스레드 밖에서 처리된 것입니다. 움직이지 않아도 이상한 일은 아닙니다. 결과는 기기와 브라우저, 입력 방식에 따라 달라질 수 있으니까요. Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있어서 메인 스레드가 바빠도 진행될 수
       있습니다. 위 상자에는 입력 핸들러가 붙어 있지 않습니다. 입력 이벤트 핸들러가 걸린 영역에서는 컴포지터가 메인 스레드를 기다릴
       수 있고, <code>passive: true</code>는 그 대기를 없앱니다. 스크롤은 INP에 잡히지도 않습니다. INP는 클릭, 탭, 키 입력만 봅니다.</p>
 
-      <p>김주임의 화면에서 벌어진 일도 같습니다. 슬라이드는 컴포지터가 돌렸고, 버튼은 메인 스레드의 줄 뒤에 서 있었습니다. 그 줄을
+      <p>김주임의 화면에서 벌어진 일도 같습니다. 슬라이드는 컴포지터가 돌릴 수 있는 일이었고, 버튼은 메인 스레드의 줄 뒤에 서 있었습니다. 그 줄을
       길게 만든 태스크를 쪼개는 방법은 <a class="link" href="#jscost">13장</a>의 일입니다.</p>
 
       <div class="devtools">
@@ -1570,8 +1572,8 @@ cards.forEach((card, i) =&gt; {
       </div>
 
       <p>잘 압축한 JPEG도 첫째 줄의 크기면 첫째 줄의 값입니다. 이 표는 계산이고, 브라우저가 디코딩 결과를 얼마나 오래 들고 있는지는
-      들어 있지 않습니다. 그래도 방향은 분명합니다. 큰 이미지와 메모리가 적은 기기에서 이것이 제약이 될 수 있습니다. 화면보다 큰 원본을
-      보내면 전송만 아니라 이쪽 비용도 함께 늘어납니다. 이 문제는 <a class="link" href="#imgsize">16장</a>으로 이어집니다. Chrome에서
+      들어 있지 않습니다. 그래도 방향은 분명합니다. 큰 이미지와 메모리가 적은 기기에서 이것이 제약이 될 수 있습니다. 픽셀당 4바이트 계산으로는 화면보다 큰 원본을
+      보내면 전송만 아니라 이쪽 값도 함께 커집니다. 이 문제는 <a class="link" href="#imgsize">16장</a>으로 이어집니다. Chrome에서
       이미지 디코딩은 컴포지터 쪽 도우미 스레드의 일이어서(2021년 문서) 메인 스레드와는 다른 줄에 섭니다. 그렇다고 위 표의 메모리가 줄어드는 것은 아닙니다.</p>
 
       <h3>🌲 DOM이 크면 같은 변경도 일이 많아진다</h3>
@@ -1623,8 +1625,8 @@ cards.forEach((card, i) =&gt; {
         </table>
       </div>
 
-      <p>rAF는 대부분의 브라우저가 숨은 탭에서 아예 보내지 않습니다. <span class="term" data-t="렌더링 기회">렌더링 기회</span>도 표준이 드는 예로는 초당 4회 이하까지 낮출 수 있습니다.
-      그래서 "1초마다 1을 뺀다"는 코드는 탭을 비운 만큼 어긋납니다. 틱을 세지 말고, 틱이 올 때마다 시각의 차이로 다시 계산합니다.</p>
+      <p>rAF는 대부분의 브라우저가 숨은 탭에서 아예 보내지 않고, <span class="term" data-t="렌더링 기회">렌더링 기회</span>도 표준이 드는 예로는 초당 4회 이하까지 낮출 수 있습니다.
+      그래서 "1초마다 1을 뺀다"는 코드는 탭을 비운 사이 어긋날 수 있습니다. 틱을 세지 말고, 틱이 올 때마다 시각의 차이로 다시 계산합니다.</p>
 
       <pre class="language-javascript"><code class="language-javascript">const endsAt = Date.now() + remainingMs;
 
@@ -2926,7 +2928,7 @@ const Busy = (() => {
 window.Busy = Busy;
 
 (() => {
-  const COOLDOWN_MS = 400, SETTLE_MS = 120;
+  const COOLDOWN_MS = 400;
   const root = $('#busyDemo'), pick = $('#busyPick'), start = $('#busyStart'), ping = $('#busyPing');
   const stateEl = $('#busyState'), scrollBox = $('#busyScroll'), out = $('#busyOut');
   let ms = 300;
@@ -2948,20 +2950,14 @@ window.Busy = Busy;
   });
 
   start.addEventListener('click', () => {
-    let t0 = 0, top0 = 0;
+    let t0 = 0;
     const got = Busy.request(ms, r => {
       show('run', r.elapsed, `${r.elapsed.toFixed(1)}ms`);
       setState('idle', '대기 중');
-      /* 컴포지터의 스크롤 위치는 다음 프레임에 메인 스레드로 넘어온다. */
-      setTimeout(() => {
-        const moved = Math.abs(scrollBox.scrollTop - top0);
-        show('scroll', moved, `${Math.round(moved)}px`);
-      }, SETTLE_MS);
       /* 막힌 동안 쌓인 클릭이 곧바로 다시 막지 못하게 한다. */
       setTimeout(() => { start.disabled = false; }, COOLDOWN_MS);
     }, () => {
       t0 = performance.now();
-      top0 = scrollBox.scrollTop;
       root.dataset.runs = String(Number(root.dataset.runs) + 1);
       setTimeout(() => {
         const wait = performance.now() - t0;
@@ -3004,9 +3000,11 @@ const Thrash = (() => {
     const n = Math.max(0, Math.min(MAX_COUNT, Math.floor(Number(count)) || 0));
     ensure(n);
     const list = rows.slice(0, n);
-    void $('#thrashBox').offsetHeight;   // 앞서 밀린 계산을 측정 밖에서 끝낸다
     wide = !wide;
-    const width = wide ? '78%' : '62%';
+    const width = wide ? '78%' : '62%', other = wide ? '62%' : '78%';
+    /* 앞선 실행이 남긴 폭과 상관없이 측정할 쓰기가 모두 값을 바꾸게 한다. 값이 그대로인 쓰기는 레이아웃을 돌리지 않는다. */
+    list.forEach(el => { el.style.width = other; });
+    void $('#thrashBox').offsetHeight;   // 밀린 계산을 측정 밖에서 끝낸다
     let forced = 0, dirty = false, done = 0, capped = false, sink = 0;
     const write = el => { el.style.width = width; dirty = true; };
     const read = el => { if(dirty){ forced++; dirty = false; } sink += el.offsetHeight; };
