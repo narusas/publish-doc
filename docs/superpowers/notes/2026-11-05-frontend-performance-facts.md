@@ -4,6 +4,7 @@
 본문을 쓸 때는 이 파일을 먼저 보고, 여기에 없는 사실은 확인한 뒤에 쓴다.
 
 검증일: 2026-11-05 · 판정: 확인됨 8, 수정됨 3 (V3, V6, V8), 제외 0
+추가 항목: V12·V13 (Hero·1장 집필 때 추가, 2026-11-05, 둘 다 확인됨)
 
 ## 읽는 법
 
@@ -566,9 +567,135 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 
 ---
 
+## V12 · DevTools의 표시와 위치 (1장 D2의 점검 순서) — **확인됨**
+
+**Network 패널**
+
+> "Waiting (TTFB). The browser is waiting for the first byte of a response. TTFB stands for Time To First
+> Byte. This timing includes 1 round trip of latency and the time the server took to prepare the response."
+> — [Network features reference](https://developer.chrome.com/docs/devtools/network/reference) (최종 수정 2024-07-16)
+
+같은 문서에서 이 값은 요청의 Timing 탭에 나온다.
+
+**Performance 패널** — [Performance features reference](https://developer.chrome.com/docs/devtools/performance/reference) (최종 수정 2025-04-03)
+
+> "Render-blocking requests are marked with a red triangle in the upper right corner."
+> (Network 트랙)
+>
+> "Long tasks are also highlighted with a red triangle, and with the part over 50 milliseconds shaded in red"
+> (Main 트랙)
+>
+> "The Interactions track marks the interactions over 200 milliseconds with a red triangle in the top right
+> corner."
+>
+> "View layout shifts on the Layout shifts track. Shifts are shown as purple diamonds and are grouped in
+> clusters (purple lines) based on their proximity on the timeline."
+>
+> "To highlight an element that caused a layout shift in the viewport, hover over the corresponding diamond."
+>
+> "To see more information about a layout shift or shifts in the Summary tab with timings, scores, elements,
+> and potential culprits, click the corresponding diamond or cluster."
+>
+> "In an overlay with vertical lines across the performance trace, you can see important performance
+> markers, such as: First Contentful Paint (FCP) Largest Contentful Paint (LCP) DOMContentLoaded Event (DCL)
+> Onload Event (L)"
+>
+> "The LCP element, which can be hovered to highlight this on the page." (Live metrics 화면의 기능)
+>
+> "These insights can suggest ways to improve performance and provide guided analysis on the following
+> performance issues such as LCP and INP subparts, LCP request discovery issues, third parties"
+
+스로틀은 같은 문서의 Capture settings 메뉴에서 Network와 CPU를 각각 고른다.
+
+> "When you open the Performance panel, it immediately captures and shows you your local Largest Contentful
+> Paint (LCP) and Cumulative Layout Shift (CLS) metrics"
+>
+> "You can also fetch field data from the Chrome UX Report and compare the experience of your site's users to
+> your local metrics."
+> — [Performance panel: Analyze your website's performance](https://developer.chrome.com/docs/devtools/performance/overview) (최종 수정 2024-09-17)
+
+**Rendering 탭**
+
+> "Open the Rendering tab and check Layout Shift Regions. Areas of layout shift are briefly highlighted in
+> purple."
+> — [Discover issues with rendering performance](https://developer.chrome.com/docs/devtools/rendering/performance) (최종 수정 2022-04-13)
+
+**본문 범위**
+
+- 위 인용의 패널·트랙·표시 이름. UI 문자열은 영어 원문 그대로 쓴다.
+- Timing 탭의 `Waiting (TTFB)`에는 왕복 1회의 지연과 서버의 응답 준비 시간이 들어 있다.
+
+**쓰지 않는다**: 메뉴를 여는 단축키. DevTools는 자주 바뀌고 문서 수정일이 2022~2025년에 걸쳐 있다. 화면 배치까지 단정하지 않는다.
+
+---
+
+## V13 · 필드와 랩, LCP의 시계 — **확인됨**
+
+[Why lab and field data can be different](https://web.dev/articles/lab-and-field-data-differences) (최종 수정 2022-07-18)
+
+> "Lab data is determined by loading a web page in a controlled environment with a predefined set of network
+> and device conditions."
+>
+> "Field data is determined by monitoring all users who visit a page and measuring a given set of performance
+> metrics for each one of those users' individual experiences."
+>
+> "Because field data is based on real-user visits, it reflects the actual devices, network conditions, and
+> geographic locations of your users."
+>
+> "Field data is also commonly known as Real User Monitoring (RUM) data; the two terms are interchangeable."
+>
+> "The most important thing to understand about field data is that it is not just one number, it's a
+> distribution of numbers."
+>
+> "It's also common (and recommended) for site owners to collect field data themselves because it can provide
+> more actionable insights than just using CrUX alone."
+>
+> "While this value is greater than the 1.8 seconds shown in the field data, it's still a valid LCP value for
+> this page—it's one of many values that make up the full distribution of load experiences."
+
+[About PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/about) (최종 수정 2024-10-21)
+
+> "PSI provides both lab and field data about a page."
+>
+> "Lab data is useful for debugging issues, as it is collected in a controlled environment."
+>
+> "Field data is useful for capturing true, real-world user experience - but has a more limited set of metrics."
+>
+> "PSI reports real users' First Contentful Paint (FCP), Interaction to Next Paint (INP), Largest Contentful
+> Paint (LCP), and Cumulative Layout Shift (CLS) experiences over the previous 28-day collection period."
+
+> "The Chrome User Experience Report (also known as the Chrome UX Report, or CrUX for short) is a dataset that
+> reflects how real-world Chrome users experience popular destinations on the web."
+> — [CrUX](https://developer.chrome.com/docs/crux) (최종 수정 2024-02-08)
+
+> "The Performance panel of Chrome DevTools shows your local LCP experience next to the page or origin's CrUX
+> LCP in the live metrics view"
+> — [Optimize Largest Contentful Paint](https://web.dev/articles/optimize-lcp)
+
+[Largest Contentful Paint](https://web.dev/articles/lcp) (최종 수정 2025-09-04)
+
+> "LCP reports the render time of the largest image, text block, or video visible in the viewport, relative to
+> when the user first navigated to the page."
+>
+> "It is important to note that LCP includes any unload time from the previous page, connection set up time,
+> redirect time, and other Time To First Byte (TTFB) delays which can be significant when measured in the field
+> and can lead to differences between field and lab measurements."
+
+**본문 범위**
+
+- 랩은 미리 정한 조건의 통제된 환경이고, 필드는 실제 방문자의 경험이다. 필드 데이터는 RUM과 같은 말이다.
+- 필드 데이터는 숫자 하나가 아니라 분포다. 랩 값이 필드의 75퍼센타일과 달라도 분포 안의 유효한 값일 수 있다.
+- PSI는 랩과 필드를 함께 보여 주고, 필드는 지난 28일 기간이다.
+- CrUX는 Chrome 사용자의 데이터이고 대상은 인기 있는 사이트다. 사이트가 직접 필드 데이터를 모으는 것도 권장된다.
+- LCP의 시계는 사용자가 페이지로 이동한 시점에 시작하고, 연결 설정과 TTFB 지연을 포함한다.
+
+**쓰지 않는다**: web.dev 예시 화면의 수치(88%, 1.8초, 3.0초). 그 글의 한 페이지 값이다.
+
+---
+
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 
-설계 5절의 장 내용 중 V1~V11이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
+설계 5절의 장 내용 중 V1~V13이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
 
 | 장 | 항목 |
 |---|---|

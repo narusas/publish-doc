@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>프론트엔드 성능 — 서버는 빨랐는데 화면은 왜 느렸나</title>
+<meta name="description" content="서버는 200ms에 응답했는데 사용자는 3초를 기다렸다. 느리다는 피드백을 네 가지 증상으로 나누고, 진단명과 DevTools 점검 순서, 브라우저 안에서 벌어지는 일을 익히는 인터랙티브 튜토리얼.">
+<style id="prism-theme">
+code[class*=language-],pre[class*=language-]{color:#ccc;background:0 0;font-family:Consolas,Monaco,'Andale Mono','Ubuntu Mono',monospace;font-size:1em;text-align:left;white-space:pre;word-spacing:normal;word-break:normal;word-wrap:normal;line-height:1.5;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-hyphens:none;-moz-hyphens:none;-ms-hyphens:none;hyphens:none}pre[class*=language-]{padding:1em;margin:.5em 0;overflow:auto}:not(pre)>code[class*=language-],pre[class*=language-]{background:#2d2d2d}:not(pre)>code[class*=language-]{padding:.1em;border-radius:.3em;white-space:normal}.token.block-comment,.token.cdata,.token.comment,.token.doctype,.token.prolog{color:#999}.token.punctuation{color:#ccc}.token.attr-name,.token.deleted,.token.namespace,.token.tag{color:#e2777a}.token.function-name{color:#6196cc}.token.boolean,.token.function,.token.number{color:#f08d49}.token.class-name,.token.constant,.token.property,.token.symbol{color:#f8c555}.token.atrule,.token.builtin,.token.important,.token.keyword,.token.selector{color:#cc99cd}.token.attr-value,.token.char,.token.regex,.token.string,.token.variable{color:#7ec699}.token.entity,.token.operator,.token.url{color:#67cdcc}.token.bold,.token.important{font-weight:700}.token.italic{font-style:italic}.token.entity{cursor:help}.token.inserted{color:green}
+</style>
+<style>
+/* ============================================================
+   디자인 시스템 (시리즈 공통 변수)
+   ============================================================ */
+:root{
+  --bg:        #0b0f17;
+  --bg-soft:   #111726;
+  --panel:     #161d2e;
+  --panel-2:   #1c2435;
+  --border:    #283149;
+  --border-2:  #364263;
+  --text:      #e6ecf5;
+  --text-dim:  #9aa7bd;
+  --text-mut:  #8492af;   /* WCAG AA 대비 확보(패널 위 ≥4.5:1) */
+
+  /* 이 문서는 좋음·나쁨 판정을 자주 보이므로 accent 를 판정 색과 겹치지 않는 하늘색으로 둔다. */
+  --accent:    #38bdf8;
+  --accent-2:  #818cf8;
+
+  /* 판정 색. 지표의 좋음·개선 필요·나쁨과 같은 축이다. */
+  --ok:        #34d399;
+  --warn:      #fbbf24;
+  --bad:       #f87171;
+
+  --radius:    14px;
+  --radius-sm: 9px;
+  --shadow:    0 10px 30px rgba(0,0,0,.35);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+}
+
+*{box-sizing:border-box}
+/* 브라우저 기본 시트의 [hidden]{display:none}은 작성자 규칙에 지므로 여기서 이기게 한다. */
+[hidden]{display:none !important}
+html{scroll-behavior:smooth; scroll-padding-top:24px; overflow-x:hidden}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:var(--sans); line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  font-size:16px;
+  word-break:keep-all; overflow-wrap:break-word;   /* 한글 낱말이 줄 끝에서 쪼개지지 않게 */
+  /* #glossary·#sidebar 는 닫혀 있어도 position:fixed + transform 으로 화면 밖에 실재한다. */
+  overflow-x:hidden;
+}
+body::before{ /* 은은한 배경 그라데이션 */
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(900px 500px at 12% -5%, rgba(56,189,248,.10), transparent 60%),
+    radial-gradient(800px 500px at 100% 0%, rgba(129,140,248,.10), transparent 55%);
+}
+
+/* ============================================================
+   레이아웃: 사이드바 + 본문
+   ============================================================ */
+.layout{display:flex; min-height:100vh}
+#sidebar{
+  width:288px; flex:0 0 288px; position:sticky; top:0; height:100vh;
+  background:linear-gradient(180deg,var(--bg-soft),var(--bg));
+  border-right:1px solid var(--border);
+  display:flex; flex-direction:column; z-index:50;
+}
+.brand{padding:22px 22px 14px}
+.brand h1{font-size:16px; margin:0; letter-spacing:-.2px; line-height:1.4}
+.brand .sub{font-size:12px; color:var(--text-mut); margin-top:4px}
+.brand .logo{
+  display:inline-flex; gap:7px; align-items:center; margin-bottom:10px;
+  font-weight:800; color:var(--accent); font-size:13px; letter-spacing:.5px;
+}
+.brand .logo .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+
+.progress-wrap{padding:0 22px 14px}
+.progress-line{display:flex; justify-content:space-between; font-size:11px; color:var(--text-mut); margin-bottom:6px}
+.progress-bar{height:7px; border-radius:99px; background:var(--panel-2); overflow:hidden}
+.progress-bar > i{
+  display:block; height:100%; width:0%;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  border-radius:99px; transition:width .5s cubic-bezier(.2,.8,.2,1);
+}
+
+#toc{flex:1; overflow-y:auto; padding:6px 12px 18px}
+#toc a{
+  display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:10px;
+  color:var(--text-dim); text-decoration:none; font-size:13.5px; font-weight:500;
+  transition:background .15s,color .15s; position:relative;
+}
+#toc a .num{
+  flex:0 0 22px; width:22px; height:22px; border-radius:7px; display:grid; place-items:center;
+  font-size:11px; font-family:var(--mono); background:var(--panel-2); color:var(--text-mut);
+  border:1px solid var(--border);
+}
+#toc a:hover{background:var(--panel); color:var(--text)}
+#toc a.active{background:var(--panel-2); color:#fff}
+#toc a.active .num{background:var(--accent); color:#06121c; border-color:var(--accent)}
+/* 완료 표시: 번호를 체크로 교체 */
+#toc a.done .num{color:var(--ok); font-size:0}
+#toc a.done .num::after{content:"✓"; font-size:12px}
+#toc a.done.active .num{background:var(--accent); color:#06121c; font-size:0}
+
+.side-tools{padding:14px 16px; border-top:1px solid var(--border); display:flex; gap:8px; flex-wrap:wrap}
+.side-tools button{flex:1}
+
+#content{flex:1; min-width:0; max-width:1000px; margin:0 auto; padding:40px 48px 120px}
+
+/* ============================================================
+   타이포 / 공통 컴포넌트
+   ============================================================ */
+section{scroll-margin-top:20px; padding-top:26px; margin-bottom:18px}
+section > .sec-head{margin-bottom:18px}
+.kicker{
+  display:inline-flex; align-items:center; gap:7px; font-family:var(--mono); font-size:12px;
+  color:var(--accent); letter-spacing:1px; text-transform:uppercase; margin-bottom:10px;
+  padding:4px 10px; border:1px solid var(--border-2); border-radius:99px; background:var(--panel);
+}
+h3{font-size:20px; margin:34px 0 10px; letter-spacing:-.3px}
+h4{font-size:16px; margin:22px 0 8px; color:var(--text)}
+p{color:var(--text-dim); margin:12px 0}
+.lead{font-size:17.5px; color:var(--text); line-height:1.75}
+strong{color:#fff; font-weight:700}
+ul,ol{color:var(--text-dim); padding-left:22px}
+li{margin:7px 0}
+a.link{color:var(--accent); text-decoration:none; border-bottom:1px dashed var(--border-2)}
+.dim{color:var(--text-mut)}
+
+/* 필수/심화 레벨 배지 */
+.lvl{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; font-family:var(--mono);
+  padding:3px 9px; border-radius:99px; border:1px solid var(--border-2); vertical-align:middle; white-space:nowrap}
+
+/* 용어 인라인 (툴팁) */
+.term{
+  color:#cfe9fb; border-bottom:1.5px dotted var(--accent); cursor:help;
+  font-weight:500; text-underline-offset:3px; white-space:nowrap;
+}
+#tooltip{
+  position:fixed; z-index:999; max-width:320px; pointer-events:none;
+  background:#0a1422; color:var(--text); border:1px solid var(--border-2);
+  border-radius:10px; padding:11px 13px; font-size:13.5px; line-height:1.6;
+  box-shadow:0 12px 30px rgba(0,0,0,.5); opacity:0; transform:translateY(6px);
+  transition:opacity .14s, transform .14s;
+}
+#tooltip.show{opacity:1; transform:translateY(0)}
+#tooltip b{color:var(--accent)}
+
+/* 코드 블록 */
+pre[class*="language-"]{
+  border-radius:12px !important; border:1px solid var(--border); margin:16px 0 !important;
+  font-size:13px; box-shadow:var(--shadow);
+}
+code:not([class*="language-"]){
+  font-family:var(--mono); font-size:.86em; background:var(--panel-2);
+  border:1px solid var(--border); border-radius:6px; padding:1px 6px; color:#ffd9a8;
+  overflow-wrap:anywhere;
+}
+
+/* 서버 로그 */
+.trace{
+  margin:20px 0; padding:16px 18px; border-radius:12px; overflow-x:auto;
+  background:#0a0f18; border:1px solid var(--border);
+  font-family:var(--mono); font-size:12.5px; line-height:1.85; color:var(--text-dim);
+}
+.trace code{color:inherit; background:none; border:0; padding:0}
+
+/* 버튼 */
+button{
+  font-family:var(--sans); font-size:13.5px; font-weight:600; cursor:pointer;
+  background:var(--panel-2); color:var(--text); border:1px solid var(--border-2);
+  border-radius:9px; padding:9px 15px; transition:all .15s; line-height:1;
+}
+button:hover{border-color:var(--accent); color:#fff; transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button:disabled{opacity:.4; cursor:not-allowed; transform:none}
+button.ghost{background:transparent}
+button.sm{padding:6px 11px; font-size:12.5px}
+
+/* 퀴즈 */
+.quiz{border:1px solid var(--border-2); border-radius:var(--radius); padding:18px 20px; margin:22px 0; background:var(--panel)}
+.quiz .q-head{display:flex; align-items:center; gap:9px; font-size:12px; color:var(--accent); font-family:var(--mono); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px}
+.quiz .q{font-weight:700; font-size:16px; color:#fff; margin:0 0 14px}
+.quiz .opt{
+  display:block; width:100%; text-align:left; margin:8px 0; padding:12px 14px;
+  background:var(--panel-2); border:1px solid var(--border); border-radius:10px; color:var(--text);
+  font-weight:500; line-height:1.5; transition:all .15s;
+}
+.quiz .opt:hover{border-color:var(--accent-2); transform:none; color:#fff}
+.quiz .opt .mk{font-family:var(--mono); color:var(--text-mut); margin-right:9px}
+.quiz .opt.correct{border-color:var(--ok); background:rgba(52,211,153,.13); color:#fff}
+.quiz .opt.correct .mk{color:var(--ok)}
+.quiz .opt.wrong{border-color:var(--bad); background:rgba(248,113,113,.12); color:#fff}
+.quiz .opt.wrong .mk{color:var(--bad)}
+.quiz .opt:disabled{cursor:default; opacity:1}
+.quiz .explain{display:none; margin-top:12px; padding:13px 15px; border-radius:10px; background:var(--bg); border:1px solid var(--border); font-size:14.5px; color:var(--text-dim)}
+.quiz .explain.show{display:block}
+.quiz .explain b{color:var(--ok)}
+
+/* 용어 사전 드로어 */
+#glossary{
+  position:fixed; top:0; right:0; height:100vh; width:380px; max-width:90vw; z-index:200;
+  background:var(--bg-soft); border-left:1px solid var(--border-2); box-shadow:-20px 0 50px rgba(0,0,0,.5);
+  transform:translateX(105%); transition:transform .3s cubic-bezier(.2,.8,.2,1);
+  display:flex; flex-direction:column;
+}
+#glossary.open{transform:translateX(0)}
+#glossary .g-head{padding:18px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center}
+#glossary .g-head h3{margin:0; font-size:17px}
+#glossary .g-body{overflow-y:auto; padding:8px 20px 30px}
+#glossary input{width:100%; margin:10px 0 6px; padding:10px 12px; border-radius:9px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); font-family:var(--sans); font-size:14px}
+.g-item{padding:13px 0; border-bottom:1px solid var(--border)}
+.g-item .t{font-weight:700; color:var(--accent); font-size:14.5px}
+.g-item .d{font-size:13.5px; color:var(--text-dim); margin-top:3px}
+#scrim{position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:150; opacity:0; pointer-events:none; transition:opacity .3s}
+#scrim.open{opacity:1; pointer-events:auto}
+
+/* 히어로 */
+.hero{padding:30px 0 6px}
+.hero h1{font-size:38px; line-height:1.25; margin:0 0 14px; letter-spacing:-.5px; color:#fff}
+.hero .g{
+  background:linear-gradient(90deg,#fff,#9fd6f5); -webkit-background-clip:text; background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+/* 모바일 */
+.menu-btn{display:none}
+@media(max-width:980px){
+  #sidebar{position:fixed; left:0; top:0; transform:translateX(-105%); transition:transform .3s; box-shadow:var(--shadow); z-index:160}
+  #sidebar.open{transform:translateX(0)}
+  #content{padding:64px 16px 100px}
+  .menu-btn{display:inline-flex; position:fixed; top:12px; left:12px; z-index:60}
+  .hero h1{font-size:30px}
+}
+
+/* 접근성 */
+button:focus-visible, .term:focus-visible, a:focus-visible,
+.opt:focus-visible, [tabindex]:focus-visible, input:focus-visible{
+  outline:2px solid var(--accent); outline-offset:2px; border-radius:8px;
+}
+.term:focus-visible{outline-offset:3px}
+
+/* 데모 */
+.demo{
+  background:linear-gradient(180deg,var(--bg-soft),var(--panel));
+  border:1px solid var(--border-2); border-radius:var(--radius);
+  padding:20px; margin:20px 0; position:relative; overflow:hidden;
+}
+.demo .demo-tag{
+  display:block; width:fit-content; margin:0 0 10px auto;
+  font-family:var(--mono); font-size:10.5px;
+  color:var(--text-mut); letter-spacing:1px; text-transform:uppercase;
+  border:1px solid var(--border); padding:3px 8px; border-radius:6px; background:var(--bg)
+}
+/* 모델값 표시. 설계 3절: 계산한 값이 실측처럼 읽히면 안 된다. 판정이 아니라 상황 라벨이라 --warn 을 쓴다. */
+.model-note{
+  margin:12px 0 0; padding:8px 12px; border-radius:var(--radius-sm); background:var(--bg);
+  border:1px solid var(--border); border-left:3px solid var(--warn);
+  font-size:13px; line-height:1.6; color:var(--text-dim);
+}
+
+/* 선택 버튼과 판정 줄 */
+.picker{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 4px}
+.pick{padding:8px 14px; border-radius:99px; border:1px solid var(--border-2); background:var(--panel-2);
+  color:var(--text-dim); font-weight:600; font-size:13.5px; line-height:1.4; cursor:pointer; transition:all .15s}
+.pick:hover{border-color:var(--accent); color:#fff}
+.pick.on{background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:#06121c; border-color:transparent}
+.verdict{display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:10px;
+  border:1px solid var(--border); background:var(--bg); margin:12px 0 8px; color:var(--text)}
+.verdict .dim{white-space:nowrap}
+
+/* 한 줄 요약 */
+.oneline{display:flex; gap:12px; align-items:flex-start; margin:22px 0 6px; padding:14px 16px;
+  border-radius:var(--radius-sm); background:linear-gradient(90deg,rgba(56,189,248,.10),transparent);
+  border:1px solid var(--border); border-left:3px solid var(--accent)}
+
+/* DevTools 점검 블록. 1~20장이 하나씩 가진다. 데모와 달리 이쪽은 독자의 브라우저에서 하는 일이다. */
+.devtools{
+  margin:22px 0; padding:14px 18px; border-radius:var(--radius-sm);
+  background:var(--bg-soft); border:1px dashed var(--border-2);
+}
+.devtools h4{margin:2px 0 6px; font-size:14.5px}
+.devtools ol{margin:6px 0 2px; font-size:14.5px}
+
+/* 표. 좁은 화면에서는 줄이지 않고 상자 안에서 민다. */
+.tw{overflow-x:auto; margin:16px 0}
+table.t{width:100%; min-width:560px; border-collapse:collapse; margin:0; font-size:14px}
+table.t th, table.t td{border:1px solid var(--border); padding:9px 12px; text-align:left; vertical-align:top}
+table.t th{background:var(--panel-2); color:var(--text); font-weight:600; font-size:12.5px}
+table.t td{color:var(--text-dim)}
+table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡는 열 */
+</style>
+</head>
+<body>
+
+<button class="menu-btn" id="menuBtn" aria-label="메뉴">☰ 목차</button>
+
+<div class="layout">
+  <!-- ============ 사이드바 ============ -->
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="logo"><span class="dot"></span> FRONTEND·PERF</div>
+      <h1>프론트엔드 성능</h1>
+      <div class="sub">증상 · 브라우저 · HTML 구성 · 이미지</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-line"><span>학습 진행률</span><span id="progPct">0%</span></div>
+      <div class="progress-bar"><i id="progBar"></i></div>
+    </div>
+    <nav id="toc"><!-- 자동 생성 --></nav>
+    <div class="side-tools">
+      <button class="sm ghost" id="glossaryBtn">📖 용어 사전</button>
+      <button class="sm ghost" id="resetBtn" title="진행률 초기화">↺ 초기화</button>
+    </div>
+  </aside>
+
+  <!-- ============ 본문 ============ -->
+  <main id="content">
+
+    <section id="intro" data-title="개요" class="hero">
+      <h1>서버는 200ms에 응답했다.<br><span class="g">사용자는 3초를 기다렸다.</span></h1>
+
+      <p class="lead">김주임이 만든 상품목록 화면에 피드백이 하나 달렸습니다. "이 화면, 느려요."
+      김주임은 서버 로그부터 열었습니다.</p>
+
+      <pre class="trace"><code>GET /product/list.jsp  elapsed=200ms</code></pre>
+
+      <p>200ms. 로그만 보면 서버 쪽에는 고칠 것이 없는 것처럼 보였습니다. "서버는 빠른데요"가 김주임이
+      쓰려던 답글입니다. 그래도 피드백을 남긴 동료의 자리로 가서 같은 주소를 열어 보니 흰 화면이 한동안
+      이어졌습니다. 뼈대가 뜬 뒤에도 상품 이미지 자리는 비어 있었고, 눈에 보이는 버튼은 눌러도 반응이
+      없었고, 뒤늦게 끼어든 배너는 목록을 아래로 밀었습니다. 화면을 제대로 쓸 수 있게 될 때까지 약 3초.</p>
+
+      <p class="lead"><b>이 3초는 어디로 갔을까요.</b> 서버 로그에는 답이 없습니다. 로그의 200ms는
+      서버가 응답을 만드는 동안의 시계이고, 나머지 시간은 서버 밖에서 흘렀기 때문입니다.</p>
+
+      <div id="heroSim" class="demo" data-model="1">
+        <span class="demo-tag">로드 시뮬레이터</span>
+        <p>서버 응답 완료, 첫 픽셀, <span class="term" data-t="LCP">LCP</span>, 첫 클릭이 처리되는
+        시점을 한 타임라인에서 짚어 보는 시뮬레이터가 이 자리에 들어옵니다.</p>
+        <p class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 RTT, 대역폭, CPU
+        배수를 가정해 계산한 값입니다.</p>
+      </div>
+
+      <p>같은 피드백을 받고 지금 이 문서를 열었다면 <a class="link" href="#triage">1장의 증상
+      분기기</a>부터 쓰면 됩니다. 증상을 고르면 진단명과 DevTools 점검 순서, 읽을 장이 나옵니다.</p>
+
+      <p class="dim">김주임과 이 상품목록은 가상입니다. JSP로 렌더링하는 이커머스 페이지에서 흔한
+      문제를 한 화면에 모았고, 200ms와 약 3초도 이 가상 페이지의 값입니다.</p>
+    </section>
+
+    <section id="triage" data-title="네 가지 증상">
+      <div class="sec-head"><span class="kicker">1부 주요 문제점 · 1장</span></div>
+      <h2>🚨 느리다는 말은 네 가지 증상 중 하나다 <span class="lvl">🟢</span></h2>
+
+      <p class="lead">김주임이 받은 피드백은 "느려요" 한마디였습니다. 이 말로는 Network 패널을 열어야
+      할지 Performance 패널을 열어야 할지 정해지지 않습니다. 사용자가 아는 것은 원인이 아니라
+      증상이라서, 되물을 말은 "어디가 느렸나요"가 아니라 "그때 화면이 어떤 모습이었나요"입니다.</p>
+
+      <h3>🩺 화면의 모습은 네 갈래로 갈린다</h3>
+
+      <p>동료 자리에서 김주임이 본 3초를 다시 풀어 보면 서로 다른 장면이 넷 들어 있었습니다.
+      장면마다 진단명이 다르고, 먼저 열어 볼 곳도 다릅니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>증상</th><th>진단명</th><th>먼저 볼 것</th><th>읽을 장</th></tr>
+          <tr><td>흰 화면이 오래 간다</td><td>연결 지연 · 렌더 블로킹</td><td>Network 첫 문서와 차단 리소스</td>
+            <td><a class="link" href="#ttfb">2</a> · <a class="link" href="#connection">3</a> · <a class="link" href="#cssom">6</a> · <a class="link" href="#firstpaint">7</a> · <a class="link" href="#jspdoc">12</a></td></tr>
+          <tr><td>뼈대는 떴는데 상품 이미지가 늦다</td><td>늦게 발견된 LCP 이미지 · 과대 이미지</td><td>LCP 요소와 요청 시작 시점</td>
+            <td><a class="link" href="#parser">5</a> · <a class="link" href="#imgsize">16</a> · <a class="link" href="#imgformat">17</a> · <a class="link" href="#lcpimage">18</a></td></tr>
+          <tr><td>보이는데 클릭이 안 먹는다</td><td>메인 스레드 점유</td><td>Performance의 <span class="term" data-t="Long Task">Long Task</span></td>
+            <td><a class="link" href="#mainthread">9</a> · <a class="link" href="#jscost">13</a> · <a class="link" href="#events">14</a> · <a class="link" href="#thirdparty">15</a></td></tr>
+          <tr><td>화면이 밀린다</td><td>자리 예약 누락 · 뒤늦은 삽입</td><td>Layout Shift 표시</td>
+            <td><a class="link" href="#thirdparty">15</a> · <a class="link" href="#layoutshift">19</a></td></tr>
+        </table>
+      </div>
+
+      <p>넷은 한 페이지에서 함께 나타날 수 있습니다. 김주임의 상품목록이 그랬습니다. 그래서 하나를
+      고친 뒤에도 "아직 느려요"라는 말을 들을 수 있고, 그때도 첫 질문은 화면의 모습입니다.</p>
+
+      <div class="demo" id="triageDemo">
+        <span class="demo-tag">증상 분기기</span>
+        <p>피드백을 받은 화면에서 가장 먼저 눈에 띈 모습을 고릅니다.</p>
+        <div class="picker" id="triagePicker"></div>
+        <div id="triageOut" aria-live="polite"></div>
+      </div>
+
+      <h3>🧭 어느 증상이든 점검 순서는 같다</h3>
+
+      <p>증상을 골랐으니 곧장 Performance 패널을 열면 될 것 같습니다. 김주임도 그럴 생각으로 자기 자리로
+      돌아왔는데, 자기 PC에서 같은 주소를 열자 화면이 금방 떴습니다. 느린 화면이 재현되지 않으면 어떤
+      패널을 열어도 볼 것이 없는 셈입니다. 그래서 패널보다 앞에 두 단계가 더 붙습니다.</p>
+
+      <ol>
+        <li><b>실사용 데이터를 확인합니다.</b> 문제가 실제 사용자에게 있는지, 모바일과 데스크톱 중
+        어느 쪽인지 봅니다.</li>
+        <li><b>재현 조건을 고정합니다.</b> Performance 패널의 Capture settings에서 CPU와 Network
+        스로틀을 정합니다.</li>
+        <li><b>Network를 봅니다.</b> 무엇이 언제 요청되었고 어디서 기다렸는지 봅니다.</li>
+        <li><b>Performance를 봅니다.</b> 그 시간에 브라우저가 무엇을 하고 있었는지 봅니다.</li>
+        <li><b>고친 뒤 같은 조건에서 다시 잽니다.</b> 조건이 바뀌면 전후의 숫자를 나란히 놓을 수
+        없습니다.</li>
+      </ol>
+
+      <h3>🔬 내 PC에서 빠른 것은 증거가 되지 않는다</h3>
+
+      <p>김주임 자리의 빠른 화면과 동료 자리의 느린 화면 중 어느 쪽이 진짜일까요. 둘 다 진짜입니다.
+      성능 측정은 어디서 쟀느냐에 따라 <span class="term" data-t="랩 데이터">랩 데이터</span>와
+      <span class="term" data-t="필드 데이터">필드 데이터</span>로 갈리고, 둘은 하는 일이 다릅니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th></th><th>랩 데이터</th><th>필드 데이터</th></tr>
+          <tr><td>어떻게 얻나</td><td>미리 정한 기기·네트워크 조건의 통제된 환경에서 페이지를 로드한다</td><td>페이지를 방문한 실제 사용자 각각의 경험을 잰다</td></tr>
+          <tr><td>반영하는 것</td><td>정해 둔 조건</td><td>사용자의 실제 기기, 네트워크, 지역</td></tr>
+          <tr><td>쓰임</td><td>문제를 디버깅한다</td><td>실제 경험을 파악한다. 볼 수 있는 지표는 더 적다</td></tr>
+          <tr><td>도구</td><td>Lighthouse, DevTools의 로컬 측정</td><td><span class="term" data-t="CrUX">CrUX</span>, 사이트가 직접 수집하는 RUM</td></tr>
+        </table>
+      </div>
+
+      <p>필드 데이터는 숫자 하나가 아니라 분포입니다. 어떤 사용자는 빠르게 보고 어떤 사용자는 느리게
+      봅니다. 그래서 랩의 값이 필드의 대표값과 달라도, 그 값이 분포 안의 유효한 한 점일 수 있습니다.
+      김주임 자리의 빠른 화면도 그 분포의 한 점이었던 셈입니다.</p>
+
+      <p>두 값은 한자리에서 볼 수 있습니다. PageSpeed Insights는 페이지의 랩 값과 지난 28일의 필드
+      값을 함께 보여 주고, Performance 패널은 로컬 값 옆에 CrUX 값을 띄울 수 있습니다. 다만 CrUX는
+      Chrome 사용자의 데이터이고 대상도 인기 있는 사이트입니다. 사이트가 필드 데이터를 직접 모으는
+      일도 흔하고, web.dev도 그렇게 권합니다.</p>
+
+      <h3>📏 그러면 얼마여야 빠른 화면인가</h3>
+
+      <p>필드 데이터를 열면 먼저 <span class="term" data-t="Core Web Vitals">Core Web Vitals</span>의 세
+      지표가 보입니다. 앞의 표에서 보던 증상이 여기서 이름을 얻습니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>지표</th><th>증상</th><th>좋음</th><th>개선 필요</th><th>나쁨</th></tr>
+          <tr><td><span class="term" data-t="LCP">LCP</span></td><td>상품 이미지가 늦다</td><td>2.5초 이하</td><td>4초 이하</td><td>4초 초과</td></tr>
+          <tr><td><span class="term" data-t="INP">INP</span></td><td>클릭이 안 먹는다</td><td>200ms 이하</td><td>500ms 이하</td><td>500ms 초과</td></tr>
+          <tr><td><span class="term" data-t="CLS">CLS</span></td><td>화면이 밀린다</td><td>0.1 이하</td><td>0.25 이하</td><td>0.25 초과</td></tr>
+        </table>
+      </div>
+
+      <p>흰 화면만 표에 자기 줄이 없습니다. 흰 화면의 시간은 LCP 안에 들어 있기 때문입니다. LCP의 시계는
+      사용자가 페이지로 이동한 시점에 시작하고, 연결 설정과
+      <span class="term" data-t="TTFB">TTFB</span> 지연까지 포함합니다.</p>
+
+      <p>판정은 페이지 로드의 <span class="term" data-t="75퍼센타일">75퍼센타일</span>로, 모바일과
+      데스크톱을 나눠서 합니다. 로드 한 번은 이 표의 대상이 아닙니다. 김주임이 동료 자리에서 본 약 3초를
+      표의 어느 칸에도 넣을 수 없는 이유입니다.</p>
+
+      <p>INP는 클릭, 탭, 키 입력만 봅니다. 스크롤과 호버는 보지 않습니다. 값은 방문 동안 가장 긴
+      상호작용이고, 상호작용 50회마다 가장 긴 것 하나를 뺍니다. 입력이 있어야 재는 지표라서 사용자가
+      없는 랩에서는 재지 못하고, 랩에서는 <span class="term" data-t="TBT">TBT</span>를 대리 지표로
+      봅니다. TBT는 Core Web Vitals가 아닙니다.</p>
+
+      <p>2026년 11월 현재 세 지표와 임계값은 그대로입니다. Chrome은 2026년에 INP 수집 구현을 고쳤는데,
+      상호작용 시간 자체를 크게 바꾸는 변경은 아니지만 필드 데이터의 수집률과 드문 이상치는 달라질 수
+      있습니다.</p>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>PageSpeed Insights에 주소를 넣고, 필드 값과 랩 값이 각각 어디에 있는지 찾습니다.</li>
+          <li>DevTools의 Performance 패널을 엽니다. 로컬 LCP와 CLS가 곧바로 표시됩니다.</li>
+          <li>Capture settings에서 CPU와 Network 스로틀을 고르고, 그 조건을 적어 둡니다. 재측정 때 같은
+          조건을 쓰기 위해서입니다.</li>
+        </ol>
+      </div>
+
+      <p>김주임의 3초는 이제 네 장면으로 나뉘었습니다. 장면마다 몇 초를 썼는지는 아직 알 수 없습니다.</p>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>"느려요"는 진단이 아니라 증상의 묶음입니다.</strong>
+        화면의 모습을 물으면 열 패널이 정해지고, 조건을 고정하면 숫자를 비교할 수 있습니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-triage" data-answer="c">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">헤더와 상품명은 떠 있는데 상품 사진 자리만 오래 비어 있습니다. 가장 먼저 볼 것은?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> 서버 로그의 처리 시간</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> Performance의 Long Task</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> LCP 요소와 그 요청이 시작된 시점</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> Layout Shift 표시</button>
+        <div class="explain"><b>정답 C.</b> 뼈대가 떴다면 문서는 이미 도착했고, 늦은 것은 이미지입니다.
+        이미지가 언제 요청되었는지 보면 늦게 발견되었는지, 받는 데 오래 걸렸는지가 갈립니다. Long Task는
+        클릭이 안 먹을 때, Layout Shift 표시는 화면이 밀릴 때 먼저 봅니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-field" data-answer="b">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">클릭이 안 먹는다는 피드백을 받고 Lighthouse를 돌렸는데 INP 값이 없습니다. 왜일까요?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> INP가 Core Web Vitals에서 빠졌다</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> 랩에는 사용자 입력이 없어서 INP를 재지 못한다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 페이지에 문제가 없어서 값이 나오지 않았다</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> 모바일에서만 재는 지표다</button>
+        <div class="explain"><b>정답 B.</b> INP는 실제 입력이 있어야 나오는 값입니다. 사용자 없이
+        페이지를 로드하는 도구는 재지 못하고, 랩에서는 TBT를 대리 지표로 봅니다. INP 자체는 필드
+        데이터에서 확인합니다.</div>
+      </div>
+    </section>
+
+    <section id="ttfb" data-title="서버 시간과 TTFB">
+      <div class="sec-head"><span class="kicker">2부 바이트가 도착하기까지 · 2장</span></div>
+      <h2>⏱️ 서버의 200ms와 사용자의 TTFB는 다른 시계다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 서버 처리 시간, TTFB, 문서 다운로드의 구분, JSP 응답 버퍼와 flush</p>
+    </section>
+
+    <section id="connection" data-title="연결과 슬로 스타트">
+      <div class="sec-head"><span class="kicker">2부 바이트가 도착하기까지 · 3장</span></div>
+      <h2>🚰 연결이 있어도 처음부터 빠르지 않다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 슬로 스타트, 연결 제한과 다중화, preconnect, 103 Early Hints</p>
+    </section>
+
+    <section id="cache" data-title="압축과 캐시">
+      <div class="sec-head"><span class="kicker">2부 바이트가 도착하기까지 · 4장</span></div>
+      <h2>📦 두 번째 방문이 첫 방문처럼 느리다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 압축, Cache-Control, 재검증, 파일명 해시, bfcache</p>
+    </section>
+
+    <section id="parser" data-title="파서와 프리로드 스캐너">
+      <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 5장</span></div>
+      <h2>🔎 파서가 멈춰도 브라우저는 앞을 읽고 있다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 프로세스 분담, 점진적 파싱, 프리로드 스캐너</p>
+    </section>
+
+    <section id="cssom" data-title="CSS와 렌더 블로킹">
+      <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 6장</span></div>
+      <h2>🧱 CSS를 다 받기 전에는 그리지 않는다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · CSSOM, 렌더 블로킹, 렌더 트리, FOUC</p>
+    </section>
+
+    <section id="firstpaint" data-title="첫 픽셀까지의 경로">
+      <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 7장</span></div>
+      <h2>🖼️ 첫 픽셀까지의 경로 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 크리티컬 렌더링 패스, Critical CSS, 웹폰트</p>
+    </section>
+
+    <section id="pipeline" data-title="렌더링 파이프라인">
+      <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 8장</span></div>
+      <h2>🎨 속성 하나를 바꿨을 뿐인데 어디까지 다시 도는가 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · Style, Layout, Paint, Composite, 레이어</p>
+    </section>
+
+    <section id="mainthread" data-title="메인 스레드와 이벤트 루프">
+      <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 9장</span></div>
+      <h2>🧵 메인 스레드는 하나고 줄은 길다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 이벤트 루프, 태스크, 프레임 예산, Long Task, INP의 구성</p>
+    </section>
+
+    <section id="forcedlayout" data-title="강제 동기 레이아웃">
+      <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 10장</span></div>
+      <h2>🌀 읽었을 뿐인데 레이아웃이 돌았다 <span class="lvl">🔵</span></h2>
+      <p class="dim">집필 중 · 강제 동기 레이아웃, 레이아웃 스래싱, 읽기·쓰기 분리</p>
+    </section>
+
+    <section id="limits" data-title="브라우저의 한계">
+      <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 11장</span></div>
+      <h2>🧠 브라우저에도 한계가 있다 <span class="lvl">🔵</span></h2>
+      <p class="dim">집필 중 · 이미지 디코딩과 메모리, 큰 DOM, content-visibility, 저사양 CPU</p>
+    </section>
+
+    <section id="jspdoc" data-title="HTML 구성과 스크립트">
+      <div class="sec-head"><span class="kicker">4부 HTML을 어떻게 구성할 것인가 · 12장</span></div>
+      <h2>📄 JSP의 include 순서가 곧 로딩 순서다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · include 구조, defer, async, type=module, preload</p>
+    </section>
+
+    <section id="jscost" data-title="JS의 비용">
+      <div class="sec-head"><span class="kicker">4부 HTML을 어떻게 구성할 것인가 · 13장</span></div>
+      <h2>🏋️ 다 내려받았는데 왜 아직 안 눌리나 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 전송, 파싱·컴파일, 실행, 코드 분할, 긴 작업 쪼개기</p>
+    </section>
+
+    <section id="events" data-title="이벤트 처리">
+      <div class="sec-head"><span class="kicker">4부 HTML을 어떻게 구성할 것인가 · 14장</span></div>
+      <h2>🖱️ 스크롤 한 번에 핸들러가 수십 번 돈다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 디바운스·스로틀, passive 리스너, 이벤트 위임, IntersectionObserver</p>
+    </section>
+
+    <section id="thirdparty" data-title="광고와 서드파티">
+      <div class="sec-head"><span class="kicker">4부 HTML을 어떻게 구성할 것인가 · 15장</span></div>
+      <h2>📣 우리가 쓰지 않은 코드가 가장 느리다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 광고·트래킹 스크립트, 자리 예약, 지연 로딩, 파사드, 격리</p>
+    </section>
+
+    <section id="imgsize" data-title="이미지 크기">
+      <div class="sec-head"><span class="kicker">5부 이미지 · 16장</span></div>
+      <h2>🗜️ 화면보다 네 배 큰 이미지를 받고 있었다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 픽셀 수와 파일 크기, DPR, srcset·sizes·picture</p>
+    </section>
+
+    <section id="imgformat" data-title="포맷과 이미지 CDN">
+      <div class="sec-head"><span class="kicker">5부 이미지 · 17장</span></div>
+      <h2>🌐 원본 하나로 모든 크기와 포맷을 만들 수 있나 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 포맷 비교, picture 폴백, 이미지 CDN, 캐시 키와 Vary</p>
+    </section>
+
+    <section id="lcpimage" data-title="LCP 이미지 우선순위">
+      <div class="sec-head"><span class="kicker">5부 이미지 · 18장</span></div>
+      <h2>🥇 LCP 이미지가 줄 맨 뒤에 서 있다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · fetchpriority, preload, loading=lazy, LCP의 네 구간</p>
+    </section>
+
+    <section id="layoutshift" data-title="자리 예약과 CLS">
+      <div class="sec-head"><span class="kicker">5부 이미지 · 19장</span></div>
+      <h2>📐 이미지가 도착하자 버튼이 내려갔다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · CLS의 계산, width·height와 aspect-ratio, 스켈레톤</p>
+    </section>
+
+    <section id="spa" data-title="Vue·React">
+      <div class="sec-head"><span class="kicker">6부 그리고 마지막 · 20장</span></div>
+      <h2>⚛️ Vue·React로 바꾸면 빨라지나 <span class="lvl">🔵</span></h2>
+      <p class="dim">집필 중 · CSR, SSR, 하이드레이션, 스트리밍</p>
+    </section>
+
+    <section id="recap" data-title="같은 페이지를 다시 연다">
+      <div class="sec-head"><span class="kicker">6부 그리고 마지막 · 21장</span></div>
+      <h2>🏁 같은 페이지를 다시 연다 <span class="lvl">🟢</span></h2>
+      <p class="dim">집필 중 · 모든 개선을 켠 같은 페이지, 조치의 우선순위, 배포 후 확인</p>
+    </section>
+
+    <section id="ap-devtools" data-title="부록 A · DevTools 점검 카드" data-num="A">
+      <div class="sec-head"><span class="kicker">부록 A</span></div>
+      <h2>부록 A · DevTools 점검 카드</h2>
+      <p class="dim">집필 중 · 네 증상별 패널, 표시, 판단 기준</p>
+    </section>
+
+    <section id="ap-metrics" data-title="부록 B · 성능 지표 사전" data-num="B">
+      <div class="sec-head"><span class="kicker">부록 B</span></div>
+      <h2>부록 B · 성능 지표 사전</h2>
+      <p class="dim">집필 중 · TTFB, FCP, LCP, INP, CLS, TBT, Long Task, LoAF</p>
+    </section>
+
+    <section id="ap-checklist" data-title="부록 C · 페이지 작성 체크리스트" data-num="C">
+      <div class="sec-head"><span class="kicker">부록 C</span></div>
+      <h2>부록 C · 페이지 작성 체크리스트</h2>
+      <p class="dim">집필 중 · HTML 구성과 이미지 항목을 JSP 작성 순서로</p>
+    </section>
+  </main>
+</div>
+
+<!-- 용어 사전 드로어 -->
+<div id="scrim"></div>
+<aside id="glossary">
+  <div class="g-head"><h3>📖 용어 사전</h3><button class="sm ghost" id="glossaryClose">닫기 ✕</button></div>
+  <div class="g-body">
+    <input type="text" id="gSearch" placeholder="용어 검색… (예: LCP, INP)">
+    <div id="gList"></div>
+  </div>
+</aside>
+
+<!-- 툴팁 -->
+<div id="tooltip"></div>
+<!-- Prism core+clike+bash+java (v1.29.0, 임베딩 · 외부 의존성 0) -->
+<script id="prism-src">
+var _self="undefined"!=typeof window?window:"undefined"!=typeof WorkerGlobalScope&&self instanceof WorkerGlobalScope?self:{},Prism=function(e){var n=/(?:^|\s)lang(?:uage)?-([\w-]+)(?=\s|$)/i,t=0,r={},a={manual:e.Prism&&e.Prism.manual,disableWorkerMessageHandler:e.Prism&&e.Prism.disableWorkerMessageHandler,util:{encode:function e(n){return n instanceof i?new i(n.type,e(n.content),n.alias):Array.isArray(n)?n.map(e):n.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\u00a0/g," ")},type:function(e){return Object.prototype.toString.call(e).slice(8,-1)},objId:function(e){return e.__id||Object.defineProperty(e,"__id",{value:++t}),e.__id},clone:function e(n,t){var r,i;switch(t=t||{},a.util.type(n)){case"Object":if(i=a.util.objId(n),t[i])return t[i];for(var l in r={},t[i]=r,n)n.hasOwnProperty(l)&&(r[l]=e(n[l],t));return r;case"Array":return i=a.util.objId(n),t[i]?t[i]:(r=[],t[i]=r,n.forEach((function(n,a){r[a]=e(n,t)})),r);default:return n}},getLanguage:function(e){for(;e;){var t=n.exec(e.className);if(t)return t[1].toLowerCase();e=e.parentElement}return"none"},setLanguage:function(e,t){e.className=e.className.replace(RegExp(n,"gi"),""),e.classList.add("language-"+t)},currentScript:function(){if("undefined"==typeof document)return null;if("currentScript"in document)return document.currentScript;try{throw new Error}catch(r){var e=(/at [^(\r\n]*\((.*):[^:]+:[^:]+\)$/i.exec(r.stack)||[])[1];if(e){var n=document.getElementsByTagName("script");for(var t in n)if(n[t].src==e)return n[t]}return null}},isActive:function(e,n,t){for(var r="no-"+n;e;){var a=e.classList;if(a.contains(n))return!0;if(a.contains(r))return!1;e=e.parentElement}return!!t}},languages:{plain:r,plaintext:r,text:r,txt:r,extend:function(e,n){var t=a.util.clone(a.languages[e]);for(var r in n)t[r]=n[r];return t},insertBefore:function(e,n,t,r){var i=(r=r||a.languages)[e],l={};for(var o in i)if(i.hasOwnProperty(o)){if(o==n)for(var s in t)t.hasOwnProperty(s)&&(l[s]=t[s]);t.hasOwnProperty(o)||(l[o]=i[o])}var u=r[e];return r[e]=l,a.languages.DFS(a.languages,(function(n,t){t===u&&n!=e&&(this[n]=l)})),l},DFS:function e(n,t,r,i){i=i||{};var l=a.util.objId;for(var o in n)if(n.hasOwnProperty(o)){t.call(n,o,n[o],r||o);var s=n[o],u=a.util.type(s);"Object"!==u||i[l(s)]?"Array"!==u||i[l(s)]||(i[l(s)]=!0,e(s,t,o,i)):(i[l(s)]=!0,e(s,t,null,i))}}},plugins:{},highlightAll:function(e,n){a.highlightAllUnder(document,e,n)},highlightAllUnder:function(e,n,t){var r={callback:t,container:e,selector:'code[class*="language-"], [class*="language-"] code, code[class*="lang-"], [class*="lang-"] code'};a.hooks.run("before-highlightall",r),r.elements=Array.prototype.slice.apply(r.container.querySelectorAll(r.selector)),a.hooks.run("before-all-elements-highlight",r);for(var i,l=0;i=r.elements[l++];)a.highlightElement(i,!0===n,r.callback)},highlightElement:function(n,t,r){var i=a.util.getLanguage(n),l=a.languages[i];a.util.setLanguage(n,i);var o=n.parentElement;o&&"pre"===o.nodeName.toLowerCase()&&a.util.setLanguage(o,i);var s={element:n,language:i,grammar:l,code:n.textContent};function u(e){s.highlightedCode=e,a.hooks.run("before-insert",s),s.element.innerHTML=s.highlightedCode,a.hooks.run("after-highlight",s),a.hooks.run("complete",s),r&&r.call(s.element)}if(a.hooks.run("before-sanity-check",s),(o=s.element.parentElement)&&"pre"===o.nodeName.toLowerCase()&&!o.hasAttribute("tabindex")&&o.setAttribute("tabindex","0"),!s.code)return a.hooks.run("complete",s),void(r&&r.call(s.element));if(a.hooks.run("before-highlight",s),s.grammar)if(t&&e.Worker){var c=new Worker(a.filename);c.onmessage=function(e){u(e.data)},c.postMessage(JSON.stringify({language:s.language,code:s.code,immediateClose:!0}))}else u(a.highlight(s.code,s.grammar,s.language));else u(a.util.encode(s.code))},highlight:function(e,n,t){var r={code:e,grammar:n,language:t};if(a.hooks.run("before-tokenize",r),!r.grammar)throw new Error('The language "'+r.language+'" has no grammar.');return r.tokens=a.tokenize(r.code,r.grammar),a.hooks.run("after-tokenize",r),i.stringify(a.util.encode(r.tokens),r.language)},tokenize:function(e,n){var t=n.rest;if(t){for(var r in t)n[r]=t[r];delete n.rest}var a=new s;return u(a,a.head,e),o(e,a,n,a.head,0),function(e){for(var n=[],t=e.head.next;t!==e.tail;)n.push(t.value),t=t.next;return n}(a)},hooks:{all:{},add:function(e,n){var t=a.hooks.all;t[e]=t[e]||[],t[e].push(n)},run:function(e,n){var t=a.hooks.all[e];if(t&&t.length)for(var r,i=0;r=t[i++];)r(n)}},Token:i};function i(e,n,t,r){this.type=e,this.content=n,this.alias=t,this.length=0|(r||"").length}function l(e,n,t,r){e.lastIndex=n;var a=e.exec(t);if(a&&r&&a[1]){var i=a[1].length;a.index+=i,a[0]=a[0].slice(i)}return a}function o(e,n,t,r,s,g){for(var f in t)if(t.hasOwnProperty(f)&&t[f]){var h=t[f];h=Array.isArray(h)?h:[h];for(var d=0;d<h.length;++d){if(g&&g.cause==f+","+d)return;var v=h[d],p=v.inside,m=!!v.lookbehind,y=!!v.greedy,k=v.alias;if(y&&!v.pattern.global){var x=v.pattern.toString().match(/[imsuy]*$/)[0];v.pattern=RegExp(v.pattern.source,x+"g")}for(var b=v.pattern||v,w=r.next,A=s;w!==n.tail&&!(g&&A>=g.reach);A+=w.value.length,w=w.next){var E=w.value;if(n.length>e.length)return;if(!(E instanceof i)){var P,L=1;if(y){if(!(P=l(b,A,e,m))||P.index>=e.length)break;var S=P.index,O=P.index+P[0].length,j=A;for(j+=w.value.length;S>=j;)j+=(w=w.next).value.length;if(A=j-=w.value.length,w.value instanceof i)continue;for(var C=w;C!==n.tail&&(j<O||"string"==typeof C.value);C=C.next)L++,j+=C.value.length;L--,E=e.slice(A,j),P.index-=A}else if(!(P=l(b,0,E,m)))continue;S=P.index;var N=P[0],_=E.slice(0,S),M=E.slice(S+N.length),W=A+E.length;g&&W>g.reach&&(g.reach=W);var z=w.prev;if(_&&(z=u(n,z,_),A+=_.length),c(n,z,L),w=u(n,z,new i(f,p?a.tokenize(N,p):N,k,N)),M&&u(n,w,M),L>1){var I={cause:f+","+d,reach:W};o(e,n,t,w.prev,A,I),g&&I.reach>g.reach&&(g.reach=I.reach)}}}}}}function s(){var e={value:null,prev:null,next:null},n={value:null,prev:e,next:null};e.next=n,this.head=e,this.tail=n,this.length=0}function u(e,n,t){var r=n.next,a={value:t,prev:n,next:r};return n.next=a,r.prev=a,e.length++,a}function c(e,n,t){for(var r=n.next,a=0;a<t&&r!==e.tail;a++)r=r.next;n.next=r,r.prev=n,e.length-=a}if(e.Prism=a,i.stringify=function e(n,t){if("string"==typeof n)return n;if(Array.isArray(n)){var r="";return n.forEach((function(n){r+=e(n,t)})),r}var i={type:n.type,content:e(n.content,t),tag:"span",classes:["token",n.type],attributes:{},language:t},l=n.alias;l&&(Array.isArray(l)?Array.prototype.push.apply(i.classes,l):i.classes.push(l)),a.hooks.run("wrap",i);var o="";for(var s in i.attributes)o+=" "+s+'="'+(i.attributes[s]||"").replace(/"/g,"&quot;")+'"';return"<"+i.tag+' class="'+i.classes.join(" ")+'"'+o+">"+i.content+"</"+i.tag+">"},!e.document)return e.addEventListener?(a.disableWorkerMessageHandler||e.addEventListener("message",(function(n){var t=JSON.parse(n.data),r=t.language,i=t.code,l=t.immediateClose;e.postMessage(a.highlight(i,a.languages[r],r)),l&&e.close()}),!1),a):a;var g=a.util.currentScript();function f(){a.manual||a.highlightAll()}if(g&&(a.filename=g.src,g.hasAttribute("data-manual")&&(a.manual=!0)),!a.manual){var h=document.readyState;"loading"===h||"interactive"===h&&g&&g.defer?document.addEventListener("DOMContentLoaded",f):window.requestAnimationFrame?window.requestAnimationFrame(f):window.setTimeout(f,16)}return a}(_self);"undefined"!=typeof module&&module.exports&&(module.exports=Prism),"undefined"!=typeof global&&(global.Prism=Prism);
+Prism.languages.clike={comment:[{pattern:/(^|[^\\])\/\*[\s\S]*?(?:\*\/|$)/,lookbehind:!0,greedy:!0},{pattern:/(^|[^\\:])\/\/.*/,lookbehind:!0,greedy:!0}],string:{pattern:/(["'])(?:\\(?:\r\n|[\s\S])|(?!\1)[^\\\r\n])*\1/,greedy:!0},"class-name":{pattern:/(\b(?:class|extends|implements|instanceof|interface|new|trait)\s+|\bcatch\s+\()[\w.\\]+/i,lookbehind:!0,inside:{punctuation:/[.\\]/}},keyword:/\b(?:break|catch|continue|do|else|finally|for|function|if|in|instanceof|new|null|return|throw|try|while)\b/,boolean:/\b(?:false|true)\b/,function:/\b\w+(?=\()/,number:/\b0x[\da-f]+\b|(?:\b\d+(?:\.\d*)?|\B\.\d+)(?:e[+-]?\d+)?/i,operator:/[<>]=?|[!=]=?=?|--?|\+\+?|&&?|\|\|?|[?*/~^%]/,punctuation:/[{}[\];(),.:]/};
+!function(e){var t="\\b(?:BASH|BASHOPTS|BASH_ALIASES|BASH_ARGC|BASH_ARGV|BASH_CMDS|BASH_COMPLETION_COMPAT_DIR|BASH_LINENO|BASH_REMATCH|BASH_SOURCE|BASH_VERSINFO|BASH_VERSION|COLORTERM|COLUMNS|COMP_WORDBREAKS|DBUS_SESSION_BUS_ADDRESS|DEFAULTS_PATH|DESKTOP_SESSION|DIRSTACK|DISPLAY|EUID|GDMSESSION|GDM_LANG|GNOME_KEYRING_CONTROL|GNOME_KEYRING_PID|GPG_AGENT_INFO|GROUPS|HISTCONTROL|HISTFILE|HISTFILESIZE|HISTSIZE|HOME|HOSTNAME|HOSTTYPE|IFS|INSTANCE|JOB|LANG|LANGUAGE|LC_ADDRESS|LC_ALL|LC_IDENTIFICATION|LC_MEASUREMENT|LC_MONETARY|LC_NAME|LC_NUMERIC|LC_PAPER|LC_TELEPHONE|LC_TIME|LESSCLOSE|LESSOPEN|LINES|LOGNAME|LS_COLORS|MACHTYPE|MAILCHECK|MANDATORY_PATH|NO_AT_BRIDGE|OLDPWD|OPTERR|OPTIND|ORBIT_SOCKETDIR|OSTYPE|PAPERSIZE|PATH|PIPESTATUS|PPID|PS1|PS2|PS3|PS4|PWD|RANDOM|REPLY|SECONDS|SELINUX_INIT|SESSION|SESSIONTYPE|SESSION_MANAGER|SHELL|SHELLOPTS|SHLVL|SSH_AUTH_SOCK|TERM|UID|UPSTART_EVENTS|UPSTART_INSTANCE|UPSTART_JOB|UPSTART_SESSION|USER|WINDOWID|XAUTHORITY|XDG_CONFIG_DIRS|XDG_CURRENT_DESKTOP|XDG_DATA_DIRS|XDG_GREETER_DATA_DIR|XDG_MENU_PREFIX|XDG_RUNTIME_DIR|XDG_SEAT|XDG_SEAT_PATH|XDG_SESSION_DESKTOP|XDG_SESSION_ID|XDG_SESSION_PATH|XDG_SESSION_TYPE|XDG_VTNR|XMODIFIERS)\\b",a={pattern:/(^(["']?)\w+\2)[ \t]+\S.*/,lookbehind:!0,alias:"punctuation",inside:null},n={bash:a,environment:{pattern:RegExp("\\$"+t),alias:"constant"},variable:[{pattern:/\$?\(\([\s\S]+?\)\)/,greedy:!0,inside:{variable:[{pattern:/(^\$\(\([\s\S]+)\)\)/,lookbehind:!0},/^\$\(\(/],number:/\b0x[\dA-Fa-f]+\b|(?:\b\d+(?:\.\d*)?|\B\.\d+)(?:[Ee]-?\d+)?/,operator:/--|\+\+|\*\*=?|<<=?|>>=?|&&|\|\||[=!+\-*/%<>^&|]=?|[?~:]/,punctuation:/\(\(?|\)\)?|,|;/}},{pattern:/\$\((?:\([^)]+\)|[^()])+\)|`[^`]+`/,greedy:!0,inside:{variable:/^\$\(|^`|\)$|`$/}},{pattern:/\$\{[^}]+\}/,greedy:!0,inside:{operator:/:[-=?+]?|[!\/]|##?|%%?|\^\^?|,,?/,punctuation:/[\[\]]/,environment:{pattern:RegExp("(\\{)"+t),lookbehind:!0,alias:"constant"}}},/\$(?:\w+|[#?*!@$])/],entity:/\\(?:[abceEfnrtv\\"]|O?[0-7]{1,3}|U[0-9a-fA-F]{8}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{1,2})/};e.languages.bash={shebang:{pattern:/^#!\s*\/.*/,alias:"important"},comment:{pattern:/(^|[^"{\\$])#.*/,lookbehind:!0},"function-name":[{pattern:/(\bfunction\s+)[\w-]+(?=(?:\s*\(?:\s*\))?\s*\{)/,lookbehind:!0,alias:"function"},{pattern:/\b[\w-]+(?=\s*\(\s*\)\s*\{)/,alias:"function"}],"for-or-select":{pattern:/(\b(?:for|select)\s+)\w+(?=\s+in\s)/,alias:"variable",lookbehind:!0},"assign-left":{pattern:/(^|[\s;|&]|[<>]\()\w+(?:\.\w+)*(?=\+?=)/,inside:{environment:{pattern:RegExp("(^|[\\s;|&]|[<>]\\()"+t),lookbehind:!0,alias:"constant"}},alias:"variable",lookbehind:!0},parameter:{pattern:/(^|\s)-{1,2}(?:\w+:[+-]?)?\w+(?:\.\w+)*(?=[=\s]|$)/,alias:"variable",lookbehind:!0},string:[{pattern:/((?:^|[^<])<<-?\s*)(\w+)\s[\s\S]*?(?:\r?\n|\r)\2/,lookbehind:!0,greedy:!0,inside:n},{pattern:/((?:^|[^<])<<-?\s*)(["'])(\w+)\2\s[\s\S]*?(?:\r?\n|\r)\3/,lookbehind:!0,greedy:!0,inside:{bash:a}},{pattern:/(^|[^\\](?:\\\\)*)"(?:\\[\s\S]|\$\([^)]+\)|\$(?!\()|`[^`]+`|[^"\\`$])*"/,lookbehind:!0,greedy:!0,inside:n},{pattern:/(^|[^$\\])'[^']*'/,lookbehind:!0,greedy:!0},{pattern:/\$'(?:[^'\\]|\\[\s\S])*'/,greedy:!0,inside:{entity:n.entity}}],environment:{pattern:RegExp("\\$?"+t),alias:"constant"},variable:n.variable,function:{pattern:/(^|[\s;|&]|[<>]\()(?:add|apropos|apt|apt-cache|apt-get|aptitude|aspell|automysqlbackup|awk|basename|bash|bc|bconsole|bg|bzip2|cal|cargo|cat|cfdisk|chgrp|chkconfig|chmod|chown|chroot|cksum|clear|cmp|column|comm|composer|cp|cron|crontab|csplit|curl|cut|date|dc|dd|ddrescue|debootstrap|df|diff|diff3|dig|dir|dircolors|dirname|dirs|dmesg|docker|docker-compose|du|egrep|eject|env|ethtool|expand|expect|expr|fdformat|fdisk|fg|fgrep|file|find|fmt|fold|format|free|fsck|ftp|fuser|gawk|git|gparted|grep|groupadd|groupdel|groupmod|groups|grub-mkconfig|gzip|halt|head|hg|history|host|hostname|htop|iconv|id|ifconfig|ifdown|ifup|import|install|ip|java|jobs|join|kill|killall|less|link|ln|locate|logname|logrotate|look|lpc|lpr|lprint|lprintd|lprintq|lprm|ls|lsof|lynx|make|man|mc|mdadm|mkconfig|mkdir|mke2fs|mkfifo|mkfs|mkisofs|mknod|mkswap|mmv|more|most|mount|mtools|mtr|mutt|mv|nano|nc|netstat|nice|nl|node|nohup|notify-send|npm|nslookup|op|open|parted|passwd|paste|pathchk|ping|pkill|pnpm|podman|podman-compose|popd|pr|printcap|printenv|ps|pushd|pv|quota|quotacheck|quotactl|ram|rar|rcp|reboot|remsync|rename|renice|rev|rm|rmdir|rpm|rsync|scp|screen|sdiff|sed|sendmail|seq|service|sftp|sh|shellcheck|shuf|shutdown|sleep|slocate|sort|split|ssh|stat|strace|su|sudo|sum|suspend|swapon|sync|sysctl|tac|tail|tar|tee|time|timeout|top|touch|tr|traceroute|tsort|tty|umount|uname|unexpand|uniq|units|unrar|unshar|unzip|update-grub|uptime|useradd|userdel|usermod|users|uudecode|uuencode|v|vcpkg|vdir|vi|vim|virsh|vmstat|wait|watch|wc|wget|whereis|which|who|whoami|write|xargs|xdg-open|yarn|yes|zenity|zip|zsh|zypper)(?=$|[)\s;|&])/,lookbehind:!0},keyword:{pattern:/(^|[\s;|&]|[<>]\()(?:case|do|done|elif|else|esac|fi|for|function|if|in|select|then|until|while)(?=$|[)\s;|&])/,lookbehind:!0},builtin:{pattern:/(^|[\s;|&]|[<>]\()(?:\.|:|alias|bind|break|builtin|caller|cd|command|continue|declare|echo|enable|eval|exec|exit|export|getopts|hash|help|let|local|logout|mapfile|printf|pwd|read|readarray|readonly|return|set|shift|shopt|source|test|times|trap|type|typeset|ulimit|umask|unalias|unset)(?=$|[)\s;|&])/,lookbehind:!0,alias:"class-name"},boolean:{pattern:/(^|[\s;|&]|[<>]\()(?:false|true)(?=$|[)\s;|&])/,lookbehind:!0},"file-descriptor":{pattern:/\B&\d\b/,alias:"important"},operator:{pattern:/\d?<>|>\||\+=|=[=~]?|!=?|<<[<-]?|[&\d]?>>|\d[<>]&?|[<>][&=]?|&[>&]?|\|[&|]?/,inside:{"file-descriptor":{pattern:/^\d/,alias:"important"}}},punctuation:/\$?\(\(?|\)\)?|\.\.|[{}[\];\\]/,number:{pattern:/(^|\s)(?:[1-9]\d*|0)(?:[.,]\d+)?\b/,lookbehind:!0}},a.inside=e.languages.bash;for(var s=["comment","function-name","for-or-select","assign-left","parameter","string","environment","function","keyword","builtin","boolean","file-descriptor","operator","punctuation","number"],o=n.variable[1].inside,i=0;i<s.length;i++)o[s[i]]=e.languages.bash[s[i]];e.languages.sh=e.languages.bash,e.languages.shell=e.languages.bash}(Prism);
+!function(e){var n=/\b(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|exports|extends|final|finally|float|for|goto|if|implements|import|instanceof|int|interface|long|module|native|new|non-sealed|null|open|opens|package|permits|private|protected|provides|public|record(?!\s*[(){}[\]<>=%~.:,;?+\-*/&|^])|requires|return|sealed|short|static|strictfp|super|switch|synchronized|this|throw|throws|to|transient|transitive|try|uses|var|void|volatile|while|with|yield)\b/,t="(?:[a-z]\\w*\\s*\\.\\s*)*(?:[A-Z]\\w*\\s*\\.\\s*)*",s={pattern:RegExp("(^|[^\\w.])"+t+"[A-Z](?:[\\d_A-Z]*[a-z]\\w*)?\\b"),lookbehind:!0,inside:{namespace:{pattern:/^[a-z]\w*(?:\s*\.\s*[a-z]\w*)*(?:\s*\.)?/,inside:{punctuation:/\./}},punctuation:/\./}};e.languages.java=e.languages.extend("clike",{string:{pattern:/(^|[^\\])"(?:\\.|[^"\\\r\n])*"/,lookbehind:!0,greedy:!0},"class-name":[s,{pattern:RegExp("(^|[^\\w.])"+t+"[A-Z]\\w*(?=\\s+\\w+\\s*[;,=()]|\\s*(?:\\[[\\s,]*\\]\\s*)?::\\s*new\\b)"),lookbehind:!0,inside:s.inside},{pattern:RegExp("(\\b(?:class|enum|extends|implements|instanceof|interface|new|record|throws)\\s+)"+t+"[A-Z]\\w*\\b"),lookbehind:!0,inside:s.inside}],keyword:n,function:[e.languages.clike.function,{pattern:/(::\s*)[a-z_]\w*/,lookbehind:!0}],number:/\b0b[01][01_]*L?\b|\b0x(?:\.[\da-f_p+-]+|[\da-f_]+(?:\.[\da-f_p+-]+)?)\b|(?:\b\d[\d_]*(?:\.[\d_]*)?|\B\.\d[\d_]*)(?:e[+-]?\d[\d_]*)?[dfl]?/i,operator:{pattern:/(^|[^.])(?:<<=?|>>>?=?|->|--|\+\+|&&|\|\||::|[?:~]|[-+*/%&|^!=<>]=?)/m,lookbehind:!0},constant:/\b[A-Z][A-Z_\d]+\b/}),e.languages.insertBefore("java","string",{"triple-quoted-string":{pattern:/"""[ \t]*[\r\n](?:(?:"|"")?(?:\\.|[^"\\]))*"""/,greedy:!0,alias:"string"},char:{pattern:/'(?:\\.|[^'\\\r\n]){1,6}'/,greedy:!0}}),e.languages.insertBefore("java","class-name",{annotation:{pattern:/(^|[^.])@\w+(?:\s*\.\s*\w+)*/,lookbehind:!0,alias:"punctuation"},generics:{pattern:/<(?:[\w\s,.?]|&(?!&)|<(?:[\w\s,.?]|&(?!&)|<(?:[\w\s,.?]|&(?!&)|<(?:[\w\s,.?]|&(?!&))*>)*>)*>)*>/,inside:{"class-name":s,keyword:n,punctuation:/[<>(),.:]/,operator:/[?&|]/}},import:[{pattern:RegExp("(\\bimport\\s+)"+t+"(?:[A-Z]\\w*|\\*)(?=\\s*;)"),lookbehind:!0,inside:{namespace:s.inside.namespace,punctuation:/\./,operator:/\*/,"class-name":/\w+/}},{pattern:RegExp("(\\bimport\\s+static\\s+)"+t+"(?:\\w+|\\*)(?=\\s*;)"),lookbehind:!0,alias:"static",inside:{namespace:s.inside.namespace,static:/\b\w+$/,punctuation:/\./,operator:/\*/,"class-name":/\w+/}}],namespace:{pattern:RegExp("(\\b(?:exports|import(?:\\s+static)?|module|open|opens|package|provides|requires|to|transitive|uses|with)\\s+)(?!<keyword>)[a-z]\\w*(?:\\.[a-z]\\w*)*\\.?".replace(/<keyword>/g,(function(){return n.source}))),lookbehind:!0,inside:{punctuation:/\./}}})}(Prism);
+</script>
+<script id="prism-markup-jsp">
+/* 내장한 Prism 은 java·bash·clike 만 들고 있어서 JSP 마크업이 강조되지 않는다.
+   테마 CSS 에는 .token.tag · .token.attr-name · .token.attr-value 규칙이 이미 있으므로
+   문법만 얹으면 살아난다. 외부에서 받아 오는 것은 여전히 없다.
+   Prism 은 DOMContentLoaded 에서 스스로 도므로 이 블록이 그보다 앞이면 된다. */
+Prism.languages.markup = {
+  comment: { pattern: /<!--(?:(?!<!--)[\s\S])*?-->/, greedy: true },
+  prolog:  { pattern: /<\?[\s\S]+?\?>/, greedy: true },
+  doctype: { pattern: /<!DOCTYPE[\s\S]+?>/i, greedy: true },
+  cdata:   { pattern: /<!\[CDATA\[[\s\S]*?\]\]>/i, greedy: true },
+  tag: {
+    /* `$<%` 를 제외해 두었으므로 <%@ … %> 같은 JSP 구문은 태그로 잡히지 않는다 */
+    pattern: /<\/?(?!\d)[^\s>\/=$<%]+(?:\s(?:\s*[^\s>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s'">=]+(?=[\s>]))|(?=[\s\/>])))+)?\s*\/?>/,
+    greedy: true,
+    inside: {
+      tag: {
+        pattern: /^<\/?[^\s>\/]+/,
+        inside: { punctuation: /^<\/?/, namespace: /^[^\s>\/:]+:/ }
+      },
+      'attr-value': {
+        pattern: /=\s*(?:"[^"]*"|'[^']*'|[^\s'">=]+)/,
+        inside: { punctuation: [ /^=/, { pattern: /^(\s*)["']|["']$/, lookbehind: true } ] }
+      },
+      punctuation: /\/?>/,
+      'attr-name': { pattern: /[^\s>\/]+/, inside: { namespace: /^[^\s>\/:]+:/ } }
+    }
+  },
+  entity: [ { pattern: /&[\da-z]{1,8};/i, alias: 'named-entity' }, /&#x?[\da-f]{1,8};/i ]
+};
+
+/* JSP 는 markup 에 셋을 더한 것이다. 이름을 comment 로 두면 markup 의 HTML 주석 규칙을
+   밀어내므로, 별도 이름에 alias 로 같은 색을 준다. */
+Prism.languages.jsp = Prism.languages.extend('markup', {});
+Prism.languages.insertBefore('jsp', 'tag', {
+  'jsp-comment':   { pattern: /<%--[\s\S]*?--%>/,  alias: 'comment', greedy: true },
+  'jsp-directive': { pattern: /<%@[\s\S]*?%>/,     alias: 'keyword', greedy: true },
+  /* 이 규칙은 tag 앞에 놓이지만, tag 가 greedy 라서 태그 안쪽에서는 tag 가 다시 잡아 간다.
+     그래서 실제로 이 규칙이 남는 자리는 태그 밖, 즉 본문에 놓인 EL 이다. 지금 이 문서의 두
+     예제는 EL 을 전부 속성 안에 두어서 발동하지 않지만, JSP 본문에 EL 을 쓰는 것이 더 흔하다. */
+  'el':            { pattern: /\$\{[^{}]*\}/,      alias: 'variable', greedy: true }
+});
+</script>
+<script>
+/* ============================================================
+   용어 사전 (프론트엔드 성능)
+   ============================================================ */
+const GLOSSARY = {
+  "Core Web Vitals": "Google이 웹 페이지의 사용자 경험을 재는 세 지표. 로딩의 LCP, 반응성의 INP, 시각 안정성의 CLS다. 판정은 페이지 로드의 75퍼센타일로 한다.",
+  "LCP": "Largest Contentful Paint. 화면에 보이는 가장 큰 이미지, 텍스트 블록, 동영상이 그려진 시점을 사용자가 페이지로 이동한 시점부터 잰 값. 좋음은 2.5초 이하다.",
+  "INP": "Interaction to Next Paint. 클릭, 탭, 키 입력 뒤 다음 화면이 그려지기까지의 시간을 보는 지표. 값은 방문 동안 가장 긴 상호작용이고, 상호작용 50회마다 가장 긴 것 하나를 뺀다. 좋음은 200ms 이하다.",
+  "CLS": "Cumulative Layout Shift. 화면 요소가 밀린 정도를 점수로 매기고, 점수 합이 가장 큰 구간의 값을 쓰는 지표. 좋음은 0.1 이하다.",
+  "TBT": "Total Blocking Time. 랩에서 재는 지표로, 사용자 입력이 없어 INP를 잴 수 없는 랩에서 대리 지표로 쓴다. Core Web Vitals는 아니다.",
+  "TTFB": "Time To First Byte. 응답의 첫 바이트를 받기까지의 시간. DevTools의 Timing 탭에서 이 값에는 왕복 1회의 지연과 서버의 응답 준비 시간이 들어 있다.",
+  "Long Task": "50ms를 넘는 작업. 브라우저는 진행 중인 작업을 끊을 수 없다.",
+  "랩 데이터": "미리 정한 기기·네트워크 조건의 통제된 환경에서 페이지를 로드해 얻은 측정값. 디버깅에 쓴다.",
+  "필드 데이터": "페이지를 방문한 실제 사용자의 경험을 잰 값. RUM(Real User Monitoring) 데이터와 같은 말이고, 숫자 하나가 아니라 분포다.",
+  "CrUX": "Chrome UX Report. 실제 Chrome 사용자가 인기 있는 사이트를 어떻게 경험하는지를 담은 데이터셋.",
+  "75퍼센타일": "값을 작은 순서로 늘어놓았을 때 75%가 그 아래에 놓이는 값. Core Web Vitals는 페이지 로드의 75퍼센타일로 판정한다.",
+  // @GLOSSARY_END
+};
+
+/* ============================================================
+   유틸 · 학습 엔진
+   ============================================================ */
+const $  = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+/* localStorage 는 읽는 것만으로 예외가 날 수 있다. 모든 접근을 여기로 모아 막는다. */
+const Store = {
+  PREFIX: "feperf:",
+  get(k, d){ try{ return JSON.parse(localStorage.getItem(this.PREFIX+k)) ?? d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(this.PREFIX+k, JSON.stringify(v)); }catch(e){} },
+  clear(){
+    try{
+      Object.keys(localStorage).filter(k => k.startsWith(this.PREFIX)).forEach(k => localStorage.removeItem(k));
+    }catch(e){}
+  }
+};
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* --- 목차 자동 생성 + 스크롤스파이 --- */
+const sections = $$('section[data-title]');
+const toc = $('#toc');
+sections.forEach((sec, i) => {
+  const a = document.createElement('a');
+  a.href = '#' + sec.id;
+  a.dataset.target = sec.id;
+  // 번호는 위치에서 나오지만, 부록은 자기 표지를 data-num으로 들고 온다.
+  a.innerHTML = `<span class="num">${sec.dataset.num || (i===0?'·':i)}</span><span>${sec.dataset.title}</span>`;
+  toc.appendChild(a);
+});
+const tocLinks = $$('#toc a');
+
+/* 저장된 진행 기록은 지금 화면에 있는 키로 한 번 거른다. 장이나 퀴즈의 id가 바뀌면 옛 키가
+   남아 진행률의 분자만 부풀기 때문이다. 거른 결과가 다르면 곧바로 다시 저장한다. */
+function loadKeys(name, valid){
+  const raw  = Store.get(name, []);
+  const arr  = Array.isArray(raw) ? raw : [];
+  const kept = new Set(arr.filter(k => valid.has(k)));
+  if(kept.size !== arr.length) Store.set(name, [...kept]);
+  return kept;
+}
+
+const visited = loadKeys('visited', new Set(sections.map(s => s.id)));
+function markVisited(id){
+  if(visited.has(id)) return;
+  visited.add(id); Store.set('visited', [...visited]); updateProgress();
+}
+tocLinks.forEach(a => { if(visited.has(a.dataset.target)) a.classList.add('done'); });
+const spy = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if(e.isIntersecting){
+      const id = e.target.id;
+      tocLinks.forEach(a => a.classList.toggle('active', a.dataset.target === id));
+      markVisited(id);
+      const cur = $(`#toc a[data-target="${id}"]`);
+      if(cur) cur.classList.add('done');
+    }
+  });
+}, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+sections.forEach(s => spy.observe(s));
+
+/* --- 진행률 --- */
+const quizEls = $$('.quiz');
+const solved = loadKeys('solved', new Set(quizEls.map(q => q.dataset.qid)));
+function updateProgress(){
+  const total = sections.length + quizEls.length;
+  const done = visited.size + solved.size;
+  const pct = total ? Math.round(Math.min(done, total) / total * 100) : 0;
+  $('#progBar').style.width = pct + '%';
+  $('#progPct').textContent = pct + '%';
+}
+updateProgress();
+
+/* --- 툴팁 --- */
+const tip = $('#tooltip');
+function showTip(el){
+  const key = el.dataset.t;
+  tip.innerHTML = `<b>${esc(el.textContent)}</b><br>${GLOSSARY[key] || key}`;
+  tip.classList.add('show'); positionTip(el);
+}
+function positionTip(el){
+  const r = el.getBoundingClientRect();
+  let x = r.left, y = r.bottom + 8;
+  tip.style.left = '0px'; tip.style.top = '0px';
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  if(x + tw > window.innerWidth - 12) x = window.innerWidth - tw - 12;
+  if(y + th > window.innerHeight - 12) y = r.top - th - 8;
+  tip.style.left = Math.max(12, x) + 'px';
+  tip.style.top = y + 'px';
+}
+function hideTip(){ tip.classList.remove('show'); }
+$$('.term').forEach(el => {
+  el.setAttribute('tabindex','0'); el.setAttribute('role','button');
+  el.setAttribute('aria-label', el.textContent + ' — 용어 설명 보기');
+  el.addEventListener('mouseenter', () => showTip(el));
+  el.addEventListener('mouseleave', hideTip);
+  el.addEventListener('focus', () => showTip(el));
+  el.addEventListener('blur', hideTip);
+  el.addEventListener('click', e => { e.stopPropagation(); tip.classList.contains('show') ? hideTip() : showTip(el); });
+  el.addEventListener('keydown', e => {
+    if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tip.classList.contains('show') ? hideTip() : showTip(el); }
+    else if(e.key==='Escape') hideTip();
+  });
+});
+document.addEventListener('click', hideTip);
+window.addEventListener('scroll', hideTip, true);
+
+/* --- 퀴즈 --- */
+$$('.quiz').forEach(q => {
+  const ans = q.dataset.answer, qid = q.dataset.qid;
+  const opts = $$('.opt', q), explain = $('.explain', q);
+  if(solved.has(qid)){
+    opts.forEach(o => { o.disabled = true; if(o.dataset.opt===ans) o.classList.add('correct'); });
+    explain.classList.add('show'); q._done = true;
+  }
+  opts.forEach(opt => opt.addEventListener('click', () => {
+    if(q._done) return;
+    opts.forEach(o => { o.disabled = true; if(o.dataset.opt===ans) o.classList.add('correct'); });
+    if(opt.dataset.opt !== ans) opt.classList.add('wrong');
+    else { solved.add(qid); Store.set('solved', [...solved]); updateProgress(); }
+    explain.classList.add('show'); q._done = true;
+  }));
+});
+
+/* --- 용어 사전 드로어 --- */
+const glossary = $('#glossary'), scrim = $('#scrim');
+function renderGlossary(filter=''){
+  const list = $('#gList'); list.innerHTML = '';
+  const f = filter.trim().toLowerCase();
+  Object.entries(GLOSSARY)
+    .filter(([k,v]) => !f || k.toLowerCase().includes(f) || v.toLowerCase().includes(f))
+    .sort((a,b)=>a[0].localeCompare(b[0],'ko'))
+    .forEach(([k,v]) => {
+      const d = document.createElement('div'); d.className = 'g-item';
+      d.innerHTML = `<div class="t">${esc(k)}</div><div class="d">${esc(v)}</div>`;
+      list.appendChild(d);
+    });
+}
+function openGlossary(){ renderGlossary(); glossary.classList.add('open'); scrim.classList.add('open'); $('#glossaryBtn').setAttribute('aria-expanded','true'); }
+function closeGlossary(){ glossary.classList.remove('open'); scrim.classList.remove('open'); $('#glossaryBtn').setAttribute('aria-expanded','false'); }
+$('#glossaryBtn').setAttribute('aria-expanded','false');
+$('#glossaryBtn').addEventListener('click', openGlossary);
+$('#glossaryClose').addEventListener('click', closeGlossary);
+scrim.addEventListener('click', () => { closeGlossary(); $('#sidebar').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded','false'); });
+$('#gSearch').addEventListener('input', e => renderGlossary(e.target.value));
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape'){ closeGlossary(); $('#sidebar').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded','false'); }
+});
+$('#resetBtn').addEventListener('click', () => {
+  if(confirm('학습 진행률과 퀴즈 기록을 모두 지울까요?')){
+    Store.clear();
+    location.reload();
+  }
+});
+$('#menuBtn').setAttribute('aria-expanded','false');
+$('#menuBtn').setAttribute('aria-controls','sidebar');
+$('#menuBtn').addEventListener('click', () => {
+  const open = $('#sidebar').classList.toggle('open'); scrim.classList.toggle('open');
+  $('#menuBtn').setAttribute('aria-expanded', open ? 'true':'false');
+});
+$$('#toc a').forEach(a => a.addEventListener('click', () => { $('#sidebar').classList.remove('open'); scrim.classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded','false'); }));
+
+/* 토글 버튼 공통 배선 */
+function wireTogs(sel, onChange){
+  const root = $(sel); if(!root) return null;
+  const state = {};
+  $$('.tog', root).forEach(b => {
+    state[b.dataset.k] = b.classList.contains('on');
+    b.setAttribute('aria-pressed', state[b.dataset.k] ? 'true':'false');
+    b.addEventListener('click', () => {
+      b.classList.toggle('on');
+      state[b.dataset.k] = b.classList.contains('on');
+      b.setAttribute('aria-pressed', state[b.dataset.k] ? 'true':'false');
+      onChange(state);
+    });
+  });
+  return state;
+}
+function wirePicker(sel, onPick){
+  const root = $(sel); if(!root) return;
+  $$('.pick', root).forEach(b => b.addEventListener('click', () => {
+    $$('.pick', root).forEach(x => x.classList.toggle('on', x===b));
+    onPick(b.dataset.k, b);
+  }));
+}
+
+/* ==== 1장 · 증상 분기기 (D2) =========================================
+   규칙표다. 표시 문구의 근거는 사실 노트 V12, 증상과 장의 대응은 설계 5절이다.
+   ==================================================================== */
+const Triage = (() => {
+  const SYMPTOMS = [
+    { id: 'blank', label: '흰 화면이 오래 간다', diagnosis: '연결 지연 · 렌더 블로킹',
+      steps: [
+        'Network 패널에서 첫 문서 요청의 Timing 탭을 열고 Waiting (TTFB)를 봅니다.',
+        'Performance 패널에서 로드를 기록하고, Network 트랙에서 빨간 삼각형이 붙은 렌더 차단 요청을 찾습니다.',
+        '같은 기록의 FCP 표시선이 그 요청이 끝난 뒤에 오는지 봅니다.',
+      ],
+      chapters: ['ttfb', 'connection', 'cssom', 'firstpaint', 'jspdoc'] },
+    { id: 'lateimg', label: '뼈대는 떴는데 상품 이미지가 늦다', diagnosis: '늦게 발견된 LCP 이미지 · 과대 이미지',
+      steps: [
+        'Performance 패널의 Live metrics에서 LCP 요소를 확인합니다.',
+        '로드를 기록하고 Insights에서 LCP 구간과 LCP 요청 발견 항목을 봅니다.',
+        'Network 패널에서 그 이미지 요청이 언제 시작됐는지, 파일이 표시 크기에 비해 크지 않은지 봅니다.',
+      ],
+      chapters: ['parser', 'imgsize', 'imgformat', 'lcpimage'] },
+    { id: 'nointeract', label: '보이는데 클릭이 안 먹는다', diagnosis: '메인 스레드 점유',
+      steps: [
+        'Capture settings에서 CPU 스로틀을 걸고, Performance 패널을 기록하는 동안 클릭을 재현합니다.',
+        'Interactions 트랙에서 빨간 삼각형이 붙은 200ms 초과 상호작용을 찾습니다.',
+        '그 시간대의 Main 트랙에서 빨간 삼각형이 붙은 Long Task와 그 작업을 만든 스크립트를 봅니다.',
+      ],
+      chapters: ['mainthread', 'jscost', 'events', 'thirdparty'] },
+    { id: 'shift', label: '화면이 밀린다', diagnosis: '자리 예약 누락 · 뒤늦은 삽입',
+      steps: [
+        'Rendering 탭에서 Layout Shift Regions를 켜고 페이지를 다시 엽니다. 이동한 영역이 보라색으로 표시됩니다.',
+        'Performance 패널에서 로드를 기록하고, Layout shifts 트랙의 보라색 다이아몬드에 마우스를 올려 이동한 요소를 확인합니다.',
+        '다이아몬드를 클릭해 Summary 탭에서 점수와 원인 후보를 봅니다.',
+      ],
+      chapters: ['thirdparty', 'layoutshift'] },
+  ];
+  const route = id => SYMPTOMS.find(s => s.id === id) || null;
+  return { SYMPTOMS, route };
+})();
+window.Triage = Triage;
+
+(() => {
+  const picker = $('#triagePicker'), out = $('#triageOut');
+  picker.innerHTML = Triage.SYMPTOMS.map(s =>
+    `<button class="pick" data-k="${s.id}" aria-pressed="false">${esc(s.label)}</button>`).join('');
+
+  function draw(symptomId){
+    const s = Triage.route(symptomId);
+    if(!s) return;
+    out.innerHTML = `
+      <div class="verdict"><span class="dim">진단명</span><b>${esc(s.diagnosis)}</b></div>
+      <h4>DevTools 점검 순서</h4>
+      <ol>${s.steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol>
+      <h4>읽을 장</h4>
+      <ul></ul>`;
+    const list = $('ul', out);
+    // 앵커 검사가 보간된 href 를 죽은 앵커로 읽으므로 프로퍼티로 붙인다.
+    s.chapters.forEach(id => {
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.className = 'link';
+      a.href = '#' + id;
+      a.textContent = `${sections.findIndex(x => x.id === id)}장 · ${$('#' + id).dataset.title}`;
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+  }
+
+  wirePicker('#triagePicker', (id, btn) => {
+    $$('.pick', picker).forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+    draw(id);
+  });
+})();
+</script>
+</body>
+</html>
