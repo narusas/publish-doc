@@ -1538,7 +1538,7 @@ slide.style.transform = 'translateX(' + x + 'px)';</code></pre>
         <li><strong>레이아웃과 페인트가 필요 없는 변경이어야 합니다.</strong> 레이아웃이나 페인트를 다시 계산해야 하면
         메인 스레드가 끼어듭니다. 같은 애니메이션에 <code>width</code>가 섞여 있으면 그 줄은 첫째 경로입니다.</li>
         <li><strong>요소가 자기 레이어에 있어야 합니다.</strong> 레이어 나누기는 보통 브라우저가 잘 고르고, 강제하고 싶을 때
-        쓰는 수단은 뒤에 나올 <code>will-change</code>입니다.</li>
+        쓰는 수단은 <code>will-change</code>입니다.</li>
         <li><strong>값을 누가 바꾸는지가 남습니다.</strong> JS가 프레임마다 <code>style.transform</code>을 쓰면 그 JS와 스타일
         계산은 메인 스레드에서 돕니다. CSS 애니메이션과 Web Animations는 컴포지터 스레드가 맡는 경우가 많아서 메인 스레드가
         바빠도 계속될 수 있습니다.</li>
@@ -1749,7 +1749,7 @@ requestAnimationFrame(step);</code></pre>
       </div>
 
       <p>"클릭부터 핸들러 시작까지"는 INP의 입력 지연에 가까운 값이고, INP 전체는 아닙니다. 막혀 있는 동안 상자가 눈앞에서 움직였다면
-      메인 스레드 밖에서 처리되었을 가능성이 큽니다. 움직이지 않아도 이상한 일은 아닙니다. 결과는 기기와 브라우저, 입력 방식에 따라 달라질 수 있습니다. Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있어서 메인 스레드가 바빠도 진행될 수
+      메인 스레드 밖에서 처리되었을 가능성이 큽니다. 움직이지 않아도 이상한 일은 아닙니다. 결과는 기기와 브라우저, 입력 방식을 따라갑니다. Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있어서 메인 스레드가 바빠도 진행될 수
       있습니다. 위 상자에는 입력 핸들러가 붙어 있지 않습니다. 입력 이벤트 핸들러가 걸린 영역에서는 컴포지터가 메인 스레드를 기다릴
       수 있고, <code>passive: true</code>는 그 대기를 없앱니다. 스크롤은 INP에 잡히지도 않습니다. INP는 클릭, 탭, 키 입력만 봅니다.</p>
 
@@ -2328,8 +2328,7 @@ async function renderCards(items) {
   }
 }</code></pre>
 
-      <p>폴백을 쓰는 브라우저에서는 이어지는 코드에 우선권이 없지만 메인 스레드를 내주는 일은 그대로입니다. 마감 50ms는 긴 태스크를 피하려고 흔히
-      쓰는 값이고, 응답성과 전체 시간을 놓고 조정할 수 있습니다. 타이머를 깊게 중첩할 때 붙는 최소 지연은 <a class="link" href="#limits">11장</a>에
+      <p>폴백을 쓰는 브라우저에서는 이어지는 코드에 우선권이 없지만 메인 스레드를 내주는 일은 그대로입니다. 마감 50ms는 Long Task의 기준에 맞춘 값이고, 응답성과 전체 시간을 놓고 조정할 수 있습니다. 타이머를 깊게 중첩할 때 붙는 최소 지연은 <a class="link" href="#limits">11장</a>에
       있습니다.</p>
 
       <div class="devtools">
@@ -2433,7 +2432,7 @@ function throttle(fn, wait) {
 
       <h3>🧺 rAF는 횟수를 줄이지 않는다</h3>
 
-      <p>"그러면 <code>requestAnimationFrame</code>으로 묶으면 되겠다"는 코드를 자주 만납니다. <code>scroll</code>에서 횟수를 줄일 목적이라면 소용이
+      <p>"그러면 <code>requestAnimationFrame</code>으로 묶으면 되겠다"는 생각이 들 만합니다. <code>scroll</code>에서 횟수를 줄일 목적이라면 소용이
       없습니다. MDN은 rAF 콜백이 <code>scroll</code> 핸들러와 같은 빈도로 돌기 때문에 이 방법이 쓸모없다고 적습니다. 위에서 본 대로 둘 다 프레임에
       묶여 있으니 당연합니다. 시간으로 줄이려면 스로틀입니다.</p>
 
@@ -3544,7 +3543,7 @@ CSR로 빈 문서에서 시작할 때
           <tr><td><span class="term" data-t="LCP">LCP</span></td><td>화면에 보이는 가장 큰 이미지, 글 블록, 동영상이 그려진 시점</td><td>좋음 2.5초 이하, 나쁨 4초 초과</td><td>필드, 랩</td><td>이미지가 늦다</td></tr>
           <tr><td><span class="term" data-t="INP">INP</span></td><td>클릭, 탭, 키 입력 뒤 다음 화면이 그려지기까지. 값은 방문 동안 가장 긴 상호작용이고, 50회마다 가장 긴 것 하나를 뺀다</td><td>좋음 200ms 이하, 나쁨 500ms 초과</td><td>필드. 입력이 없는 랩에서는 재지 못한다</td><td>클릭이 안 먹는다</td></tr>
           <tr><td><span class="term" data-t="CLS">CLS</span></td><td>이동 점수를 <span class="term" data-t="세션 윈도우">세션 윈도우</span>로 묶어 합이 가장 큰 윈도우의 값</td><td>좋음 0.1 이하, 나쁨 0.25 초과</td><td>필드, 랩. 랩은 대개 로드만 본다</td><td>화면이 밀린다</td></tr>
-          <tr><td><span class="term" data-t="TBT">TBT</span></td><td>FCP 뒤의 Long Task마다 50ms를 넘긴 부분을 더한 값. Lighthouse는 기본으로 TTI까지 잰다</td><td>평균적인 모바일 기기에서 200ms 미만. Core Web Vitals가 아니다</td><td>랩. INP의 대리 지표다</td><td>클릭이 안 먹는다</td></tr>
+          <tr><td><span class="term" data-t="TBT">TBT</span></td><td>FCP 뒤의 Long Task마다 50ms를 넘긴 부분을 더한 값. Lighthouse는 기본으로 Time to Interactive(TTI)까지 잰다</td><td>평균적인 모바일 기기에서 200ms 미만. Core Web Vitals가 아니다</td><td>랩. INP의 대리 지표다</td><td>클릭이 안 먹는다</td></tr>
           <tr><td><span class="term" data-t="Long Task">Long Task</span></td><td>50ms를 넘는 작업. 브라우저는 진행 중인 작업을 끊을 수 없다</td><td>합격선이 아니라 정의다</td><td>Performance의 Main 트랙</td><td>클릭이 안 먹는다</td></tr>
           <tr><td><span class="term" data-t="LoAF">LoAF</span></td><td>Long Animation Frames. 렌더링 갱신이 50ms 넘게 늦은 프레임. 50ms 아래의 작업 여럿이 묶인 경우도 잡고, 관련 스크립트를 알려 준다</td><td>합격선이 아니라 정의다</td><td>필드의 스크립트 수집. Chromium 계열에서만 쓸 수 있다</td><td>클릭이 안 먹는다</td></tr>
         </table>

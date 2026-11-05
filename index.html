@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>인터랙티브 개발 튜토리얼 모음 — 네트워크 · HTTPS · 인증 · 권한 · 클라우드</title>
-<meta name="description" content="주니어 개발자를 위한 인터랙티브 HTML 튜토리얼 모음. AWS 기초, 네트워크 기초, HTTPS·TLS, 웹 인증 기초, OAuth2/OIDC, 권한 관리, AWS IAM, AWS 네트워크 보안, 방어적 프로그래밍.">
+<meta name="description" content="주니어 개발자를 위한 인터랙티브 HTML 튜토리얼 모음. AWS 기초, 네트워크 기초, HTTPS·TLS, 웹 인증 기초, OAuth2/OIDC, 권한 관리, AWS IAM, AWS 네트워크 보안, 방어적 프로그래밍, 프론트엔드 성능.">
 <style>
 :root{
   --bg:#070b12; --bg-soft:#0c1320; --panel:#111a28; --panel-2:#172133;
   --border:#233046; --border-2:#32425e;
   --text:#e8eef7; --text-dim:#9fb0c6; --text-mut:#8698b3;
   --accent:#2dd4bf; --accent-2:#a78bfa;
-  --net:#38bdf8; --auth:#fbbf24; --authz:#c084fc; --https:#2dd4bf; --iam:#ff9f43; --vpc:#fb7185; --webauth:#818cf8; --awsb:#34d399; --defp:#f472b6;
+  --net:#38bdf8; --auth:#fbbf24; --authz:#c084fc; --https:#2dd4bf; --iam:#ff9f43; --vpc:#fb7185; --webauth:#818cf8; --awsb:#34d399; --defp:#f472b6; --feperf:#38bdf8;
   --radius:16px;
   --mono:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans:"Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
@@ -130,7 +130,7 @@ footer .mono{font-family:var(--mono); font-size:12.5px}
   </p>
 
   <div class="meta">
-    <span>🗂️ <b>9개 문서</b></span>
+    <span>🗂️ <b>10개 문서</b></span>
     <span>🖱️ <b>클릭·슬라이더</b>로 확인하는 데모</span>
     <span>📦 <b>단일 HTML</b> · 외부 의존성 0</span>
     <span>💾 진행률 <b>자동 저장</b></span>
@@ -263,6 +263,25 @@ footer .mono{font-family:var(--mono); font-size:12.5px}
       <div class="tags">
         <i>조용한 실패</i><i>신뢰 경계</i><i>불변식</i><i>실패 격리</i>
         <i>fail-fast · fail-soft</i><i>타임아웃 · 격벽</i><i>폴백</i><i>요건 문장</i>
+      </div>
+      <span class="go">열어 보기 <span class="ar">→</span></span>
+    </a>
+
+    <a class="card" href="frontend_performance.html" style="--c:var(--feperf)">
+      <div class="top">
+        <span class="ic">⏱️</span>
+        <span class="no">Frontend Perf</span>
+        <span class="new">NEW</span>
+      </div>
+      <h2>프론트엔드 성능 — 서버는 빨랐는데 화면은 왜 느렸나</h2>
+      <p><b>서버는 200ms에 응답했는데 사용자는 3초를 기다렸습니다.</b>
+      "느려요"라는 피드백을 네 가지 증상으로 나누고, 증상마다 진단명과 DevTools 점검 순서를 찾습니다.
+      그 사이를 잇는 것은 브라우저 안에서 벌어지는 일입니다.
+      프리로드 스캐너, 렌더 블로킹, 메인 스레드, 레이아웃을 로드 시뮬레이터와 실제 실행 데모로 확인하고,
+      <b>고친 뒤의 숫자는 모델값</b>이라 효과는 배포 뒤 실사용 데이터로 봅니다.</p>
+      <div class="tags">
+        <i>LCP · INP · CLS</i><i>TTFB</i><i>프리로드 스캐너</i><i>렌더 블로킹</i>
+        <i>메인 스레드</i><i>srcset</i><i>서드파티</i><i>DevTools</i>
       </div>
       <span class="go">열어 보기 <span class="ar">→</span></span>
     </a>
