@@ -225,6 +225,28 @@ def test_chapter_7_does_not_oversell_defer(sections):
     assert '0.03' in prose
 
 
+def test_chapter_7_does_not_say_rendering_waits_for_the_whole_dom(sections):
+    """사실 노트 V17: 렌더 차단은 head 쪽의 일이고, 그리기는 파싱 끝을 기다리지 않을 수 있다."""
+    prose = text_of(sections['firstpaint'])
+    assert '둘 중 늦은 쪽' not in prose
+    assert '늦은 쪽을 기다립니다' not in prose
+    assert '파싱된 DOM' in prose
+    assert 'head의 동기 스크립트' in prose
+    assert '가장 늦은 줄이 정합니다' not in prose
+    assert '단순화' in prose
+
+
+def test_chapter_7_states_when_the_font_shift_disappears(sections):
+    assert '이동이 없습니다' in text_of(sections['firstpaint'])
+
+
+def test_chapter_5_does_not_date_the_network_process(sections):
+    """사실 노트 V14: 2018년의 '네트워크 스레드'는 현행 구조가 아니다."""
+    prose = text_of(sections['parser'])
+    assert '네트워크 스레드' not in prose
+    assert '네트워크 서비스' in prose
+
+
 def test_d4_and_d5_are_in_their_chapters(sections):
     assert 'id="scanDemo"' in sections['parser']
     assert 'id="blockDemo"' in sections['firstpaint']

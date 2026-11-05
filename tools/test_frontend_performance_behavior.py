@@ -567,7 +567,7 @@ def test_assumptions_state_what_decides_the_numbers(page, needle):
     ('파싱:', ['단순화', '도착하는 대로']),
     ('이미지:', ['단순화', '스캐너']),
     ('연결:', ['단순화', '캐시', 'TLS']),
-    ('모델 CLS:', ['폰트 교체 0.03', 'swap 여부']),
+    ('모델 CLS:', ['폰트 교체 0.03', 'swap 여부', '폰트보다 먼저 그려', '단순화', '이동이 없습니다']),
 ])
 def test_assumptions_mark_simplifications(page, line, needles):
     found = [a for a in base(page)['assumptions'] if a.startswith(line)]

@@ -5,7 +5,7 @@
 
 검증일: 2026-11-05 · 판정: 확인됨 8, 수정됨 3 (V3, V6, V8), 제외 0
 추가 항목: V12·V13 (Hero·1장 집필 때 추가, 2026-11-05, 둘 다 확인됨)
-추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 10, 수정됨 2 (V16, V21)). 모델 가정 대조는 V25 뒤의 절에 있다.
+추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 9, 수정됨 3 (V14, V16, V21)). 모델 가정 대조는 V25 뒤의 절에 있다.
 
 ## 읽는 법
 
@@ -697,9 +697,9 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 
 ---
 
-## V14 · 브라우저의 프로세스와 스레드 분담 — **확인됨**
+## V14 · 브라우저의 프로세스와 스레드 분담 — **수정됨**
 
-출처는 Chrome 팀의 2018년 연재 한 편이고 Chrome 구조만 설명한다.
+연재 출처는 Chrome 팀의 2018년 글이고 Chrome 구조만 설명한다. 네트워크 부분은 낡아서 현행 Chromium 문서로 고친다.
 
 > "There is no standard specification on how one might build a web browser. One browser's approach may
 > be completely different from another."
@@ -731,14 +731,24 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 > "At this paint step, the main thread walks the layout tree to create paint records."
 > — [part 3](https://developer.chrome.com/blog/inside-browser-part3)
 
+현행 네트워크 구조 — [Network Service](https://chromium.googlesource.com/chromium/src/+/main/services/network/README.md)
+
+> "The browser process launches the network service and decides whether to run it
+> inside the browser process (*in-process*) or in a dedicated utility process
+> (*out-of-process*)."
+>
+> "The out-of-process configuration is preferred for isolation and stability, and
+> is the default on most platforms. The in-process configuration is the default on
+> Android because of some unresolved issues"
+
 **본문 범위**
 
 - Chrome 기준이라고 밝히고 쓴다. 다른 브라우저는 구조가 다를 수 있다.
-- 브라우저 프로세스는 주소창과 네트워크 요청을, 렌더러 프로세스는 탭 안의 페이지를, GPU 프로세스는 GPU 작업을 맡는다.
-- 네트워크 요청은 브라우저 프로세스의 네트워크 스레드가 맡는다.
+- 브라우저 프로세스는 주소창과 탭 바깥의 화면을, 렌더러 프로세스는 탭 안의 페이지를, GPU 프로세스는 GPU 작업을 맡는다.
+- 네트워크는 렌더러가 직접 하지 않고 네트워크 서비스에 맡긴다. 브라우저 프로세스가 이 서비스를 띄우고, 대부분의 플랫폼에서는 별도 프로세스, Android에서는 브라우저 프로세스 안이다.
 - 렌더러 프로세스 안에 메인 스레드, 컴포지터 스레드, 래스터 스레드, 워커 스레드가 있다. 우리가 보낸 코드 대부분은 메인 스레드가 처리한다. HTML 파싱(V15), 스타일 계산, 페인트 기록도 메인 스레드의 일이다.
 
-**쓰지 않는다**: "탭 하나에 프로세스 하나"라는 단정(사이트 격리로 달라졌다). Plugin 프로세스와 Flash.
+**쓰지 않는다**: "탭 하나에 프로세스 하나"라는 단정(사이트 격리로 달라졌다). Plugin 프로세스와 Flash. 2018년 글의 "브라우저 프로세스의 네트워크 스레드"를 현행 구조로 쓰는 것. V16의 인용도 같은 시점의 문장이다.
 
 ---
 
@@ -760,14 +770,24 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 >
 > "When the HTML parser finds a <script> tag, it pauses the parsing of the HTML document and has to
 > load, parse, and execute the JavaScript code."
+>
+> "Why? because JavaScript can change the shape of the
+> document using things like document.write() which changes the entire DOM structure"
 > — [Inside look at modern web browser (part 3)](https://developer.chrome.com/blog/inside-browser-part3)
+
+CSS도 같은 단계를 밟는다.
+
+> "The CSS bytes are converted into characters, then tokens, then nodes, and
+> finally they are linked into a tree structure known as the "CSS Object Model"
+> (CSSOM):"
+> — [Constructing the Object Model](https://web.dev/articles/critical-rendering-path/constructing-the-object-model)
 
 **본문 범위**
 
-- 바이트 → 문자 → 토큰 → 노드 → DOM.
+- 바이트 → 문자 → 토큰 → 노드 → DOM. CSS도 바이트에서 문자, 토큰, 노드를 거쳐 CSSOM이 된다.
 - 파서는 첫 조각을 받으면 시작하고 DOM은 점진적으로 만들어진다. HTML을 다 받을 때까지 기다리지 않는다.
 - 파싱은 메인 스레드에서 돈다.
-- 파서가 `async`·`defer` 없는 `<script>`를 만나면 멈추고, 받아서 실행한 뒤에 이어 간다.
+- 파서가 `async`·`defer` 없는 `<script>`를 만나면 멈추고, 받아서 실행한 뒤에 이어 간다. 스크립트가 `document.write()`로 문서 구조를 바꿀 수 있기 때문이다.
 
 **쓰지 않는다**: web.dev 예시의 "~5ms".
 
@@ -863,14 +883,35 @@ V2가 스캐너의 기본 지침을 다룬다. 여기서는 정의와 한계를 
 > "A link element of this type is implicitly potentially render-blocking"
 > — [HTML Standard: link type stylesheet](https://html.spec.whatwg.org/multipage/links.html#link-type-stylesheet)
 
+동기 스크립트:
+
+> "A script element el is implicitly potentially
+> render-blocking if el's type is
+> "classic", el is parser-inserted, and
+> el does not have an async or defer attribute."
+> — [HTML Standard: the script element](https://html.spec.whatwg.org/multipage/scripting.html#the-script-element)
+
+> "The browser also blocks parsing and rendering of the page when it encounters <script> elements without a
+> defer or async attribute."
+> — [Don't fight the browser preload scanner](https://web.dev/articles/preload-scanner)
+
+> "A <script> tag that:"
+>
+> "Is in the <head> of the document."
+> — [Eliminate render-blocking resources](https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources) (최종 수정 2019-05-02)
+
+표준의 "block rendering"은 위의 "allows adding render-blocking elements"일 때만 요소를 집합에 더한다. 그래서 `body`가 시작된 뒤의 동기 스크립트는 파서를 세워도 렌더 차단 요소가 되지 않는다. 표준이 이 결론을 문장으로 적은 것은 아니고 두 규칙에서 읽은 것이다.
+
 **본문 범위**
 
 - CSS는 기본이 렌더 차단이다. 뒤의 규칙이 앞의 규칙을 덮을 수 있어서 CSSOM은 점진적으로 쓸 수 없다.
 - DOM과 CSSOM은 서로 독립인 자료 구조다.
 - `media`가 현재 환경과 맞지 않는 스타일시트는 첫 렌더링을 막지 않는다. 내려받기는 낮은 우선순위로 그대로 한다.
 - 표준은 파서가 만든 `<link rel="stylesheet">`를 렌더 차단 요소로 정한다. 렌더 차단 요소는 `body`가 아직 없을 때만 더할 수 있고, 차단에는 구현이 정하는 시간 제한이 있다.
+- head의 `async`·`defer` 없는 스크립트도 렌더 차단이다. `body` 뒤쪽의 동기 스크립트는 파서를 세우지만 렌더 차단 요소는 아니어서, 앞부분이 그려질 수 있다.
+- 첫 렌더링이 기다리는 것은 CSSOM과 그때까지 파싱된 DOM이고, 문서 전체가 아니다.
 
-**쓰지 않는다**: 차단 시간 제한의 값. `body` 안 스타일시트의 브라우저별 동작(확인하지 않았다).
+**쓰지 않는다**: 차단 시간 제한의 값. `body` 안 스타일시트의 브라우저별 동작(확인하지 않았다). "렌더 트리는 DOM 전체를 기다린다". `body` 끝 스크립트 앞부분이 "반드시 그려진다"(수 있다로만 쓴다).
 
 ---
 
@@ -891,6 +932,14 @@ V2가 스캐너의 기본 지침을 다룬다. 여기서는 정의와 한계를 
 > that the element is black"
 > — [HTML Standard](https://html.spec.whatwg.org/multipage/semantics.html#the-style-element)
 
+스크립트를 막는 스타일시트의 조건:
+
+> "script-blocking style sheet if all of the following are true:"
+>
+> "el's media attribute's value
+> matches the environment."
+> — [HTML Standard](https://html.spec.whatwg.org/multipage/semantics.html#contributes-a-script-blocking-style-sheet)
+
 > "What if the browser hasn't finished downloading and building the CSSOM when we want to run our script?
 > The answer is not very good for performance: the browser delays script execution and DOM construction
 > until it has finished downloading and constructing the CSSOM."
@@ -903,10 +952,18 @@ V2가 스캐너의 기본 지침을 다룬다. 여기서는 정의와 한계를 
 - 스크립트는 스타일을 읽을 수 있다. CSS가 오기 전에 돌면 틀린 값을 읽는다. 그래서 파서가 만든 스타일시트가 로드 중이면 스크립트 실행이 기다린다.
 - 스크립트가 기다리는 동안 파서도 기다린다. CSS 하나가 `DOM 구성`까지 늦출 수 있는 경로다.
 - 이 대기는 문서 순서상 스크립트 앞의 스타일시트에 해당한다. 표준의 집합은 파서가 그 시점까지 만든 요소로 채워진다.
+- `media`가 환경과 맞지 않는 스타일시트는 이 집합에 들지 않는다. 그래서 스크립트를 막지 않고, 파서가 그 스크립트를 기다릴 일도 없다.
 
 ---
 
-## V19 · 렌더 트리, 레이아웃, 페인트, FOUC — **확인됨**
+## V19 · 크리티컬 렌더링 패스, 렌더 트리, 레이아웃, 페인트, FOUC — **확인됨**
+
+> "The Critical Rendering Path is the sequence of steps the browser goes through to convert the HTML, CSS, and
+> JavaScript into pixels on the screen."
+>
+> "The critical rendering path includes the Document Object Model (DOM), CSS Object Model (CSSOM), render tree
+> and layout."
+> — [Critical rendering path](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path)
 
 > "The CSSOM and DOM trees are combined into a render tree, which is then used
 > to compute the layout of each visible element and serves as an input to the
@@ -931,6 +988,7 @@ V2가 스캐너의 기본 지침을 다룬다. 여기서는 정의와 한계를 
 
 **본문 범위**
 
+- 크리티컬 렌더링 패스는 HTML, CSS, JS를 화면의 픽셀로 바꾸는 단계의 순서이고 DOM, CSSOM, 렌더 트리, 레이아웃을 포함한다.
 - 렌더 트리는 DOM과 CSSOM을 합친 것이고 보이는 노드만 담는다. `script`, `meta`, `display: none`의 요소와 그 자손은 빠진다. `visibility: hidden`은 자리를 차지한다.
 - 레이아웃(리플로우)은 위치와 크기를 계산한다. 그 뒤 페인트가 픽셀로 바꾼다.
 - FOUC는 스타일이 적용되기 전의 페이지가 잠깐 보이는 현상이고, CSS의 렌더 차단은 이것을 막으려는 것이다.
@@ -1064,6 +1122,7 @@ V2가 스캐너의 기본 지침을 다룬다. 여기서는 정의와 한계를 
 - 기본 정책은 브라우저가 정한다. 많은 브라우저가 `block`과 비슷하고, web.dev는 Chromium 계열과 Firefox가 최대 3초 막는다고 적는다(2022).
 - `swap`은 글자를 곧바로 대체 글꼴로 그리고 폰트가 오면 바꾼다. FCP와 LCP가 앞당겨질 수 있다.
 - FOIT와 FOUT는 CLS에 같은 영향을 준다. 안 보이는 글자도 대체 글꼴로 배치되어 있기 때문이다. `swap`이 CLS를 새로 만드는 것이 아니다.
+- 폰트가 첫 페인트에 맞춰 도착하면 이동이 없다. 이동은 상자가 폰트보다 먼저 그려졌을 때의 일이다.
 - 이동을 줄이는 방법은 `font-display: optional`, 폰트 preload, 대체 글꼴과 크기 맞추기다.
 
 **쓰지 않는다**: "`swap`을 켜면 CLS가 늘어난다". Safari의 현행 동작(2022년 문장이고 교차 확인하지 않았다). `size-adjust` 등 재정의 속성의 지원 버전.
@@ -1218,10 +1277,11 @@ Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
 | Critical CSS를 켜면 폰트가 나머지 CSS를 기다리지 않는다 | V21 | `@font-face`가 인라인에 들어 있어야 성립 | 값 유지. 조건을 화면 줄에 표시 |
 | lazy 이미지는 레이아웃 뒤에 요청 | V23 | 맞다 | 값 유지 |
 | DNS·TCP·TLS 각 1왕복 | V24 | 단순화 | 값 유지. 단순화로 표시 |
-| HTML을 다 받은 뒤 파싱, 파싱이 끝난 뒤 레이아웃 | V15·V17 | 단순화. 실제는 점진적이고 그리기도 파싱 끝을 기다리지 않을 수 있다 | 값 유지. 단순화로 표시 |
+| HTML을 다 받은 뒤 파싱, 파싱이 끝난 뒤 레이아웃 | V15·V17 | 단순화. 실제는 점진적이고 그리기도 파싱 끝을 기다리지 않을 수 있다 | 값 유지. 접힌 가정과 7장 본문에 단순화로 표시 |
 | lazy를 뺀 LCP 이미지는 문서가 다 온 시점에 요청 | V16 | 단순화. 스캐너는 그보다 빨리 찾을 수 있다 | 값 유지. 단순화로 표시 |
 | 동기 스크립트는 앞선 CSS를 기다린다 | V18 | 맞다 | 값 유지 |
 | 폰트 교체 이동은 `swap`을 켤 때만 생긴다 | V21 | **틀렸다.** 두 1차 출처가 FOIT와 FOUT의 CLS 영향이 같다고 적는다 | **모델 수정.** 폰트 이동 0.03을 늘 더한다. 기준 CLS 0.18 → 0.21, 자리 예약 0 → 0.03, 전체 개선 0.03 유지. LCP와 다른 시점 값은 그대로 |
+| 폰트 교체 0.03은 늘 생긴다 | V21 | 단순화. 폰트가 첫 페인트에 맞춰 오면 이동이 없다. 기준 로드의 폰트는 2044ms, FCP는 2108ms이고, 개선 없는 격자 81조건 중 21건은 `fontSwap`이 FCP를 바꾸지 않는다. 모델은 상자가 폰트보다 먼저 그려졌다고 둔다 | 값 유지. CLS 가정 줄과 7장 본문에 단순화로 표시 |
 
 ---
 
