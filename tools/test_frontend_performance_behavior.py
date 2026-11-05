@@ -79,8 +79,12 @@ def browser(chromium):
             reduced_motion='reduce' if reduced_motion else 'no-preference')
         contexts.append(ctx)
         if storage:
-            ctx.add_init_script('Object.entries(%s).forEach(([k, v]) => '
-                                'localStorage.setItem(k, v));' % json.dumps(storage))
+            # 초기화 스크립트는 이동할 때마다 다시 돈다. 한 번만 심어야 새로고침 뒤의
+            # 저장소 상태를 검사할 수 있다.
+            ctx.add_init_script("if(!sessionStorage.getItem('test:seeded')){"
+                                "sessionStorage.setItem('test:seeded', '1');"
+                                'Object.entries(%s).forEach(([k, v]) => '
+                                'localStorage.setItem(k, v));}' % json.dumps(storage))
         if block_storage:
             ctx.add_init_script(BLOCK_STORAGE)
         pg = ctx.new_page()
@@ -117,13 +121,22 @@ def test_no_horizontal_scroll_at_360(browser):
         const d = document.documentElement;
         return d.scrollWidth <= d.clientWidth && document.body.scrollWidth <= document.body.clientWidth;
     }""")
-    # html 의 overflow-x:hidden 이 넘침을 가릴 수 있으므로 본문 요소의 오른쪽 끝을 직접 잰다.
+    # html·body 의 overflow-x:clip 은 넘친 부분을 잘라 scrollWidth 에서 지운다. 잘린 내용은
+    # 독자가 볼 수 없으므로 본문 요소의 오른쪽 끝을 직접 잰다.
     # 표와 코드 블록은 자기 상자 안에서 밀리는 것이 정해진 동작이라 그 안쪽은 빼고 본다.
     over = pg.evaluate("""() => [...document.querySelectorAll('#content *')]
         .filter(el => !el.closest('.tw, pre'))
         .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
         .map(el => el.tagName + '.' + el.className)""")
     assert over == []
+
+
+def test_sidebar_stays_in_view_on_scroll(browser):
+    """body 가 스크롤 컨테이너가 되면 sticky 가 풀려 목차와 진행률이 화면 밖으로 사라진다."""
+    pg = browser(width=1280, height=800)
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, 1500)")
+    assert pg.evaluate('window.scrollY') == 1500
+    assert pg.evaluate("document.querySelector('#sidebar').getBoundingClientRect().top") == 0
 
 
 def test_table_scrolls_inside_its_box_at_360(browser):
@@ -147,12 +160,15 @@ def test_shell_survives_corrupted_storage(browser):
 
 
 def test_reset_clears_only_this_documents_keys(browser):
-    pg = browser(storage={'feperf:visited': '["intro"]', 'defprog:visited': '["intro"]'})
+    # feperf:probe 는 문서가 다시 쓰지 않는 키다. visited 는 새로고침 뒤 스크롤스파이가
+    # 곧바로 다시 저장하므로, 지워졌는지를 판별하는 데 쓸 수 없다.
+    pg = browser(storage={'feperf:probe': '1', 'defprog:visited': '["intro"]'})
+    assert pg.evaluate("localStorage.getItem('feperf:probe')") == '1'
     pg.on('dialog', lambda d: d.accept())
     with pg.expect_navigation():
         pg.click('#resetBtn')
+    assert pg.evaluate("localStorage.getItem('feperf:probe')") is None
     assert pg.evaluate("localStorage.getItem('defprog:visited')") == '["intro"]'
-    assert pg.evaluate("Object.keys(localStorage).filter(k => k === 'feperf:solved')") == []
 
 
 def test_quiz_grades_and_remembers(browser):

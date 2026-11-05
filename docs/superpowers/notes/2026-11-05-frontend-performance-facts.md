@@ -585,6 +585,9 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 > "Long tasks are also highlighted with a red triangle, and with the part over 50 milliseconds shaded in red"
 > (Main 트랙)
 >
+> "By default, the Main track of a recording displays detailed call stacks of JavaScript functions that were
+> called during the recording."
+>
 > "The Interactions track marks the interactions over 200 milliseconds with a red triangle in the top right
 > corner."
 >

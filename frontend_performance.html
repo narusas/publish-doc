@@ -42,15 +42,16 @@ code[class*=language-],pre[class*=language-]{color:#ccc;background:0 0;font-fami
 *{box-sizing:border-box}
 /* 브라우저 기본 시트의 [hidden]{display:none}은 작성자 규칙에 지므로 여기서 이기게 한다. */
 [hidden]{display:none !important}
-html{scroll-behavior:smooth; scroll-padding-top:24px; overflow-x:hidden}
+html{scroll-behavior:smooth; scroll-padding-top:24px; overflow-x:clip}
 body{
   margin:0; background:var(--bg); color:var(--text);
   font-family:var(--sans); line-height:1.7;
   -webkit-font-smoothing:antialiased;
   font-size:16px;
   word-break:keep-all; overflow-wrap:break-word;   /* 한글 낱말이 줄 끝에서 쪼개지지 않게 */
-  /* #glossary·#sidebar 는 닫혀 있어도 position:fixed + transform 으로 화면 밖에 실재한다. */
-  overflow-x:hidden;
+  /* #glossary·#sidebar 는 닫혀 있어도 position:fixed + transform 으로 화면 밖에 실재한다.
+     hidden 을 쓰면 body 가 스크롤 컨테이너가 되어 #sidebar 의 sticky 가 풀린다. clip 은 컨테이너를 만들지 않는다. */
+  overflow-x:clip;
 }
 body::before{ /* 은은한 배경 그라데이션 */
   content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
@@ -933,7 +934,7 @@ const Triage = (() => {
       steps: [
         'Capture settings에서 CPU 스로틀을 걸고, Performance 패널을 기록하는 동안 클릭을 재현합니다.',
         'Interactions 트랙에서 빨간 삼각형이 붙은 200ms 초과 상호작용을 찾습니다.',
-        '그 시간대의 Main 트랙에서 빨간 삼각형이 붙은 Long Task와 그 작업을 만든 스크립트를 봅니다.',
+        '그 시간대의 Main 트랙에서 빨간 삼각형이 붙은 Long Task를 찾고, 그 안의 JavaScript 호출 스택을 봅니다.',
       ],
       chapters: ['mainthread', 'jscost', 'events', 'thirdparty'] },
     { id: 'shift', label: '화면이 밀린다', diagnosis: '자리 예약 누락 · 뒤늦은 삽입',
