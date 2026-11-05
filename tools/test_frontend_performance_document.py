@@ -705,7 +705,7 @@ def test_part_5_model_numbers_carry_the_label(sections, cid):
     offenders = []
     body = re.sub(r'<div class="demo".*?(?=<h3|<div class="devtools")', ' ', without_quizzes(sections[cid]), flags=re.S)
     for block in re.findall(r'<(?:p|table)\b.*?</(?:p|table)>', body, flags=re.S):
-        if re.search(r'\b(?:3049|2809|2801|2850|2695|2953|2048)ms', block):
+        if re.search(r'\b(?:3049|2809|2801|2850|2695|2953|2048|1962|1765|2108|2300|2562|2044|4013)ms', block):
             if '모델값' not in block and '#heroSim' not in block:
                 offenders.append(text_of(block)[:60])
     assert offenders == []
@@ -953,7 +953,7 @@ def test_appendix_a_covers_four_symptoms(src, sections):
 @pytest.mark.parametrize('label', [
     'Waiting for server response', 'Render-blocking requests', 'FCP', 'Live metrics', 'LCP breakdown', 'LCP request discovery',
     'Resource load delay', 'Element render delay', 'Rendered size', 'Intrinsic size', 'Priority', 'Interactions', 'Long Task',
-    'input delay', 'processing time', 'presentation delay', 'INP breakdown', '3rd parties', 'Evaluate script',
+    'Input delay', 'Processing duration', 'Presentation delay', 'INP breakdown', '3rd parties', 'Evaluate script',
     'Layout shift regions', 'Layout shifts', 'Layout shift culprits', 'Worst cluster', 'Unsized image element'])
 def test_appendix_a_reuses_the_verified_labels(sections, label):
     assert label in text_of(sections['ap-devtools'])
@@ -1010,3 +1010,31 @@ def test_appendix_c_is_a_checklist_with_chapter_links(sections):
 def test_progress_key_is_this_documents(src):
     assert 'feperf:' in src
     assert 'defprog:' not in src
+
+
+# devtools-frontend main 의 UI 문자열과 다른 표기. 왼쪽을 쓰면 독자가 패널에서 찾지 못한다.
+@pytest.mark.parametrize('wrong', [
+    'Layout Shift Regions', 'Layer Borders', 'Compositing Reasons', 'Unused Bytes', 'Partially presented',
+    'Early Hints Headers', 'processing time', 'back/forward cache 항목', 'Layout Shift 표시', '보라색'])
+def test_document_avoids_labels_the_devtools_source_does_not_have(src, wrong):
+    assert wrong not in src
+
+
+@pytest.mark.parametrize('stale', ['래스터 스레드', '주인공', '값을 치', '함정에 빠', '셈이고요', '으니까요', '막는 중'])
+def test_document_avoids_flagged_wording(src, stale):
+    assert stale not in src
+
+
+def test_script_initiator_steps_state_the_big_rows_condition(sections):
+    for cid in ('parser', 'spa'):
+        step = next(t for t in re.findall(r'<li>.*?</li>', sections[cid], flags=re.S) if 'Script' in t and 'Initiator' in t)
+        assert 'Big request rows' in step
+
+
+def test_loaf_is_expanded_where_the_body_names_it(sections):
+    for cid in ('forcedlayout', 'thirdparty'):
+        assert 'data-t="LoAF">LoAF</span>(Long Animation Frames)' in sections[cid]
+
+
+def test_rtt_has_a_term_in_the_body(src):
+    assert 'class="term" data-t="RTT"' in src

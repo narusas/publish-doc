@@ -75,7 +75,7 @@ INP의 세 구간은 같은 문서의 input delay, processing duration, presenta
 - 판정은 페이지 로드의 75퍼센타일로, 모바일과 데스크톱을 나눠서 한다.
 - INP는 클릭·탭·키 입력만 본다. 스크롤과 호버는 보지 않는다.
 - INP는 방문 동안 가장 긴 상호작용이고, 상호작용 50회마다 가장 긴 것 하나를 뺀다.
-- 랩에서는 INP를 재지 못한다. TBT는 랩의 대리 지표다. 단 TBT는 Core Web Vitals가 아니다.
+- 랩에서는 INP를 재지 못한다. TBT는 랩의 대리 지표다. 단 TBT는 Core Web Vitals의 세 지표 목록에 없다(위 목록에서 읽은 것이고, 인용한 문장이 이렇게 말하지는 않는다).
 
 ---
 
@@ -634,7 +634,7 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 - 위 인용의 패널·트랙·표시 이름. UI 문자열은 영어 원문 그대로 쓴다.
 - Timing 탭의 `Waiting (TTFB)`에는 왕복 1회의 지연과 서버의 응답 준비 시간이 들어 있다. 이 이름은 문서의 것이고 현행 화면의 문자열은 V50에 있다.
 
-**쓰지 않는다**: 메뉴를 여는 단축키. DevTools는 자주 바뀌고 문서 수정일이 2022~2025년에 걸쳐 있다. 화면 배치까지 단정하지 않는다.
+**쓰지 않는다**: 메뉴를 여는 단축키. DevTools는 자주 바뀌고 문서 수정일이 2022~2025년에 걸쳐 있다. 화면 배치까지 단정하지 않는다. 위 인용의 `Layout Shift Regions`와 보라색은 낡은 표기다. 현행 문자열은 `Layout shift regions`이고 소스의 설명은 파란색이라고 적으므로 색을 쓰지 않는다. 맨 뒤의 'DevTools 문자열 전수 대조'가 우선한다.
 
 ---
 
@@ -750,8 +750,8 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 
 - Chrome 기준이라고 밝히고 쓴다. 다른 브라우저는 구조가 다를 수 있다.
 - 브라우저 프로세스는 주소창과 탭 바깥의 화면을, 렌더러 프로세스는 탭 안의 페이지를, GPU 프로세스는 GPU 작업을 맡는다.
-- 네트워크는 렌더러가 직접 하지 않고 네트워크 서비스에 맡긴다. 브라우저 프로세스가 이 서비스를 띄우고, 대부분의 플랫폼에서는 별도 프로세스, Android에서는 브라우저 프로세스 안이다.
-- 렌더러 프로세스 안에 메인 스레드, 컴포지터 스레드, 래스터 스레드, 워커 스레드가 있다. 우리가 보낸 코드 대부분은 메인 스레드가 처리한다. HTML 파싱(V15), 스타일 계산, 페인트 기록도 메인 스레드의 일이다.
+- 네트워크 요청은 Chrome 문서가 브라우저 프로세스의 일로 적는다. 현행 구조에서는 브라우저 프로세스가 네트워크 서비스를 띄우고, 대부분의 플랫폼에서는 별도 프로세스, Android에서는 브라우저 프로세스 안이다. 렌더러가 요청을 넘기는 경로를 말하는 인용은 찾지 못했으므로 "맡긴다"로 쓰지 않는다(2026-11-05 Task 10에서 본문을 고쳤다).
+- 렌더러 프로세스 안에 메인 스레드, 컴포지터 스레드, 워커 스레드가 있다. 2018년 글의 래스터 스레드는 V29에 따라 현행 구조로 쓰지 않는다. 우리가 보낸 코드 대부분은 메인 스레드가 처리한다. HTML 파싱(V15), 스타일 계산, 페인트 기록도 메인 스레드의 일이다.
 
 **쓰지 않는다**: "탭 하나에 프로세스 하나"라는 단정(사이트 격리로 달라졌다). Plugin 프로세스와 Flash. 2018년 글의 "브라우저 프로세스의 네트워크 스레드"를 현행 구조로 쓰는 것. V16의 인용도 같은 시점의 문장이다.
 
@@ -1827,7 +1827,7 @@ V11에 더한다.
 
 - 표준은 타이머 중첩이 깊어지면 4ms 미만의 지연을 4ms로 올린다. 보이는 페이지의 일이다.
 - 숨은 탭의 타이머는 늦춰지고 rAF는 대부분의 브라우저가 보내지 않는다.
-- Chrome(88부터): 숨은 페이지의 타이머는 초당 1회 검사되고, 5분 넘게 숨어 있고 연쇄가 5회 이상이고 30초 넘게 소리가 없고 WebRTC를 쓰지 않으면 분당 1회 검사된다. MDN도 같은 내용을 적는다.
+- Chrome(88부터): 최근 30초 안에 소리를 낸 페이지는 이 제약 밖이다([같은 글](https://developer.chrome.com/blog/timer-throttling-in-chrome-88): "The page has made noises in the past 30 seconds."). 그 밖의 숨은 페이지의 타이머는 초당 1회 검사되고, 5분 넘게 숨어 있고 연쇄가 5회 이상이고 30초 넘게 소리가 없고 WebRTC를 쓰지 않으면 분당 1회 검사된다. MDN도 같은 내용을 적는다.
 - Firefox: 데스크톱은 비활성 탭 최소 1초, Android는 15분이고 탭을 내릴 수 있다.
 - 그래서 틱 횟수를 세는 코드는 시간이 어긋날 수 있다(이 줄은 위 사실에서 읽은 것이다).
 
@@ -1859,6 +1859,8 @@ V11에 더한다.
 ---
 
 ## V38 · 8~11장의 DevTools 표시 — **확인됨**
+
+화면 문자열은 이 문서의 표기와 다를 수 있다. 맨 뒤의 'DevTools 문자열 전수 대조'가 우선한다.
 
 [Discover issues with rendering performance](https://developer.chrome.com/docs/devtools/rendering/performance) (최종 수정 2022-04-13)
 
@@ -2215,7 +2217,7 @@ V7의 "In HTTP/2, domain sharding is no longer useful", "Domain sharding is even
 - 서버가 준 `ETag`를 브라우저가 `If-None-Match`로 돌려보내고, 같으면 서버는 본문 없이 304로 답한다. 바뀌었으면 200과 새 본문이다.
 - 304는 바이트를 아끼지만 왕복은 남는다.
 - `Last-Modified`도 같은 목적이다.
-- 값의 만드는 법은 서버가 정한다. 내용의 해시가 흔하다. 브라우저는 값을 해석하지 않는다.
+- 값의 만드는 법은 서버가 정한다. 내용의 해시가 흔하다(본문 4장 재검증 문단의 근거). 브라우저는 값을 해석하지 않는다.
 
 **쓰지 않는다**: 강한·약한 검증자의 세부.
 
@@ -2291,6 +2293,7 @@ V7의 "In HTTP/2, domain sharding is no longer useful", "Domain sharding is even
 
 - bfcache는 페이지 전체의 메모리 스냅샷이고, HTTP 캐시는 응답만 담는다. 뒤로·앞으로 이동에서 페이지를 그대로 되살린다. 타이머와 프라미스는 멈췄다가 이어 간다.
 - V11의 세 원인에 더해 일부 브라우저는 열린 IndexedDB 연결, 진행 중인 요청이 있는 페이지를 넣지 않는다. 표현은 "일부 브라우저"다.
+- 대응(2026-11-05 추가, [bfcache](https://web.dev/articles/bfcache)): "You can do this by using rel=\"noopener\" whenever possible", 절 제목 "Close open connections before the user navigates away".
 - `unload`는 브라우저마다 다르다. Chrome은 폐기했고, 데스크톱 Firefox는 `unload`가 있으면 넣지 않는다. 어느 쪽이든 쓰지 말고 `pagehide`를 쓴다.
 - 복원된 페이지는 재검증 없이 그대로 보인다. 재고나 장바구니처럼 바뀌는 값은 `pageshow`의 `persisted`를 보고 갱신한다.
 - `no-store`는 민감한 페이지에만 쓴다.
@@ -3044,7 +3047,7 @@ web.dev는 `setTimeout` 중첩의 최소 지연을 5ms로 적고, 11장(V36)은 
 - 위 표의 문자열. 영어 원문 그대로 쓴다.
 - `3rd parties` 인사이트는 합격·실패가 아니라 정보로 나온다. 서드파티 요청이 없으면 나오지 않는다.
 - `Render-blocking` 열은 표 머리를 오른쪽 클릭해 켠다.
-- `Legacy JavaScript`, `Duplicated JavaScript`는 해당할 때만 나온다고 쓴다.
+- `Legacy JavaScript`, `Duplicated JavaScript`는 문제가 있을 때 목록에 오른다. 문제가 없는 인사이트는 `Passed insights ({PH1})` 아래에 접힌다(SidebarSingleInsightSet.ts).
 - `Event Listeners`에서 passive 여부는 줄을 펼쳐 값으로 본다.
 - `Request conditions`로 막은 요청은 Network의 Status에 `(blocked:devtools)`로 나온다.
 
@@ -3812,7 +3815,7 @@ web.dev의 "typically start at a Low"와 달리 이 빌드의 첫 `<img>`는 Med
 
 **본문 범위**
 
-- TBT는 FCP 뒤의 Long Task마다 50ms를 넘긴 부분을 더한 값이다. 기준은 평균적인 모바일 기기에서 200ms 미만이다.
+- TBT는 FCP 뒤의 Long Task마다 50ms를 넘긴 부분을 더한 값이다. 기준은 평균적인 모바일 기기에서 200ms 미만이다. Lighthouse는 기본으로 TTI에서 재기를 멈춘다("By default, Lighthouse stops monitoring TBT after Time to Interactive (TTI)", 같은 글, 2026-11-05 확인).
 - LoAF는 Long Animation Frames의 줄임이다. 렌더링 갱신이 50ms 넘게 늦은 프레임을 잰다. 50ms 아래의 작업 여럿이 묶여 렌더링을 막는 경우도 잡고, Long Task가 알려 주지 못하는 스크립트를 알려 준다. Chromium 계열에서만 쓸 수 있다(V5).
 - LCP는 어느 한 곳의 빠른 수정으로 크게 나아지는 일이 드물다.
 
@@ -3841,6 +3844,42 @@ Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
 | 모델 CLS는 세 이동의 단순 합 | V10·V80 | 단순화. 기준 로드(폰트 2108ms, 배너 2300ms, 이미지 2562ms)는 한 윈도우라 세션 계산과 같다. 서드파티 지연을 켜면 배너가 4013ms로 가서 윈도우가 갈라지고 세션 계산은 0.12다. D1은 0.21을 그대로 보인다 | 값 유지. D12가 두 값을 나란히 보이고 19장 본문에 적는다. 폰트 이동 시점은 도착(2044ms)이 FCP(2108ms)보다 빨라 D12는 FCP 시점에 둔다 |
 
 ---
+
+## V41 보충 · 슬로 스타트의 이유 (2026-11-05)
+
+> "Beginning transmission into a network with unknown conditions requires TCP to slowly probe the network to determine the available capacity, in order to avoid congesting the network with an inappropriately large burst of data."
+> — [RFC 5681](https://www.rfc-editor.org/rfc/rfc5681.txt)
+
+본문 3장의 "새 연결을 연 서버는 그 길의 용량을 알지 못합니다"의 근거다.
+
+V58 보충: 본문 14장의 "60Hz에서 1초를 스크롤하면 계산상 60번까지"는 V58의 렌더링 갱신당 한 번을 주사율로 곱한 계산이고, 본문도 "계산상"으로 적는다.
+
+## DevTools 문자열 전수 대조 (Task 10, 2026-11-05)
+
+기준: devtools-frontend main `4c43ef6`(커밋일 2026-11-04)의 소스. "라이브"는 Chromium 156.0.8078.4의 `/devtools/inspector.html`을 Playwright로 몰아 본 것이다. V12·V25·V38·V50·V67·V81의 문자열과 다르면 이 표가 우선한다.
+
+| 본문이 쓰던 표기 | 현행 문자열 | 소스 | 라이브 |
+|---|---|---|---|
+| `Layout Shift Regions` (D2) | `Layout shift regions` | RenderingOptions.ts | 예 |
+| 보라색 (D2) | 색을 쓰지 않는다. 소스 설명은 `(blue)` | RenderingOptions.ts | 아니요 |
+| `Layer Borders` | `Layer borders` | RenderingOptions.ts | 예 |
+| `Compositing Reasons` | `Compositing reasons` | LayerDetailsView.ts | 아니요. 레이어를 고르지 못했다 |
+| `Partially presented frame` | `Partially-presented frame` | TimelineFlameChartDataProvider.ts | 아니요 |
+| `input delay`, `processing time`, `presentation delay` | `Input delay`, `Processing duration`, `Presentation delay` | InteractionBreakdown.ts | 아니요 |
+| `Unused Bytes` (6장) | `Unused bytes` | CoverageListView.ts | V67에서 예 |
+| Coverage의 `Reload` | 버튼 설명은 `Reload page` | CoverageView.ts | 아니요 |
+| `Early Hints Headers` | `Early hints headers` | RequestHeadersView.ts | 아니요 |
+| Initiator의 `Early Hints` | `Early-hints` | NetworkDataGridNode.ts | 아니요 |
+| `DOM size` 인사이트 | `Optimize DOM size` | DOMSize.ts | 아니요 |
+| `back/forward cache` | `Back/forward cache`, 버튼 `Test back/forward cache` | BackForwardCacheView.ts | 예(항목) |
+
+`Script`의 조건: Network 표의 Initiator 칸은 링크를 보이고, `Parser`·`Script`는 그 아래 줄(`network-cell-subtitle`)이다. 이 줄은 `Big request rows`를 켜야 보인다(networkLogView.css의 `.small .network-cell-subtitle`). 라이브에서 시험 페이지의 큰 행으로 `Parser`, `Script`를 읽었고, 작은 행의 Initiator 칸은 `index.html:2`, `index.html:3` 같은 링크였다. 그래서 작은 행으로는 파서가 시작한 요청과 스크립트가 시작한 요청이 구별되지 않는다.
+
+`Initiator` 열은 기본으로 켜져 있다(NetworkLogViewColumns.ts의 `visible: true`). `Render-blocking` 열의 값에는 `Non-blocking dynamic`도 있다(NetworkDataGridNode.ts).
+
+Disable cache와 Early Hints: "Early Hints preloads were ignored because cache is disabled. Enable cache and reload the page to use them." (RequestHeadersView.ts)
+
+`Summary`의 점수 칸은 V81대로 쓰지 않는다. D2의 셋째 단계는 `Worst cluster`의 링크로 고쳤다.
 
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 

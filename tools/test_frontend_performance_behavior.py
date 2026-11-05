@@ -399,7 +399,7 @@ def test_all_fixes_leave_the_font_shift(page):
     assert simulate(page, fixes=FIX_IDS)['cls'] == 0.03
 
 
-def test_font_swap_moves_fcp_not_cls_to_zero(page):
+def test_font_swap_moves_fcp_and_keeps_cls(page):
     fixed = simulate(page, fixes=['fontSwap'])
     assert fixed['marks']['fcp'] < base(page)['marks']['fcp']
     assert fixed['cls'] > 0
@@ -1361,8 +1361,11 @@ def test_busy_button_mashing_blocks_once(browser):
         pg.mouse.click(x, y)
     pg.wait_for_function("document.querySelector('#busyDemo').dataset.runs !== '0'"
                          " && document.querySelector('#busyDemo').dataset.state === 'idle'", timeout=3000)
+    # 막힌 동안 쌓인 클릭이 곧바로 다시 막지 못하게 한 냉각 시간이 끝나야 버튼이 돌아온다.
+    assert pg.evaluate("document.querySelector('#busyStart').disabled") is True
     pg.wait_for_timeout(500)
     assert pg.evaluate("document.querySelector('#busyDemo').dataset.runs") == '1'
+    assert pg.evaluate("document.querySelector('#busyStart').disabled") is False
 
 
 def test_click_waits_for_busy(browser):
@@ -1376,7 +1379,7 @@ def test_click_waits_for_busy(browser):
     pg.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
     pg.wait_for_function("document.querySelector('#busyOut [data-k=\"ping\"]').dataset.ms", timeout=3000)
     delay = float(pg.evaluate("document.querySelector('#busyOut [data-k=\"ping\"]').dataset.ms"))
-    assert 400 < delay <= 1100
+    assert 600 < delay <= 1100
 
 
 def test_click_is_quick_when_nothing_blocks(browser):
@@ -1668,11 +1671,10 @@ def test_d3_warm_label_says_it_is_a_model_value(page):
 
 
 def test_series_links_exist(src):
-    for link in ('network_basics.html#httpn', 'https_tutorial.html#http1',
-                 'https_tutorial.html#http2', 'https_tutorial.html#http3'):
-        assert 'href="%s"' % link in src
-    for name, anchor in (('network_basics.html', 'httpn'), ('https_tutorial.html', 'http1'),
-                         ('https_tutorial.html', 'http2'), ('https_tutorial.html', 'http3')):
+    links = sorted(set(re.findall(r'href="((?:network_basics|https_tutorial)\.html#[\w-]+)"', src)))
+    assert len(links) == 7
+    for link in links:
+        name, anchor = link.split('#')
         with open(os.path.join(ROOT, name), encoding='utf-8') as fh:
             assert 'id="%s"' % anchor in fh.read()
 
@@ -1928,11 +1930,13 @@ def span_of(result, sid):
                                    ['deferThirdParty', 'reserveSlots']])
 def test_chapter_15_table_is_the_model_output(page, src, fixes):
     r = model(page, fixes)
-    text = chapter_text(src, 'thirdparty')
-    for mark in ('fcp', 'lcp', 'firstInput'):
-        assert '%dms' % r['marks'][mark] in text
-    assert '%dms' % span_of(r, 'banner')['end'] in text
-    assert str(r['cls']) in text
+    label = {(): '없음', ('deferThirdParty',): '서드파티 지연', ('reserveSlots',): '자리 예약',
+             ('deferThirdParty', 'reserveSlots'): '둘 다'}[tuple(fixes)]
+    body = src[src.index('id="thirdparty"'):]
+    row = next(t for t in re.findall(r'<tr>.*?</tr>', body, flags=re.S) if t.startswith('<tr><td>%s</td>' % label))
+    cells = re.findall(r'<td>(.*?)</td>', row)
+    assert cells[1:] == ['%dms' % r['marks']['fcp'], '%dms' % r['marks']['lcp'], '%dms' % r['marks']['firstInput'],
+                         '%dms' % span_of(r, 'banner')['end'], str(r['cls'])]
 
 
 def test_chapter_15_cls_floor_is_the_model_value(page, src):
@@ -2519,7 +2523,7 @@ def test_chapter_21_says_the_tag_task_moves_past_first_input(page, src):
     note = next(t for t in re.findall(r'<p\b[^>]*>(.*?)</p>', src[src.index('id="recap"'):], flags=re.S) if moved in t)
     for word in ('모델값', 'Long Task', '첫 입력', '보지 못'):
         assert word in note
-    row = next(t for t in re.findall(r'<tr>.*?</tr>', src[src.index('id="recap"'):], flags=re.S) if '서드파티 지연 로드</td><td>LCP' in t)
+    row = next(t for t in re.findall(r'<tr>.*?</tr>', src[src.index('id="recap"'):], flags=re.S) if '서드파티 지연 로드</td><td>첫 픽셀' in t)
     assert moved in row
 
 
@@ -2536,3 +2540,109 @@ def test_chapter_21_order_values_are_the_model_output(page, src):
     for fix in ('noLazyLcp', 'preconnect'):
         assert '%dms' % model(page, [fix])['marks']['lcp'] in text
     assert '%dms' % model(page, ['deferJs'])['marks']['fcp'] in text
+
+
+def test_window_sizes_add_up_and_match_the_round_count(page):
+    for size, warm in ((0, False), (14600, False), (14601, False), (380000, False), (380000, True)):
+        sizes = page.evaluate('a => LoadModel.windowSizes(a[0], a[1])', [size, warm])
+        assert sum(sizes) == size
+        assert len(sizes) == transfer(page, size, warm)['rounds']
+
+
+def test_d3_rows_are_the_shared_window_sizes(browser):
+    pg = browser()
+    pg.click('#slowPresets [data-preset="js"]')
+    got = pg.evaluate("[...document.querySelectorAll('#slowDemo .cw-rounds li')].map(li => Number(li.dataset.bytes))")
+    assert got == pg.evaluate('LoadModel.windowSizes(380000, false)')
+
+
+def test_sim_change_keeps_the_playhead_after_a_step(browser):
+    pg = browser(reduced_motion=True)
+    show_demo(pg, '#heroSim')
+    pg.evaluate("""() => {
+        const d = document.createElement('div');
+        d.id = 'probe'; d.className = 'demo';
+        document.querySelector('#triage').appendChild(d);
+        LoadView.mount(d, {fixes: ['deferJs']});
+        d.scrollIntoView({block: 'center', behavior: 'instant'});
+    }""")
+    step = pg.locator('#probe [data-step]').first
+    step.click()
+    before = pg.evaluate("document.querySelector('#probe .lv-now').textContent")
+    pg.evaluate("Sim.setFix('deferJs', true)")
+    assert pg.evaluate("document.querySelector('#probe .lv-now').textContent") != ''
+    pg.evaluate("Sim.setFix('deferJs', false)")
+    assert pg.evaluate("document.querySelector('#probe .lv-now').textContent") == before
+
+
+def test_view_mounts_again_after_destroy(browser):
+    pg = browser()
+    pg.evaluate("""() => {
+        const d = document.createElement('div');
+        d.id = 'probe'; d.className = 'demo';
+        document.querySelector('#triage').appendChild(d);
+        LoadView.mount(d, {fixes: ['deferJs']});
+        d._loadView.destroy();
+        LoadView.mount(d, {fixes: ['deferJs']});
+    }""")
+    assert pg.locator('#probe .model-note').count() == 1
+    pg.evaluate("Sim.setFix('deferJs', true)")
+    assert pg.errors == []
+
+
+def test_every_model_demo_shows_the_label_after_mount(page):
+    notes = page.evaluate("""[...document.querySelectorAll('[data-model]')].map(d =>
+        [d.id, (d.querySelector('.model-note') || {}).textContent || ''])""")
+    assert len(notes) >= 6
+    for demo, text in notes:
+        assert '모델값' in text and '실측이 아니라' in text, demo
+
+
+def test_thrash_cap_counts_the_setup(page):
+    """준비에 상한을 다 쓰면 측정할 쓰기를 시작하지 않는다."""
+    got = page.evaluate("""() => {
+        const real = performance.now.bind(performance);
+        let calls = 0;
+        performance.now = () => real() + (calls++ ? 2000 : 0);
+        try { return Thrash.run('interleaved', 10); } finally { delete performance.now; }
+    }""")
+    assert got['capped'] is True and got['done'] == 0
+
+
+def test_d6_stops_when_the_tab_hides(browser):
+    pg = browser()
+    show_demo(pg, '#pipeDemo')
+    pg.click('#pipeRun')
+    pg.wait_for_function("document.querySelector('#pipeDemo').dataset.running === 'true'")
+    pg.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    assert pg.evaluate("document.querySelector('#pipeDemo').dataset.running") == 'false'
+
+
+def test_d7_pending_text_stays_true_while_blocked(browser):
+    pg = browser()
+    show_demo(pg, '#busyDemo')
+    pg.click('#busyStart')
+    assert pg.evaluate("document.querySelector('#busyState').textContent") == '300ms 동안 막습니다'
+    assert '막는 중' not in pg.content()
+
+
+def test_chapter_21_leave_one_out_rows_are_the_model_output(page, src):
+    body = src[src.index('id="recap"'):]
+    full = model(page, ALL_FIXES)['marks']
+    for head, fid in (('앱 JS <code>defer</code>', 'deferJs'), ('Critical CSS', 'criticalCss'), ('서드파티 지연 로드', 'deferThirdParty')):
+        row = next(t for t in re.findall(r'<tr>.*?</tr>', body, flags=re.S) if t.startswith('<tr><td>%s</td>' % head))
+        cells = re.findall(r'<td>(.*?)</td>', row)
+        out = model(page, [f for f in ALL_FIXES if f != fid])['marks']
+        for name, key in (('첫 픽셀', 'fcp'), ('LCP', 'lcp'), ('첫 입력', 'firstInput')):
+            assert '%s %dms' % (name, full[key]) in cells[1]
+            assert '%s %dms' % (name, out[key]) in cells[2]
+
+
+def test_chapter_21_order_list_numbers_are_the_model_output(page, src):
+    text = chapter_text(src, 'recap')
+    assert 'lazy 제거는 LCP를 %dms로' % model(page, ['noLazyLcp'])['marks']['lcp'] in text
+    assert '%dms로' % model(page, ['preconnect'])['marks']['lcp'] in text
+    assert '첫 픽셀을 %dms로' % model(page, ['deferJs'])['marks']['fcp'] in text
