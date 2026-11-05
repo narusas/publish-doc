@@ -567,6 +567,11 @@ def test_chapter_15_leaves_out_the_removed_audit(sections):
     assert 'Lighthouse' not in sections['thirdparty'].split('class="devtools"')[1].split('</ol>')[0]
 
 
+def test_chapter_15_does_not_send_readers_to_a_flagged_checkbox(sections):
+    """V67: Highlight ads 는 호스트 플래그에 따라 Rendering 탭에서 사라진다."""
+    assert 'Highlight ads' not in sections['thirdparty']
+
+
 @pytest.mark.parametrize('wrong', ['Layout Shift Regions', 'Scrolling Performance Issues', 'Evaluate Script',
                                    'network request blocking'])
 def test_part_4_uses_the_current_ui_strings(sections, wrong):

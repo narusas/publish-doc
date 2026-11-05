@@ -3010,7 +3010,8 @@ web.dev는 `setTimeout` 중첩의 최소 지연을 5ms로 적고, 11장(V36)은 
 | Insights | `Legacy JavaScript`, `Duplicated JavaScript` | LegacyJavaScript.ts, DuplicatedJavaScript.ts | 조건부라 보지 못함 |
 | Summary 탭 | `1st / 3rd party`, `Transfer size`, `Main thread time` | ThirdPartyTreeView.ts | 예(표 머리 앞부분) |
 | Performance 설정 | `Dim 3rd parties` | timeline-meta.ts | 아니요 |
-| Rendering | `Layout shift regions`, `Scrolling performance issues`, `Highlight ads` | RenderingOptions.ts | 예. 셋 다 패널에 있다. 아래 관찰 참고 |
+| Rendering | `Layout shift regions`, `Scrolling performance issues` | RenderingOptions.ts | 예. 아래 관찰 참고 |
+| Rendering 또는 Application의 Ads | `Highlight ads` | RenderingOptions.ts | 조건부. Chromium 156 패널에 있었으나 호스트 플래그에 달려 있다. 아래 참고 |
 | Elements 곁 패널 | `Event Listeners`, 리스너 줄을 펼치면 `passive: true` | elements-meta.ts, EventListenersView.ts | 예. 소스의 `Passive` 문구는 접힌 줄에 보이지 않았다. 모든 줄에 `Toggle passive` 버튼이 있어 값 표시로 쓸 수 없다 |
 | 서랍 | `Request conditions`(명령 `Show request conditions`), `Add rule`, `Enable blocking and throttling`, 규칙의 `Block` | network-meta.ts, RequestConditionsDrawer.ts | 예. 규칙을 넣고 켠 뒤 다시 읽자 그 요청의 Status가 `(blocked:devtools)`로 나왔다 |
 
@@ -3021,6 +3022,10 @@ web.dev는 `setTimeout` 중첩의 최소 지연을 5ms로 적고, 11장(V36)은 
 두 줄은 소스의 설명 문자열이다.
 
 `Scrolling performance issues` 관찰(Chromium 156): 요소에 `passive: false` `touchmove`를 달면 그 요소에 표시가 덮이고 왼쪽 위에 `touch event listener: NONE`이 뜬다. `passive: true`로 바꾼 같은 페이지에서는 표시가 없다. passive `wheel`에도 표시가 없다. 설명 문자열은 teal이라 하나 화면의 색은 노란빛이었다. 본문은 색을 쓰지 않는다.
+
+`Highlight ads`의 조건: RenderingOptions.ts는 `hostConfig.devToolsAdsPanel`이 꺼져 있을 때만 이 체크박스를 넣는다. 플래그가 켜진 환경에서는 Rendering 탭에 없고 Application 아래 Ads 패널에 있다. 이동 커밋은 2026-07-16, 문구 갱신 커밋은 2026-09-28이다(리뷰가 확인한 날짜). 라이브 확인은 플래그가 꺼진 한 환경의 관찰이라 이 조건을 가리지 못한다. Ads 패널의 화면은 보지 못했다.
+
+> "The 'Highlight ads' setting now lives in the Ads panel under Application."
 
 문서의 이름이 다른 것: [Rendering performance 문서](https://developer.chrome.com/docs/devtools/rendering/performance)(2022)는 `Layout Shift Regions`, `Scrolling Performance Issues`로 적고, [Performance reference](https://developer.chrome.com/docs/devtools/performance/reference)(2025)는 Dim 3rd parties를 도구 모음 체크박스로 적는다. web.dev는 `Evaluate Script`로 적는다. 화면을 가리킬 때는 소스의 문자열을 쓴다. 문서의 요청 차단은 "network request blocking"이고 현행 이름은 `Request conditions`다.
 
@@ -3041,7 +3046,7 @@ web.dev는 `setTimeout` 중첩의 최소 지연을 5ms로 적고, 11장(V36)은 
 - `Event Listeners`에서 passive 여부는 줄을 펼쳐 값으로 본다.
 - `Request conditions`로 막은 요청은 Network의 Status에 `(blocked:devtools)`로 나온다.
 
-**쓰지 않는다**: 단축키. 화면 배치. Lighthouse의 파사드 진단. 표시의 색. 라이브에서 못 본 항목을 "보인다"고 단정하는 것. 그런 항목은 "있으면 봅니다"로 쓴다.
+**쓰지 않는다**: 단축키. 화면 배치. Lighthouse의 파사드 진단. 표시의 색. `Highlight ads`(위치가 호스트 플래그에 달려 있다). 라이브에서 못 본 항목을 "보인다"고 단정하는 것. 그런 항목은 "있으면 봅니다"로 쓴다.
 
 ---
 
