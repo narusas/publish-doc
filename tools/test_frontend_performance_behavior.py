@@ -1687,3 +1687,311 @@ def test_chapter_2_numbers_are_the_model_output(page, src):
     assert '600ms' in body and '모델값' in body
     assert '실측이 아니라 가정으로 계산한 값' in body
     assert 'href="#heroSim"' in body
+
+
+# --- D9 · 스크립트 타임라인 ---------------------------------------------------
+
+def timeline(page, mode, slow=False):
+    return page.evaluate('([m, s]) => ScriptTimeline.simulate(m, {slow: s})', [mode, slow])
+
+
+def show_d9(pg):
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; "
+                "document.querySelector('#scriptDemo').scrollIntoView()")
+
+
+def test_sync_blocks_parsing(page):
+    r = timeline(page, 'sync')
+    assert len(r['parseGaps']) == 1
+    gap = r['parseGaps'][0]
+    assert gap['start'] < r['execStart'] < gap['end']
+    assert gap['end'] == r['execEnd']
+    assert r['afterParse'] is False
+
+
+def test_defer_runs_after_parse(page):
+    r = timeline(page, 'defer')
+    assert r['afterParse'] is True
+    assert r['parseGaps'] == []
+    assert r['execStart'] >= r['parseEnd']
+
+
+def test_async_may_interrupt_parsing(page):
+    r = timeline(page, 'async')
+    assert r['execStart'] == r['downloadEnd']
+    assert r['afterParse'] is False
+    assert r['parseGaps'] == [{'start': r['execStart'], 'end': r['execEnd']}]
+
+
+def test_async_arriving_after_parse_interrupts_nothing(page):
+    r = timeline(page, 'async', slow=True)
+    assert r['parseGaps'] == []
+    assert r['afterParse'] is True
+    assert r['execStart'] == r['downloadEnd']
+
+
+def test_defer_waits_for_a_late_download(page):
+    r = timeline(page, 'defer', slow=True)
+    assert r['execStart'] == r['downloadEnd'] > r['parseEnd']
+
+
+def test_dom_ready_comes_after_defer_but_need_not_wait_for_async(page):
+    d = timeline(page, 'defer', slow=True)
+    a = timeline(page, 'async', slow=True)
+    assert d['domReady'] >= d['execEnd']
+    assert a['domReady'] == a['parseEnd'] < a['execStart']
+
+
+def test_every_mode_does_the_same_amount_of_work(page):
+    """파서를 막지 않는 방식도 실행 시간이 줄지는 않는다. 13장의 전제다."""
+    runs = [timeline(page, m) for m in ('sync', 'async', 'defer')]
+    assert len({r['execEnd'] - r['execStart'] for r in runs}) == 1
+
+
+def test_script_timeline_is_deterministic(page):
+    assert timeline(page, 'async') == timeline(page, 'async')
+
+
+def test_script_timeline_refuses_an_unknown_mode(page):
+    assert page.evaluate("""() => { try { ScriptTimeline.simulate('later'); return 'no throw'; }
+                                    catch(e){ return e.name; } }""") == 'RangeError'
+
+
+def test_script_timeline_events_are_in_time_order(page):
+    for mode in ('sync', 'async', 'defer'):
+        for slow in (False, True):
+            times = [e['t'] for e in timeline(page, mode, slow)['events']]
+            assert times == sorted(times) and len(times) >= 4
+
+
+def test_d9_changes_with_the_mode(browser):
+    pg = browser()
+    show_d9(pg)
+    out = lambda k: pg.locator('#scriptOut [data-k="%s"] .mx-v' % k).inner_text()
+    pg.click('#scriptMode [data-mode="sync"]')
+    r = timeline(pg, 'sync')
+    assert out('gap') == '%dms' % (r['parseGaps'][0]['end'] - r['parseGaps'][0]['start'])
+    assert out('exec') == '%dms' % r['execStart']
+    pg.click('#scriptMode [data-mode="defer"]')
+    assert out('gap') == '0ms'
+    assert pg.get_attribute('#scriptMode [data-mode="defer"]', 'aria-pressed') == 'true'
+    assert pg.get_attribute('#scriptMode [data-mode="sync"]', 'aria-pressed') == 'false'
+
+
+def test_d9_draws_parser_gaps(browser):
+    pg = browser()
+    show_d9(pg)
+    pg.click('#scriptMode [data-mode="sync"]')
+    assert pg.locator('#scriptTime [data-id="parse"]').count() == 2
+    pg.click('#scriptMode [data-mode="defer"]')
+    assert pg.locator('#scriptTime [data-id="parse"]').count() == 1
+
+
+def test_d9_slow_toggle_changes_async(browser):
+    pg = browser()
+    show_d9(pg)
+    pg.click('#scriptMode [data-mode="async"]')
+    assert pg.locator('#scriptOut [data-k="gap"] .mx-v').inner_text() != '0ms'
+    pg.click('#scriptSlow')
+    assert pg.get_attribute('#scriptSlow', 'aria-pressed') == 'true'
+    assert pg.locator('#scriptOut [data-k="gap"] .mx-v').inner_text() == '0ms'
+
+
+def test_d9_steps_move_the_note_and_stop_at_the_ends(browser):
+    pg = browser()
+    show_d9(pg)
+    assert pg.is_disabled('#scriptPrev')
+    first = pg.locator('#scriptNote').inner_text()
+    pg.click('#scriptNext')
+    assert pg.locator('#scriptNote').inner_text() != first
+    while not pg.is_disabled('#scriptNext'):
+        pg.click('#scriptNext')
+    events = pg.evaluate("ScriptTimeline.simulate(document.querySelector('#scriptDemo').dataset.mode).events")
+    assert pg.locator('#scriptNote').inner_text() == events[-1]['note']
+
+
+def test_d9_reduced_motion_has_no_play_button(browser):
+    pg = browser(reduced_motion=True)
+    show_d9(pg)
+    assert not pg.is_visible('#scriptPlay')
+    pg.wait_for_timeout(300)
+    assert pg.get_attribute('#scriptDemo', 'data-running') == 'false'
+    pg.click('#scriptNext')
+    assert pg.get_attribute('#scriptDemo', 'data-step') == '1'
+
+
+def test_d9_does_not_start_by_itself(browser):
+    pg = browser()
+    show_d9(pg)
+    pg.wait_for_timeout(300)
+    assert pg.get_attribute('#scriptDemo', 'data-running') == 'false'
+
+
+def test_d9_stops_off_screen_and_resumes(browser):
+    pg = browser()
+    show_d9(pg)
+    pg.click('#scriptPlay')
+    assert pg.get_attribute('#scriptDemo', 'data-running') == 'true'
+    pg.evaluate("document.querySelector('#intro').scrollIntoView()")
+    pg.wait_for_function("document.querySelector('#scriptDemo').dataset.running === 'false'")
+    show_d9(pg)
+    pg.wait_for_function("document.querySelector('#scriptDemo').dataset.running === 'true'")
+
+
+def test_d9_keeps_the_model_label(browser):
+    pg = browser()
+    show_d9(pg)
+    note = pg.locator('#scriptDemo .model-note')
+    assert note.count() == 1 and note.is_visible()
+    assert '실측이 아니라 가정으로 계산한 값' in note.inner_text()
+
+
+def test_d9_fits_a_phone(browser):
+    pg = browser(width=360, height=740)
+    show_d9(pg)
+    over = pg.evaluate("""() => [...document.querySelectorAll('#scriptDemo, #scriptDemo *')]
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+        .map(el => el.tagName + '.' + el.className)""")
+    assert over == []
+
+
+# --- D10 · 서드파티 격납고 ----------------------------------------------------
+
+D10_FIXES = ['deferThirdParty', 'reserveSlots']
+
+
+def show_d10(pg):
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; "
+                "document.querySelector('#thirdDemo').scrollIntoView()")
+
+
+def test_d10_shows_only_its_two_toggles_and_no_net_sliders(browser):
+    pg = browser()
+    assert pg.evaluate("[...document.querySelectorAll('#thirdDemo [data-fix]')].map(b => b.dataset.fix)") == D10_FIXES
+    assert pg.locator('#thirdDemo [data-net]').count() == 0
+
+
+def test_d10_toggle_updates_shared_sim(browser):
+    pg = browser()
+    show_d10(pg)
+    before = mark_text(pg, '#thirdDemo', 'fcp')
+    pg.click('#thirdDemo [data-fix="deferThirdParty"]')
+    assert 'deferThirdParty' in pg.evaluate('Sim.get().fixes')
+    assert mark_text(pg, '#thirdDemo', 'fcp') != before
+    assert pg.get_attribute('#blockDemo [data-fix="criticalCss"]', 'aria-pressed') == 'false'
+    pg.reload()
+    assert pg.get_attribute('#thirdDemo [data-fix="deferThirdParty"]', 'aria-pressed') == 'true'
+
+
+def test_d10_shows_a_change_made_elsewhere(browser):
+    pg = browser()
+    pg.evaluate("Sim.setFix('reserveSlots', true)")
+    assert pg.get_attribute('#thirdDemo [data-fix="reserveSlots"]', 'aria-pressed') == 'true'
+    assert '0.03' in pg.locator('#thirdDemo .lv-cls').inner_text()
+
+
+def test_d10_shows_the_banner_trade_off_when_deferred(browser):
+    pg = browser()
+    show_d10(pg)
+    pg.click('#thirdDemo [data-fix="deferThirdParty"]')
+    assert '배너도 그만큼 늦게' in pg.locator('#thirdDemo .model-note').inner_text()
+
+
+def test_d10_keeps_the_model_label(browser):
+    pg = browser()
+    show_d10(pg)
+    note = pg.locator('#thirdDemo .model-note')
+    assert note.count() == 1 and note.is_visible()
+    assert '실측이 아니라 가정으로 계산한 값' in note.inner_text()
+
+
+def test_d10_fits_a_phone(browser):
+    pg = browser(width=360, height=740)
+    show_d10(pg)
+    over = pg.evaluate("""() => [...document.querySelectorAll('#thirdDemo, #thirdDemo *')]
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+        .map(el => el.tagName + '.' + el.className)""")
+    assert over == []
+
+
+# --- 12~15장의 수치는 모델 출력이다 -------------------------------------------
+
+def model(page, fixes):
+    return page.evaluate('f => LoadModel.simulate({fixes: f})', fixes)
+
+
+def span_of(result, sid):
+    return next(s for s in result['spans'] if s['id'] == sid)
+
+
+@pytest.mark.parametrize('fixes', [[], ['deferThirdParty'], ['reserveSlots'],
+                                   ['deferThirdParty', 'reserveSlots']])
+def test_chapter_15_table_is_the_model_output(page, src, fixes):
+    r = model(page, fixes)
+    text = chapter_text(src, 'thirdparty')
+    for mark in ('fcp', 'lcp', 'firstInput'):
+        assert '%dms' % r['marks'][mark] in text
+    assert '%dms' % span_of(r, 'banner')['end'] in text
+    assert str(r['cls']) in text
+
+
+def test_chapter_15_cls_floor_is_the_model_value(page, src):
+    all_fixes = page.evaluate('LoadModel.FIXES.map(f => f.id)')
+    assert model(page, [])['cls'] == 0.21
+    assert model(page, all_fixes)['cls'] == 0.03
+    text = chapter_text(src, 'thirdparty')
+    assert '0.21' in text and '0.03' in text
+
+
+def test_chapter_15_deferring_moves_the_banner_later(page, src):
+    before, after = model(page, []), model(page, ['deferThirdParty'])
+    assert span_of(after, 'banner')['end'] > span_of(before, 'banner')['end']
+    assert after['cls'] == before['cls']
+    assert '%dms' % (span_of(after, 'banner')['end'] - span_of(before, 'banner')['end']) in chapter_text(src, 'thirdparty')
+
+
+def test_chapter_15_combination_is_the_model_output(page, src):
+    """지연이 어느 조합에서나 좋다고 쓰지 않는다. 다 켠 상태의 LCP는 지연을 끈 쪽이 조금 빠르다."""
+    all_fixes = page.evaluate('LoadModel.FIXES.map(f => f.id)')
+    on = model(page, all_fixes)
+    off = model(page, [f for f in all_fixes if f != 'deferThirdParty'])
+    assert off['marks']['lcp'] < on['marks']['lcp'] and on['marks']['fcp'] < off['marks']['fcp']
+    text = chapter_text(src, 'thirdparty')
+    for value in (on['marks']['fcp'], off['marks']['fcp'], on['marks']['lcp'], off['marks']['lcp']):
+        assert '%dms' % value in text
+
+
+def test_chapter_13_table_adds_up_to_the_model_gap(page, src):
+    r = model(page, [])
+    js, first = span_of(r, 'js')['end'], r['marks']['firstInput']
+    parts = [span_of(r, i) for i in ('appRun', 'tagRun', 'parse', 'init')]
+    assert sum(p['end'] - p['start'] for p in parts) == first - js
+    text = chapter_text(src, 'jscost')
+    for value in [js, first, first - js] + [p['end'] - p['start'] for p in parts]:
+        assert '%dms' % value in text
+
+
+def test_chapter_13_split_numbers_are_the_model_output(page, src):
+    r = model(page, ['splitJs'])
+    text = chapter_text(src, 'jscost')
+    assert '%dms' % r['marks']['firstInput'] in text
+    assert '%dKB' % (page.evaluate('LoadModel.RESOURCES.js.bytes') // 1000) in text
+    split_line = next(t for t in r['tradeOffs'] if t.startswith('코드 분할'))
+    assert re.search(r'\d+KB', split_line).group(0) in text
+
+
+def test_chapter_12_demo_numbers_are_the_timeline_output(page, src):
+    text = chapter_text(src, 'jspdoc')
+    for mode in ('sync', 'async', 'defer'):
+        r = timeline(page, mode)
+        assert '%dms' % r['domReady'] in text
+
+
+def test_scheduler_yield_has_fallback_text(src):
+    """V5: Safari 미지원. 폴백 없이 쓰면 안 된다."""
+    body = src[src.index('<section id="jscost"'):src.index('<section id="events"')]
+    code = html.unescape(body)
+    assert 'scheduler.yield' in code
+    assert 'globalThis.scheduler?.yield' in code
+    assert 'setTimeout(resolve, 0)' in code
+    assert 'Safari' in chapter_text(src, 'jscost')

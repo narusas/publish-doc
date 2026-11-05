@@ -5,9 +5,10 @@
 
 검증일: 2026-11-05 · 판정: 확인됨 8, 수정됨 3 (V3, V6, V8), 제외 0
 추가 항목: V12·V13 (Hero·1장 집필 때 추가, 2026-11-05, 둘 다 확인됨)
-추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 9, 수정됨 3 (V14, V16, V21)). 모델 가정 대조는 V50 뒤의 절에 있다.
+추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 9, 수정됨 3 (V14, V16, V21)). 모델 가정 대조는 V67 뒤의 절에 있다.
 추가 항목: V26~V38 (8~11장 집필 때 추가, 2026-11-05, 확인됨 12, 수정됨 1 (V29)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
 추가 항목: V39~V50 (2~4장 집필 때 추가, 2026-11-05, 전부 확인됨). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
+추가 항목: V51~V67 (12~15장 집필 때 추가, 2026-11-05, 확인됨 15, 수정됨 2 (V53, V58)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다. 동작과 화면 표시 일부는 Chromium 156에서 직접 확인했다.
 
 ## 읽는 법
 
@@ -2367,6 +2368,683 @@ Network reference 문서(2024-07-16)의 `Waiting (TTFB)`, `DNS Lookup`, `Content
 
 ---
 
+## V51 · include와 응답의 순서 — **확인됨**
+
+[Jakarta Server Pages 4.0](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0.html)
+
+> "The include directive is used to substitute text and/or code at JSP page translation-time."
+>
+> "A <jsp:include …​/> action provides for the inclusion of static and dynamic resources in the same context as the current page."
+>
+> "Inclusion is into the current value of out."
+
+**본문 범위**
+
+- `<%@ include %>`는 변환 시점에 텍스트를 넣고, `<jsp:include>`는 요청 시점에 현재 `out`으로 넣는다. 둘 다 그 자리에서 응답에 이어진다.
+- 브라우저는 JSP의 파일 구조를 모른다. 받는 것은 이어 붙은 HTML이다(읽은 결론).
+
+**쓰지 않는다**: flush 동작(V8에 있다).
+
+---
+
+## V52 · 스크립트의 네 방식 — **확인됨**
+
+[HTML Standard 4.12.1 The script element](https://html.spec.whatwg.org/multipage/scripting.html)
+
+> "For external classic scripts, if the async attribute is present, then the classic script will be fetched in parallel to parsing and evaluated as soon as it is available (potentially before parsing completes)."
+>
+> "If the async attribute is not present but the defer attribute is present, then the classic script will be fetched in parallel and evaluated when the page has finished parsing."
+>
+> "If neither attribute is present, then the script is fetched and evaluated immediately, blocking parsing until these are both complete."
+>
+> "For module scripts, if the async attribute is present, then the module script and all its dependencies will be fetched in parallel to parsing, and the module script will be evaluated as soon as it is available (potentially before parsing completes)."
+>
+> "Otherwise, the module script and its dependencies will be fetched in parallel to parsing and evaluated when the page has finished parsing."
+>
+> "(The defer attribute has no effect on module scripts.)"
+
+[HTML Standard 13.2.7 The end](https://html.spec.whatwg.org/multipage/parsing.html): 파싱이 끝나면 "list of scripts that will execute when the document has finished parsing"를 앞에서부터 하나씩 실행하고, 그 뒤에 `DOMContentLoaded`를 보낸다.
+
+[`<script>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script)
+
+> "Scripts with the `defer` attribute will execute in the order in which they appear in the document."
+>
+> "This attribute must not be used if the `src` attribute is absent (i.e., for inline scripts), in this case it would have no effect."
+>
+> "Scripts with the `defer` attribute will prevent the `DOMContentLoaded` event from firing until the script has loaded and finished evaluating."
+>
+> "Unlike classic scripts, module scripts require the use of the CORS protocol for cross-origin fetching."
+
+[Optimize resource loading](https://web.dev/learn/performance/optimize-resource-loading) (최종 수정 2023-11-01)
+
+> "async and defer allow external scripts to load without blocking the HTML parser while scripts (including inline scripts) with type="module" are deferred automatically."
+>
+> "Additionally, async scripts may execute out-of-order, while defer scripts are executed in the order in which they appear in the markup."
+>
+> "When using inline JavaScript, the parser is similarly blocked until the inline script is parsed and executed."
+>
+> "A parser-blocking <script> must also wait for any in-flight render-blocking CSS resources to arrive and be parsed before the browser can execute it."
+>
+> "scripts loaded by injecting <script> markup into the DOM with JavaScript behave like async scripts."
+
+[Efficiently load third-party JavaScript](https://web.dev/articles/efficiently-load-third-party-javascript) (최종 수정 2019-08-14)
+
+> "It also means they can interrupt DOM building if they finish downloading while the parser is still at work."
+
+**출처 충돌**: [Fetch Priority](https://web.dev/articles/fetch-priority)(2023)는 `defer`가 "runs, in order, after DOMContentLoaded"라고 적는다. 표준의 순서와 MDN, 아래 실측이 모두 반대다. 본문은 표준을 따른다.
+
+**실측** (Chromium 156, 로컬 서버, 2026-11-05). `a.js`는 300ms, `b.js`는 50ms 늦게 답하게 하고 `readyState`와 `.m` 요소 수를 기록했다.
+
+| 방식 | 실행 순서 | 실행 때의 `readyState` | `DOMContentLoaded` |
+|---|---|---|---|
+| 동기 | a가 head에서 실행, 이때 본문 요소 0개 | `loading` | 맨 뒤 |
+| `defer` 둘 | 늦게 오는 a가 먼저, 그다음 b | `interactive` | 둘 뒤 |
+| `async` 둘 | 먼저 온 b가 먼저, 그다음 a | `interactive` (파싱이 이미 끝난 경우) | 둘을 기다리지 않음 |
+| `type=module` 외부 + 인라인 | 문서 순서 | `interactive` | 둘 뒤 |
+
+**본문 범위**
+
+- 표준의 세 문장과 `type=module`이 기본으로 미뤄진다는 것. `async`를 붙인 모듈은 `async`처럼 돈다.
+- `defer`는 문서 순서를 지키고 `DOMContentLoaded` 앞에 돈다. `async`는 순서를 지키지 않고, 파싱 도중에 도착하면 파서를 끊을 수 있다.
+- `defer`는 인라인 스크립트에 효과가 없다. 인라인 스크립트는 그 자리에서 파서를 막는다. 앞선 CSS가 받는 중이면 인라인도 기다린다(V18과 같은 규칙).
+- 인라인 `type=module`은 미뤄진다.
+- 다른 출처의 모듈은 CORS를 쓴다.
+- 스크립트로 DOM에 넣은 `<script>`는 `async`처럼 돈다.
+- 위 실측은 Chromium 한 버전의 관찰로만 쓴다.
+
+**쓰지 않는다**: 방식별 다운로드 우선순위(실측에서 값은 봤으나 표준이 아니다). `nomodule`. `blocking=render`.
+
+---
+
+## V53 · head의 동기 스크립트는 렌더링도 막는다 — **수정됨**
+
+MDN의 한 문장이 표준·Chrome과 어긋나서 표준을 따른다.
+
+[HTML Standard](https://html.spec.whatwg.org/multipage/scripting.html)
+
+> "A script element el is implicitly potentially render-blocking if el's type is "classic", el is parser-inserted, and el does not have an async or defer attribute."
+
+[HTML Standard 3.1 The Document object](https://html.spec.whatwg.org/multipage/dom.html)
+
+> "A Document document allows adding render-blocking elements if document's content type is "text/html" and the body element of document is null."
+
+[`<script>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script)
+
+> "Scripts are not render-blocking by default; if a `script` element does not include `type="module"`, `async`, or `defer`, then it blocks _parsing_, not _rendering_."
+
+[Optimize resource loading](https://web.dev/learn/performance/optimize-resource-loading) (2023)
+
+> "When loading <script> elements without the defer or async attributes, the browser blocks parsing and rendering until the script is downloaded, parsed, and executed."
+
+**실측** (Chromium 156, 위와 같은 페이지). 라이브 DevTools의 Network 패널 `Render-blocking` 열과 CDP `Network.requestWillBeSent.renderBlockingBehavior`가 일치했다.
+
+| 요청 | 열의 값 |
+|---|---|
+| head의 CSS | `Blocking` |
+| head의 동기 스크립트 | `Blocking` |
+| body 안의 동기 스크립트 | `In-body parser blocking` |
+| `defer`, `type=module` | `Non-blocking` |
+| `async` | `Potentially blocking` |
+
+**본문 범위**
+
+- 표준에서 head의 동기 스크립트는 렌더링을 막을 수 있는 요소이고, body가 생긴 뒤에는 렌더링을 막는 요소가 새로 더해지지 않는다.
+- 그래서 body 안의 동기 스크립트는 파서를 막지만, 그 위쪽 내용이 그려지는 것을 표준이 막지는 않는다(읽은 결론).
+- 위 표의 값은 Chromium의 표시다.
+- `defer`는 head에 두어도 파서를 막지 않고 스캐너가 일찍 찾을 수 있다. 푸터의 스크립트는 파서가 거기 닿기 전에도 스캐너가 찾을 수는 있으나, 문서가 그만큼 도착한 뒤다(V16과 V52에서 읽은 결론).
+
+**쓰지 않는다**: "동기 스크립트는 렌더링을 막지 않는다"는 MDN 문장. 표준의 시간 제한 값(구현이 정한다).
+
+---
+
+## V54 · `preload`, `modulepreload`와 `preconnect`의 구분 — **확인됨**
+
+[rel=preload](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preload)
+
+> "Even though the name contains the term _load_, it doesn't load and execute the script but only schedules it to be downloaded and cached with a higher priority."
+>
+> "This example is trivial, as the browser probably discovers the `<link rel="stylesheet">` and `<script>` elements in the same chunk of HTML as the preloads, but the benefits can be seen much more clearly the later resources are discovered and the larger they are."
+
+[Preload critical assets](https://web.dev/articles/preload-critical-assets) (최종 수정 2018-11-05)
+
+> "Preloading is best suited for resources typically discovered late by the browser."
+>
+> "The browser caches preloaded resources so they are available immediately when needed. (It doesn't execute the scripts or apply the stylesheets.)"
+>
+> "Resource hints, for example, preconnectand prefetch, are executed as the browser sees fit. The preload, on the other hand, is mandatory for the browser."
+>
+> "Unused preloads trigger a Console warning in Chrome, approximately 3 seconds after the load event."
+>
+> "Supplying the as attribute helps the browser set the priority of the prefetched resource according to its type, set the right headers, and determine whether the resource already exists in the cache."
+
+[rel=preload](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preload)
+
+> "`font` and `fetch` preloading requires the `crossorigin` attribute to be set"
+
+[rel=modulepreload](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/modulepreload)
+
+> "The main difference is that `preload` just downloads the file and stores it in the cache, while `modulepreload` gets the module, parses and compiles it, and puts the results into the module map so that it is ready to execute."
+
+`preconnect`는 V43이다.
+
+**본문 범위**
+
+- `preload`는 주소를 아는 파일을 받아 두라는 지시이고 실행하지 않는다. `preconnect`는 파일이 아니라 출처로의 연결을 미리 시작하라는 힌트다.
+- `preload`가 쓸모 있는 곳은 늦게 발견되는 리소스다. 스캐너가 곧 찾을 파일에 붙이면 얻는 것이 적다.
+- `as`를 적어야 우선순위와 헤더가 맞는다.
+- 쓰이지 않은 `preload`는 Chrome 콘솔에 경고가 뜬다(2018년 문서. 3초 값은 쓰지 않고 "경고"로만 쓴다).
+- 모듈은 `modulepreload`가 있다.
+
+**쓰지 않는다**: "1초 개선" 같은 사례 수치.
+
+---
+
+## V55 · JS의 비용: 전송, 파싱·컴파일, 실행 — **확인됨**
+
+[The cost of JavaScript in 2019](https://v8.dev/blog/cost-of-javascript-2019) (2019-06-25)
+
+> "In 2019, the dominant costs of processing scripts are now download and CPU execution time."
+>
+> "Post-download, script execution time is now a dominant cost."
+>
+> "Parse & compile costs are no longer as slow as we once thought."
+>
+> "User interaction can be delayed if the browser's main thread is busy executing JavaScript"
+>
+> "V8 has reduced the amount of parsing and compilation work on the main thread by an average of 40%"
+>
+> "Avoid having just a single large bundle; if a bundle exceeds ~50–100 kB, split it up into separate smaller bundles."
+
+[Script evaluation and long tasks](https://web.dev/articles/script-evaluation-and-long-tasks) (최종 수정 2023-05-09)
+
+> "When a script is evaluated, it is first parsed for errors. If the parser doesn't find errors, the script is then compiled into bytecode, and then can continue onto execution."
+>
+> "just because a page has rendered doesn't mean that the page has finished loading."
+>
+> "Each <script> element kicks off a task to evaluate the requested script so it can be parsed, compiled, and executed. This is the case for Chromium-based browsers, Safari, and Firefox."
+>
+> "a limit of 100 kilobytes per individual script is a good target."
+>
+> "As devices vary in their capability, it's very difficult to define a set limit for how large individual scripts should be."
+>
+> "Chromium-based browsers will execute all loaded scripts with the defer attribute in the same task as the DOMContentLoaded event."
+>
+> "While this minimizes overall layout work, the cost is the increased likelihood of a longer task, which may cause other performance problems."
+>
+> "Larger scripts will compress better, but are more likely to involve more expensive script evaluation work in fewer tasks"
+
+같은 글이 `Evaluate Script`라고 적는 막대는 현행 화면의 문자열로 `Evaluate script`다(V67).
+
+**본문 범위**
+
+- 스크립트 비용은 받기, 파싱·컴파일, 실행으로 나뉜다. 2019년 V8 팀은 받기와 실행이 지배적이라고 적었고, 파싱·컴파일은 상당 부분 메인 스레드 밖으로 옮겨졌다. 연도를 쓴다.
+- `<script>` 하나가 평가 태스크 하나를 만드는 경향이 있어서, 큰 번들 하나는 긴 태스크가 되기 쉽다. 나누면 태스크 사이에 다른 일이 낄 수 있다.
+- 스크립트 하나의 목표치는 2023년 글의 100KB, 2019년 글의 50~100KB다. 상한이 아니라 출처가 든 목표로 쓴다. 압축 효율과 맞바꾼다.
+- 2023년 글 기준으로 Chromium은 `defer` 스크립트를 `DOMContentLoaded`와 같은 태스크에서 돌린다. 그래서 `defer`는 파서는 풀어도 긴 태스크를 없애지는 않는다.
+
+**쓰지 않는다**: "10~30%", "40%" 같은 2019년 비율. 사이트별 사례. 2023년 이후 Chromium의 `defer` 태스크 변경 여부(확인하지 못했다. 연도를 붙여서만 쓴다).
+
+---
+
+## V56 · 코드 분할과 사용하지 않는 코드 — **확인됨**
+
+[Code-split JavaScript](https://web.dev/learn/performance/code-split-javascript) (최종 수정 2023-12-04)
+
+> "Code splitting can be done by using the dynamic import() syntax."
+>
+> "using the coverage tool in Chrome DevTools to identify exactly which parts of a page's JavaScript go unused during page load."
+
+[Reduce JavaScript payloads with code splitting](https://web.dev/articles/reduce-javascript-payloads-with-code-splitting) (최종 수정 2018-11-05)
+
+> "Code splitting is a technique that seeks to minimize startup time. When we ship less JavaScript at startup, we can get applications to be interactive faster by minimizing main thread work during this critical period."
+
+[Optimize resource loading](https://web.dev/learn/performance/optimize-resource-loading) (2023)
+
+> "Dynamically-loaded scripts in the form of <script> element markup injected into the DOM using JavaScript or modules loaded using dynamic import()."
+
+위 문장은 스캐너가 찾지 못하는 것의 목록이다.
+
+[Coverage panel](https://developer.chrome.com/docs/devtools/coverage) (최종 수정 2026-04-13)
+
+> "The Coverage panel lets you record your page and view a report of the total used and unused bytes of CSS and Javascript resources, and track the code in the Sources panel."
+
+**본문 범위**
+
+- 동적 `import()`로 첫 화면에 필요 없는 코드를 나중에 받는다. 그 코드는 처음 쓸 때 받는 시간이 생긴다(읽은 결론). 스캐너는 동적 `import()`를 찾지 못한다.
+- Coverage는 그 기록 구간에 실행되지 않은 바이트를 보여 준다. 화면 문자열이 "haven't (yet) been executed"이므로 "지금까지 안 쓴 코드"로 쓰고 "죽은 코드"로 쓰지 않는다(V67).
+
+**쓰지 않는다**: 번들러 설정. 프레임워크별 분할 방법.
+
+---
+
+## V57 · 긴 태스크 쪼개기와 `scheduler.yield` — **확인됨**
+
+지원 판정은 V5다. Chrome·Edge 129, Firefox 142, Safari 미지원.
+
+[Optimize long tasks](https://web.dev/articles/optimize-long-tasks) (최종 수정 2024-12-19)
+
+> "This postpones execution of the callback into a separate task, even if you specify a timeout of 0."
+>
+> "when you yield to the main thread by deferring code to run in a subsequent task using setTimeout, that task gets added to the end of the queue. If there are other tasks waiting, they will run before your deferred code."
+>
+> "The execution of the rest of the function—called the continuation of the function—will be scheduled to run in a new event-loop task."
+>
+> "scheduler.yield() is not yet supported in all browsers, so a fallback is needed."
+>
+> "Make sure to to check for both the global scheduler and that it has a yield method on it."
+>
+> "While browsers without scheduler.yield() support won't get the prioritized continuation, they will still yield for the browser to stay responsive."
+>
+> "A common deadline is 50 milliseconds to try to keep tasks from becoming long tasks, but it can be adjusted as a tradeoff between responsiveness and"
+
+[Use scheduler.yield() to break up long tasks](https://developer.chrome.com/blog/use-scheduler-yield) (2025-03-06)
+
+> "The specific benefit of scheduler.yield is that the continuation after the yield is scheduled to run before running any other similar tasks that have been queued up by the page."
+>
+> "Functions like setTimeout or scheduler.postTask can also be used to break up tasks, but those continuations typically run after any already-queued new tasks"
+
+같은 글의 "only available in Chromium-based browsers"는 V5의 Firefox 142로 낡았다. 쓰지 않는다.
+
+web.dev는 `setTimeout` 중첩의 최소 지연을 5ms로 적고, 11장(V36)은 표준의 4ms를 쓴다. 본문은 숫자를 쓰지 않고 11장으로 링크한다.
+
+**본문 범위**
+
+- 함수를 나눠도 한 호출 안이면 태스크는 하나다(V26과 위 글의 `saveSettings` 예에서 읽은 결론).
+- `setTimeout(fn, 0)`은 새 태스크로 넘기고, 이어지는 코드는 큐 맨 뒤에 선다. `scheduler.yield()`는 이어지는 코드가 같은 급의 다른 태스크보다 먼저 돈다.
+- 폴백은 `globalThis.scheduler?.yield`를 확인하고 없으면 `setTimeout`을 프라미스로 감싼다. 폴백에는 우선 처리가 없다.
+- 양보는 매번이 아니라 마감 시간이 지났을 때 할 수 있다. 50ms는 흔한 값이고 조정할 수 있다.
+- `await`로 이미 풀린 프라미스를 기다리는 것은 양보가 아니다(V26).
+
+**쓰지 않는다**: `isInputPending`. `postTask` 우선순위 세부.
+
+---
+
+## V58 · 디바운스, 스로틀과 이벤트의 빈도 — **수정됨**
+
+"스크롤 이벤트는 픽셀마다 온다"는 말은 표준과 다르다. 설계의 장 제목은 프레임 수로 읽으면 성립한다.
+
+[Debounce](https://developer.mozilla.org/en-US/docs/Glossary/Debounce)
+
+> "The key difference is that throttling enforces limits on continuous operations, while debouncing waits for invocations to stop for a specific time to consolidate many noisy invocations into one single invocation."
+
+[Throttle](https://developer.mozilla.org/en-US/docs/Glossary/Throttle)
+
+> "throttling ensures that the operation is still performed at a certain maximum rate, while debouncing waits indefinitely until the invocations stop for a certain amount of time."
+>
+> "The `scroll` event may fire as often as every pixel scrolled"
+
+[CSSOM View](https://drafts.csswg.org/cssom-view/)
+
+> "If (doc, "scroll") is already in doc's pending scroll events, abort these steps."
+
+같은 문서의 pending scroll events는 렌더링 갱신의 scroll steps에서 비워진다. 렌더링 갱신의 순서는 V27이다.
+
+[Document: scroll event](https://developer.mozilla.org/en-US/docs/Web/API/Document/scroll_event)
+
+> "Note that you may see code that throttles the `scroll` event handler using"
+>
+> "This is _useless_ because animation frame callbacks are fired at the same rate as `scroll` event handlers."
+
+[Aligned input events](https://developer.chrome.com/blog/aligning-input-events) (최종 수정 2017-06-22)
+
+> "Starting in Chrome 60, the input pipeline will delay dispatching continuous events"
+>
+> "any discrete event (such as keydown, keyup, mouseup, mousedown, touchstart, touchend) that occurs will be dispatched right away along with any pending events, preserving the relative ordering."
+
+같은 글의 연속 이벤트는 `wheel`, `mousewheel`, `touchmove`, `pointermove`, `mousemove`이고 rAF 콜백 바로 앞에 보낸다.
+
+[Debounce your input handlers](https://web.dev/articles/debounce-your-input-handlers) (최종 수정 2015-03-20)
+
+> "Debounce your handlers; store event values and deal with style changes in the next requestAnimationFrame callback."
+
+이 글이 "debounce"라 부르는 것은 MDN의 뜻과 다르다. 값을 저장하고 화면 변경을 다음 프레임에 몰아서 하는 일이다. 본문은 "rAF로 묶기"로 쓴다.
+
+**실측** (Chromium 156, 2026-11-05). 휠 입력 60회 동안 `scroll` 이벤트 60회, rAF 79회, rAF 사이의 `scroll`은 최대 1회.
+
+**본문 범위**
+
+- 디바운스는 호출이 멈춘 뒤 한 번, 스로틀은 계속되는 동안 정해진 최대 빈도로 돈다. 보통 디바운스는 끝에서, 스로틀은 앞에서 돈다. 구현에 따라 다르다.
+- 표준에서 `scroll`은 렌더링 갱신마다 대상당 한 번까지다. 60Hz로 1초 스크롤하면 계산상 최대 60번이다(읽은 결론).
+- `scroll` 호출 횟수를 rAF로 줄일 수는 없다. 줄이려면 시간으로 재는 스로틀이다.
+- rAF로 묶기의 쓸모는 횟수가 아니라, 핸들러를 가볍게 하고 화면 변경을 프레임의 한 자리로 모으는 데 있다. 2015년 글이다. 연속 이벤트는 Chrome 60부터 rAF 앞으로 정렬되었다(2017년 글).
+- 클릭과 키 입력 같은 이산 이벤트는 바로 온다.
+
+**쓰지 않는다**: "픽셀마다" 문장. 대기 시간 몇 ms가 적당한지(출처가 없다).
+
+---
+
+## V59 · passive 리스너 — **확인됨**
+
+[EventTarget: addEventListener()](https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener)
+
+> "By setting the `passive` option to `true`, an event listener declares that it will not cancel the default action, so the browser can start the default action immediately, without waiting for the listener to finish."
+>
+> "If the listener does then call"
+
+앞 문장의 뒤는 `preventDefault()`이고 "this will have no effect"다. 기본값 항목은 이렇다.
+
+> "If a passive listener calls `preventDefault()`, nothing will happen and a console warning may be generated."
+>
+> "You don't need to worry about the value of `passive` for the basic"
+
+[DOM Standard](https://dom.spec.whatwg.org/): default passive value는 `touchstart`, `touchmove`, `wheel`, `mousewheel`이면서 대상이 Window, 문서, 문서 요소, body일 때 true다.
+
+[Inside look at modern web browser (part 4)](https://developer.chrome.com/blog/inside-browser-part4) (2018)
+
+> "A common event handling pattern in web development is event delegation."
+>
+> "now the entire page is marked as a non-fast scrollable region."
+>
+> "the compositor thread has to communicate with the main thread and wait for it every time an input event comes in."
+
+[Use passive listeners to improve scrolling performance](https://developer.chrome.com/docs/lighthouse/best-practices/uses-passive-event-listeners) (최종 수정 2019-05-02)
+
+> "Passive event listeners solve this problem by letting you indicate that an event listener will never prevent scrolling."
+
+**본문 범위**
+
+- `touchstart`·`touchmove`·`wheel` 리스너는 `preventDefault`를 부를 수 있어서 브라우저가 기다릴 수 있다. `passive: true`는 그 약속이다.
+- 위 네 이벤트는 window, document, documentElement, body에서 기본값이 true다. 다른 요소에서는 기본값이 false다.
+- passive 안의 `preventDefault()`는 효과가 없고 콘솔 경고가 날 수 있다. 막아야 하는 코드는 `passive: false`로 적는다.
+- `scroll` 이벤트에는 해당하지 않는다.
+- 이벤트 위임으로 body에 passive 아닌 터치 리스너를 달면 페이지 전체가 기다리는 영역이 될 수 있다(2018년 Chrome 글. 기본값 변경 전 문맥이므로 `passive: false`로 명시한 경우로 쓴다).
+
+**쓰지 않는다**: 지원 버전.
+
+---
+
+## V60 · 이벤트 위임 — **확인됨**
+
+[Event bubbling](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/Event_bubbling)
+
+> "when we want some code to run when the user interacts with any one of a large number of child elements, we set the event listener on their parent and have events that happen on them bubble up to their parent rather than having to set the event listener on every child individually."
+
+**본문 범위**
+
+- 부모에 리스너 하나를 달고 `event.target`으로 대상을 가린다.
+- 리스너 수가 줄고, 나중에 추가된 행에 다시 달 일이 없다(읽은 결론. 코드의 성질이고 측정값은 없다).
+
+**쓰지 않는다**: "위임이 몇 배 빠르다". 메모리 절감 수치.
+
+---
+
+## V61 · `IntersectionObserver` — **확인됨**
+
+[Intersection Observer API](https://developer.mozilla.org/en-US/docs/Web/API/Intersection_Observer_API)
+
+> "The Intersection Observer API provides a way to asynchronously observe changes in the intersection of a target element with an ancestor element or with a top-level document's"
+>
+> "Since all this code runs on the main thread, even one of these can cause performance problems."
+>
+> "Be aware that your callback is executed on the main thread. It should operate as quickly as possible"
+
+같은 글의 쓰임새 목록에 스크롤에 따른 지연 로드, 무한 스크롤, 광고 노출 보고가 있고, 옛 방식의 예로 이벤트 핸들러와 `getBoundingClientRect()` 반복이 있다.
+
+**본문 범위**
+
+- 스크롤 핸들러에서 `getBoundingClientRect()`를 반복하던 교차 판정을 대신한다. 콜백은 임계값을 넘을 때 돈다.
+- 콜백은 메인 스레드에서 도니 가볍게 쓴다.
+- `rootMargin`으로 미리 시작할 수 있다.
+- 임계값을 넘을 때만 오므로, 스크롤 진행률처럼 매 프레임의 값이 필요한 코드는 대신하지 못한다(읽은 결론).
+
+**쓰지 않는다**: `trackVisibility`, `delay`(실험적이다).
+
+---
+
+## V62 · `document.write` — **확인됨**
+
+[HTML Standard 8.4.3 document.write()](https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html)
+
+> "User agents are explicitly allowed to avoid executing script elements inserted via this method."
+>
+> "the exact behavior of this method can in some cases be dependent on network latency, which can lead to failures that are very hard to debug."
+>
+> "For all these reasons, use of this method is strongly discouraged."
+
+[Document: write()](https://developer.mozilla.org/en-US/docs/Web/API/Document/write)
+
+> "calling `document.write()` on a closed (loaded) document (without first calling"
+
+뒤따르는 말은 `document.open()`이 자동으로 불려 문서를 지운다는 것이다.
+
+> "A call to `document.write()` from an asynchronously-loaded external script was ignored"
+
+위 문자열의 앞 문장: `defer`나 `async` 스크립트 안의 `document.write()`는 무시된다.
+
+[Intervening against document.write()](https://developer.chrome.com/blog/removing-document-write) (2016-08-29)
+
+> "Whenever the parser encounters a script it has to stop and execute it before it can continue parsing the HTML. If the script dynamically injects another script, the parser is forced to wait even longer for the resource to download"
+>
+> "The user is on a slow connection, specifically when the user is on 2G."
+>
+> "Fortunately, most third parties provide asynchronous loading alternatives"
+
+**본문 범위**
+
+- `document.write`로 넣은 동기 스크립트는 파서를 또 세운다. 표준은 쓰지 말라고 하고, 브라우저가 실행을 건너뛰어도 된다고 한다.
+- Chrome의 개입은 2016년 글의 조건(2G, 최상위 문서, 다른 사이트의 파서 차단 스크립트 등)을 연도와 함께 쓴다.
+- `defer`·`async` 스크립트 안의 `document.write`는 무시된다. 그래서 그런 태그에 `async`만 붙이면 내용이 안 나올 수 있다(읽은 결론).
+- 로드가 끝난 문서에서 부르면 문서가 지워진다.
+- 대다수 서드파티에 비동기 방식이 있다는 것은 2016년 글의 말로 쓴다.
+
+**쓰지 않는다**: 2016년 글의 비율과 초 수치.
+
+---
+
+## V63 · 서드파티의 비용과 태그 관리자 — **확인됨**
+
+[Third-party JavaScript performance](https://web.dev/articles/third-party-javascript) (최종 수정 2019-08-13)
+
+> "Any significant amount of JavaScript can slow down performance. But because third-party JavaScript is usually outside your control, it can bring additional issues."
+>
+> "If it's done synchronously in the critical rendering path it delays parsing of the rest of the document."
+>
+> "If a third party has server issues and fails to deliver a resource, rendering is blocked until the request times out, which can be anywhere from 10 to 80 seconds."
+
+[Best practices for tags and tag managers](https://web.dev/articles/tag-best-practices) (최종 수정 2022-08-24)
+
+> "Tags are snippets of third-party code that are inserted into a site, typically with a tag manager."
+>
+> "Tags are typically owned by marketing departments and added with tag"
+>
+> "Bandwidth can be spent downloading the tag manager JavaScript for your sites, or the subsequent calls this makes."
+>
+> "CPU time on the main thread can be spent evaluating and executing JavaScript contained within the tag manager and the tags."
+>
+> "Using a tag manager to load these resources typically delays their delivery."
+>
+> "In addition, some users block tag managers."
+>
+> "most tools attribute the performance impact of a Custom HTML tag to the tag manager that injected it"
+>
+> "If a visible page element is inserted into the DOM after the surrounding area has already been rendered, it can cause a layout shift."
+>
+> "single tag may be negligible"
+
+[Best practices for cookie notices](https://web.dev/articles/cookie-notice-best-practices) (최종 수정 2024-06-13)
+
+> "it obscures the script from the browser's lookahead parser"
+
+**본문 범위**
+
+- 서드파티의 비용은 일반 JS 비용에 더해, 새 연결과 추가 요청, 우리가 고칠 수 없다는 점이 있다.
+- 동기로 넣으면 문서 파싱이 늦어진다. 서드파티 서버가 답하지 않으면 시간 초과까지 렌더링이 막힐 수 있다. 10~80초는 2019년 글의 값으로 쓴다.
+- 스크립트가 스크립트를 넣으면 뒤쪽 요청은 앞쪽이 돈 뒤에야 나가고 스캐너가 보지 못한다(V16, 위 2024년 글).
+- 태그는 대개 태그 관리자로 넣고 마케팅 조직이 소유하는 경우가 많다. 태그 관리자는 대역폭과 메인 스레드를 쓴다.
+- 쿠키 알림, 대표 이미지, 사이트 기능을 태그 관리자로 넣으면 늦어진다. 태그 관리자를 막는 사용자도 있다.
+- 도구는 Custom HTML 태그의 비용을 그 태그가 아니라 태그 관리자 몫으로 표시한다.
+- 늦게 끼워 넣은 보이는 요소는 레이아웃 이동을 만들 수 있다.
+
+**쓰지 않는다**: 제품 설정. 사례의 몇 % 수치. 트리거별 권고의 세부.
+
+---
+
+## V64 · 지연 로드, 슬롯 자리 예약, 측정 누락 — **확인됨**
+
+[Efficiently load third-party JavaScript](https://web.dev/articles/efficiently-load-third-party-javascript) (2019)
+
+> "you should always load third-party scripts asynchronously unless the script has to run before the page can be rendered."
+>
+> "One effective approach is to lazy-load third-party content after the main page content loads. Ads are a good candidate for this approach."
+>
+> "Analytics scripts are usually loaded early so you don't miss any valuable analytics data."
+>
+> "If JavaScript fails to load, perhaps because of flaky network conditions, your resources don't load at all."
+
+[Optimize Cumulative Layout Shift](https://web.dev/articles/optimize-cls) (최종 수정 2025-02-07)
+
+> "Ads are one of the largest contributors to layout shifts on the web."
+>
+> "One approach is to add a min-height CSS rule to reserve space or—for responsive content such as ads, for example—use the aspect-ratio CSS property"
+>
+> "For content that may not have a fixed height, like ads, you might not be able to reserve the exact amount of space needed to eliminate the layout shift entirely."
+>
+> "If a smaller ad is served, a publisher can style a larger container to avoid layout shifts, or choose the most likely size for the ad slot based on historical data."
+>
+> "The downside to this approach is that it increases the amount of blank space on the page."
+
+[Best practices for cookie notices](https://web.dev/articles/cookie-notice-best-practices) (2024)
+
+> "In the event that a user declines usage of cookies these tools cannot capture performance data."
+>
+> "Cookie notices can often be a cause for high INP as they typically add a lot of third-party scripts when accepted."
+>
+> "Cookie notice scripts should be loaded "directly" by placing the script tag in the HTML of the main document"
+
+**본문 범위**
+
+- 서드파티는 필요하지 않은 한 비동기로 넣는다. 광고 같은 내용은 본문 뒤로 미룰 수 있다. 미루면 그만큼 뒤에 온다.
+- 측정 스크립트는 누락을 줄이려고 일찍 넣는 경우가 많다. 늦추면 일찍 떠난 사용자의 데이터가 빠질 수 있다(읽은 결론). 광고도 늦으면 그 전에 나간 사용자에게는 뜨지 않는다(읽은 결론).
+- 동의를 받기 전에 돌 수 없는 태그가 있고, 동의를 거절하면 쿠키에 기대는 측정 도구는 데이터를 못 얻는다. 동의 수락이 태그를 한꺼번에 넣어 INP를 키울 수 있다.
+- 동의 처리 스크립트는 태그 관리자가 아니라 문서에 직접 넣으라는 것이 web.dev의 권고다.
+- 어떤 태그를 늦출지는 코드만으로 정할 수 없고 기획·마케팅과 정할 일이다(읽은 결론. 이 문서의 입장이다).
+- 슬롯은 `min-height`나 `aspect-ratio`로 예약한다. 광고 크기가 달라지면 이동을 완전히 없애지 못할 수 있고, 큰 칸이나 흔한 크기로 잡으면 빈 공간이 대가다.
+
+**쓰지 않는다**: 법률 판단. 어떤 태그가 동의를 받아야 하는지. 사례의 200% 수치.
+
+---
+
+## V65 · 파사드 — **확인됨**
+
+[Lazy load third-party resources with facades](https://developer.chrome.com/docs/lighthouse/performance/third-party-facades) (최종 수정 2020-12-01)
+
+> "A facade is a static element that looks similar to the embedded third-party, but is not functional and therefore much less taxing on the page load."
+>
+> "On load: Add facade to the page."
+>
+> "On mouseover: The facade preconnects to third-party resources."
+>
+> "On click: The facade replaces itself with the third-party product."
+>
+> "In general, video embeds, social button widgets, and chat widgets can all employ the facade pattern."
+>
+> "There are trade-offs when lazy loading third-parties with facades, as they don't have the full range of functionality of the actual embeds."
+>
+> "This audit has been removed as of Lighthouse 13."
+
+**본문 범위**
+
+- 파사드는 겉모양만 같은 정적 요소다. 로드 때 파사드만 놓고, 마우스를 올리면 연결을 미리 시작하고, 클릭하면 진짜로 바꾼다.
+- 영상, 소셜 버튼, 채팅 위젯에 쓴다.
+- 대가: 실제 기능이 다 없다. 예로 새 메시지 표시, 자동 재생.
+- 이 Lighthouse 진단은 Lighthouse 13에서 없어졌다. 점검 순서에 넣지 않는다.
+
+**쓰지 않는다**: 파사드 라이브러리 이름.
+
+---
+
+## V66 · iframe과 worker 격리의 범위 — **확인됨**
+
+[Lazy load images and iframe elements](https://web.dev/learn/performance/lazy-load-images-and-iframe-elements) (최종 수정 2023-11-01)
+
+> "While <iframe> elements can be run in a separate process, it's not uncommon for them to share a process with other threads, which can create conditions where pages become less responsive to user input."
+
+[`<iframe>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)
+
+> "Because each browsing context is a complete document environment, every `<iframe>` in a page requires increased memory and other computing resources."
+>
+> "it is **strongly discouraged** to use both `allow-scripts` and `allow-same-origin`, as that lets the embedded document remove the `sandbox` attribute"
+
+[HTML Standard 4.8.5 The iframe element](https://html.spec.whatwg.org/multipage/iframe-embed-object.html)
+
+> "When the attribute is set, the content is treated as being from a unique opaque origin, forms, scripts, and various potentially annoying APIs are disabled"
+
+[Using Web Workers](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers)
+
+> "you can't directly manipulate the DOM from inside a worker"
+>
+> "The data is copied rather than shared."
+
+[Optimize Cumulative Layout Shift](https://web.dev/articles/optimize-cls) (2025)
+
+> "CLS that happens in iframes is not measurable from Web APIs but is visible to the user, and is therefore included in CrUX."
+
+[Long Animation Frames API](https://developer.chrome.com/docs/web-platform/long-animation-frames) (최종 수정 2024-10-14)
+
+> "Cross-origin iframes, web workers, service workers, and extension code running in an isolated world won't have script attribution in long animation frames, even if they impact the duration of one."
+
+**본문 범위**
+
+- `sandbox`를 건 iframe의 내용은 고유한 불투명 출처로 취급되고 스크립트, 폼 등이 꺼진다. 토큰으로 일부를 다시 켠다. 그러나 iframe은 별도 프로세스가 보장되지 않아 응답성 문제는 남을 수 있고, iframe마다 메모리가 든다.
+- 같은 출처 문서에 `allow-scripts`와 `allow-same-origin`을 함께 주면 샌드박스가 무의미해진다.
+- worker는 메인 스레드 밖에서 돌지만 DOM을 직접 만지지 못한다. 메시지는 복사된다. 페이지 DOM을 읽고 쓰는 태그를 그대로 옮길 수 없다(읽은 결론).
+- iframe 안의 CLS는 웹 API로 잴 수 없지만 CrUX에는 들어간다. 다른 출처 iframe의 스크립트는 LoAF의 스크립트 귀속에 나오지 않는다. 격리가 측정을 어렵게 하는 쪽이다.
+
+**쓰지 않는다**: Site Isolation의 플랫폼별 조건(확인하지 않았다). 태그를 worker로 옮기는 라이브러리.
+
+---
+
+## V67 · 12~15장의 DevTools 표시 — **확인됨**
+
+화면 문자열은 devtools-frontend main에서 읽었고(2026-11-05), 아래 표의 "라이브" 표시는 Chromium 156의 `/devtools/inspector.html`을 Playwright로 몰아 패널에서 직접 본 것이다.
+
+| 위치 | 문자열 | 소스 | 라이브 |
+|---|---|---|---|
+| Network 표 머리 메뉴 | `Render-blocking`, `Initiator`, `Priority`, `Domain` | NetworkLogViewColumns.ts | 예 |
+| `Render-blocking` 열의 값 | `Blocking`, `In-body parser blocking`, `Non-blocking`, `Potentially blocking` | NetworkDataGridNode.ts | 예 |
+| 명령 메뉴 | `Show Coverage`, `Start instrumenting coverage and reload page` | coverage-meta.ts | 예 |
+| Coverage 표 | `URL`, `Type`, `Total bytes`, `Unused bytes`, 아래 줄 `… used so far, … unused` | CoverageListView.ts, CoverageView.ts | 예 |
+| Coverage 도구 모음 | `Per function`, `Per block` | CoverageView.ts | 예(`Per function`) |
+| Performance Main | `Evaluate script`, `Compile script`, `Parse HTML`, `Event: scroll` 꼴 | Styles.ts, TimelineUIUtils.ts | 추적의 이벤트 `EvaluateScript`, `v8.compile`, `ParseHTML`, `EventDispatch`로 확인 |
+| Insights | `Render-blocking requests`, `3rd parties`, `Network dependency tree` | RenderBlocking.ts, ThirdParties.ts, NetworkDependencyTree.ts | 예(`3rd parties`, `Network dependency tree`) |
+| Insights | `Legacy JavaScript`, `Duplicated JavaScript` | LegacyJavaScript.ts, DuplicatedJavaScript.ts | 조건부라 보지 못함 |
+| Summary 탭 | `1st / 3rd party`, `Transfer size`, `Main thread time` | ThirdPartyTreeView.ts | 예(표 머리 앞부분) |
+| Performance 설정 | `Dim 3rd parties` | timeline-meta.ts | 아니요 |
+| Rendering | `Layout shift regions`, `Scrolling performance issues`, `Highlight ads` | RenderingOptions.ts | 예. 셋 다 패널에 있다. 아래 관찰 참고 |
+| Elements 곁 패널 | `Event Listeners`, 리스너 줄을 펼치면 `passive: true` | elements-meta.ts, EventListenersView.ts | 예. 소스의 `Passive` 문구는 접힌 줄에 보이지 않았다. 모든 줄에 `Toggle passive` 버튼이 있어 값 표시로 쓸 수 없다 |
+| 서랍 | `Request conditions`(명령 `Show request conditions`), `Add rule`, `Enable blocking and throttling`, 규칙의 `Block` | network-meta.ts, RequestConditionsDrawer.ts | 예. 규칙을 넣고 켠 뒤 다시 읽자 그 요청의 Status가 `(blocked:devtools)`로 나왔다 |
+
+> "Highlights elements (teal) that can slow down scrolling, including touch & wheel event handlers and other main-thread scrolling situa"
+>
+> "{PH1} bytes ({PH2}) belong to functions that haven't (yet) been executed"
+
+두 줄은 소스의 설명 문자열이다.
+
+`Scrolling performance issues` 관찰(Chromium 156): 요소에 `passive: false` `touchmove`를 달면 그 요소에 표시가 덮이고 왼쪽 위에 `touch event listener: NONE`이 뜬다. `passive: true`로 바꾼 같은 페이지에서는 표시가 없다. passive `wheel`에도 표시가 없다. 설명 문자열은 teal이라 하나 화면의 색은 노란빛이었다. 본문은 색을 쓰지 않는다.
+
+문서의 이름이 다른 것: [Rendering performance 문서](https://developer.chrome.com/docs/devtools/rendering/performance)(2022)는 `Layout Shift Regions`, `Scrolling Performance Issues`로 적고, [Performance reference](https://developer.chrome.com/docs/devtools/performance/reference)(2025)는 Dim 3rd parties를 도구 모음 체크박스로 적는다. web.dev는 `Evaluate Script`로 적는다. 화면을 가리킬 때는 소스의 문자열을 쓴다. 문서의 요청 차단은 "network request blocking"이고 현행 이름은 `Request conditions`다.
+
+[Third parties 인사이트](https://developer.chrome.com/docs/performance/insights/third-parties) (2025-10-08)
+
+> "This insight always passes, but will still show for informational purposes if any third-party requests are detected."
+
+[Render-blocking requests 인사이트](https://developer.chrome.com/docs/performance/insights/render-blocking) (2025-10-08)
+
+> "This insight highlights requests that prevented the first paint of the page."
+
+**본문 범위**
+
+- 위 표의 문자열. 영어 원문 그대로 쓴다.
+- `3rd parties` 인사이트는 합격·실패가 아니라 정보로 나온다. 서드파티 요청이 없으면 나오지 않는다.
+- `Render-blocking` 열은 표 머리를 오른쪽 클릭해 켠다.
+- `Legacy JavaScript`, `Duplicated JavaScript`는 해당할 때만 나온다고 쓴다.
+- `Event Listeners`에서 passive 여부는 줄을 펼쳐 값으로 본다.
+- `Request conditions`로 막은 요청은 Network의 Status에 `(blocked:devtools)`로 나온다.
+
+**쓰지 않는다**: 단축키. 화면 배치. Lighthouse의 파사드 진단. 표시의 색. 라이브에서 못 본 항목을 "보인다"고 단정하는 것. 그런 항목은 "있으면 봅니다"로 쓴다.
+
+---
+
 ## D1 모델 가정 대조 (V14~V24 기준, 2026-11-05)
 
 Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
@@ -2388,13 +3066,10 @@ Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
 
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 
-설계 5절의 장 내용 중 V1~V50이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
+설계 5절의 장 내용 중 V1~V67이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
 
 | 장 | 항목 |
 |---|---|
-| 12 | `defer`, `async`, `type=module`의 실행 시점 |
-| 14 | `IntersectionObserver` |
-| 15 | `document.write`, 파사드, 격리의 범위 |
 | 16 | `srcset`·`sizes` 선택 규칙 |
 | 17 | `Vary`와 캐시 키 |
 | 18 | `decoding` 속성 |

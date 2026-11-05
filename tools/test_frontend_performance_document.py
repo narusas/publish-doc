@@ -430,6 +430,168 @@ def test_glossary_has_the_network_terms(src, term):
     assert '"%s":' % term in src
 
 
+PART4 = ['jspdoc', 'jscost', 'events', 'thirdparty']
+
+
+@pytest.mark.parametrize('cid', PART4)
+def test_part_4_chapters_meet_the_chapter_contract(sections, cid):
+    body = sections[cid]
+    assert 'class="term"' in body
+    assert 'class="quiz"' in body
+    assert 'class="devtools"' in body
+    assert '<ol>' in div_body(body, body.index('class="devtools"'))
+    assert body.count('class="oneline"') == 1
+    assert '집필 중' not in body
+
+
+@pytest.mark.parametrize('cid,link', [('jspdoc', '#parser'), ('jspdoc', '#cssom'), ('jscost', '#mainthread'),
+                                      ('events', '#mainthread'), ('thirdparty', '#mainthread'),
+                                      ('thirdparty', '#jspdoc')])
+def test_part_4_chapters_link_their_browser_premise(sections, cid, link):
+    head = re.search(r'<p class="prereq">(.*?)</p>', sections[cid], re.S)
+    assert head and 'href="%s"' % link in head.group(1)
+
+
+@pytest.mark.parametrize('cid', PART4)
+def test_part_4_stays_in_the_formal_register(sections, cid):
+    prose = text_of(re.sub(r'<pre\b.*?</pre>', ' ', sections[cid], flags=re.S))
+    slips = re.findall(r'\S*(?:해요|에요|예요|네요|거든요|는데요|고요|세요|군요|죠)[.?!]', prose)
+    assert slips == []
+
+
+@pytest.mark.parametrize('cid', PART4)
+def test_part_4_has_no_end_of_chapter_pointer(sections, cid):
+    body = without_quizzes(sections[cid])
+    tail = text_of(body[body.index('class="oneline"'):])
+    assert '다음 장' not in tail and '다음은' not in tail
+    for later in ('jscost', 'events', 'thirdparty', 'imgsize'):
+        assert 'href="#%s"' % later not in body[body.index('class="oneline"'):]
+
+
+def test_chapter_12_uses_the_generic_include_example(sections):
+    body = html.unescape(sections['jspdoc'])
+    assert 'header.jsp' in body and 'footer.jsp' in body
+
+
+def test_d9_is_a_labelled_model_demo_in_chapter_12(sections):
+    body = sections['jspdoc']
+    assert 'id="scriptDemo"' in body
+    at = body.index('id="scriptDemo"')
+    assert 'data-model="1"' in body[at - 40:at + 60]
+    assert 'class="model-note"' in div_body(body, body.index('>', at) + 1)
+
+
+def test_chapter_12_keeps_the_standard_order_of_defer(sections):
+    """V52: Fetch Priority 글의 'after DOMContentLoaded' 는 표준과 반대다."""
+    prose = text_of(sections['jspdoc'])
+    assert 'DOMContentLoaded' in prose
+    assert 'DOMContentLoaded 뒤' not in prose and 'DOMContentLoaded 이후' not in prose
+
+
+def test_chapter_12_says_module_is_deferred_and_defer_skips_inline(sections):
+    prose = text_of(sections['jspdoc'])
+    assert 'type=module' in prose or 'type="module"' in prose
+    assert '인라인' in prose
+
+
+def test_chapter_12_does_not_repeat_the_mdn_render_claim(sections):
+    """V53: head 의 동기 스크립트는 표준과 Chromium 모두 렌더링 차단으로 다룬다."""
+    prose = text_of(sections['jspdoc'])
+    assert '렌더링은 막지 않' not in prose
+    assert 'In-body parser blocking' in prose
+
+
+def test_chapter_12_separates_preload_from_preconnect(sections):
+    prose = text_of(sections['jspdoc'])
+    assert 'preload' in prose and 'preconnect' in prose
+    assert '실행하지 않' in prose
+
+
+def test_chapter_13_does_not_call_unused_bytes_dead_code(sections):
+    prose = text_of(sections['jscost'])
+    assert 'Unused bytes' in prose
+    assert '죽은 코드' not in prose
+    assert '아직' in prose
+
+
+def test_chapter_13_dates_the_v8_claim(sections):
+    prose = text_of(sections['jscost'])
+    assert '2019' in prose
+    assert '2023' in prose
+
+
+def test_chapter_13_does_not_state_the_timer_clamp(sections):
+    """web.dev 5ms 와 표준 4ms 가 어긋난다(V57). 숫자는 11장에 둔다."""
+    assert '5ms' not in text_of(sections['jscost']).replace('15ms', '')
+    assert 'href="#limits"' in sections['jscost']
+
+
+def test_chapter_14_links_thrashing_to_chapter_10(sections):
+    assert 'href="#forcedlayout"' in sections['events']
+
+
+def test_chapter_14_keeps_the_scroll_rate_correction(sections):
+    """V58: 표준에서 scroll 은 렌더링 갱신마다 대상당 한 번까지다."""
+    prose = text_of(sections['events'])
+    assert '픽셀마다' not in prose
+    assert '렌더링 갱신' in prose
+    assert '디바운스' in prose and '스로틀' in prose
+
+
+def test_chapter_14_keeps_the_passive_conditions(sections):
+    prose = text_of(sections['events'])
+    assert 'preventDefault' in prose
+    assert 'passive: false' in prose
+    assert '메인 스레드에서' in prose
+
+
+def test_chapter_15_states_who_decides_the_trade_off(sections):
+    prose = text_of(sections['thirdparty'])
+    assert '기획' in prose and '동의' in prose and '측정' in prose
+
+
+def test_chapter_15_does_not_oversell_deferring(sections):
+    prose = text_of(sections['thirdparty'])
+    assert '배너' in prose and '늦' in prose
+    assert '모든 지표' not in prose
+    assert 'id="thirdDemo"' in sections['thirdparty']
+
+
+def test_chapter_15_states_the_isolation_limits(sections):
+    prose = text_of(sections['thirdparty'])
+    assert 'iframe' in prose and 'worker' in prose
+    assert 'DOM' in prose and '프로세스' in prose
+
+
+def test_chapter_15_leaves_out_the_removed_audit(sections):
+    assert 'Lighthouse' not in sections['thirdparty'].split('class="devtools"')[1].split('</ol>')[0]
+
+
+@pytest.mark.parametrize('wrong', ['Layout Shift Regions', 'Scrolling Performance Issues', 'Evaluate Script',
+                                   'network request blocking'])
+def test_part_4_uses_the_current_ui_strings(sections, wrong):
+    for cid in PART4:
+        assert wrong not in sections[cid]
+
+
+@pytest.mark.parametrize('cid,labels', [
+    ('jspdoc', ['Render-blocking', 'Initiator', 'Render-blocking requests']),
+    ('jscost', ['Show Coverage', 'Unused bytes', 'Evaluate script']),
+    ('events', ['Scrolling performance issues', 'Event Listeners']),
+    ('thirdparty', ['3rd parties', '1st / 3rd party', 'Request conditions', 'Layout shift regions']),
+])
+def test_part_4_devtools_blocks_name_the_labels(sections, cid, labels):
+    block = text_of(div_body(sections[cid], sections[cid].index('class="devtools"')))
+    for label in labels:
+        assert label in block
+
+
+@pytest.mark.parametrize('term', ['파서 차단', '코드 분할', '디바운스', '스로틀', 'passive 리스너', '이벤트 위임',
+                                  'IntersectionObserver', '서드파티', '태그 관리자', '파사드'])
+def test_glossary_has_the_part_4_terms(src, term):
+    assert '"%s":' % term in src
+
+
 def test_progress_key_is_this_documents(src):
     assert 'feperf:' in src
     assert 'defprog:' not in src
