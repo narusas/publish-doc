@@ -2298,3 +2298,13 @@ def test_chapter_19_numbers_are_the_model_output(page, src):
         assert '%dms' % s['t'] in text
     assert '0.12' in text and '0.1875' in text
 
+
+@pytest.mark.parametrize('root', ['#heroSim', '#blockDemo', '#thirdDemo'])
+def test_d1_readout_states_the_plain_sum_outside_the_fold(browser, root):
+    """세션 윈도우 값과 어긋날 수 있으므로 접힌 가정이 아니라 보이는 표시에 적는다."""
+    pg = browser()
+    readout = pg.locator('%s .lv-cls' % root)
+    assert readout.is_visible()
+    assert re.fullmatch(r'모델 CLS \d+(\.\d+)? · 단순 합', readout.inner_text())
+    assert pg.locator('%s details .lv-cls' % root).count() == 0
+

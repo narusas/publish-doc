@@ -4128,7 +4128,7 @@ const LoadView = (() => {
         MOMENTS.map(m => `${m.name} ${m.id === 'banner' ? spanEnd(result, 'banner') : result.marks[m.id]}ms`).join(', '));
       head = $('.lv-head', time);
       scrub.max = axis;
-      cls.textContent = `모델 CLS ${result.cls}`;
+      cls.textContent = `모델 CLS ${result.cls} · 단순 합`;
       const lines = list => list.map(a => `<li>${esc(a)}</li>`).join('');
       tradeOffs.innerHTML = lines(result.tradeOffs);
       tradeOffs.hidden = !result.tradeOffs.length;
