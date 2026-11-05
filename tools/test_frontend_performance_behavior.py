@@ -244,3 +244,588 @@ def test_picked_button_reports_its_state(browser):
     pg.click('#triageDemo .pick[data-k="shift"]')
     assert pg.evaluate("""[...document.querySelectorAll('#triageDemo .pick')]
         .map(b => b.getAttribute('aria-pressed'))""") == ['false', 'false', 'false', 'true']
+
+
+# --- D1 · 로드 모델 -----------------------------------------------------------
+
+FIX_IDS = ['earlyFlush', 'preconnect', 'criticalCss', 'fontSwap', 'deferJs', 'splitJs',
+           'deferThirdParty', 'reserveSlots', 'responsiveImg', 'modernFormat',
+           'lcpPriority', 'noLazyLcp']
+
+
+def simulate(page, net=None, fixes=None):
+    return page.evaluate('([net, fixes]) => LoadModel.simulate({net, fixes})',
+                         [net or {}, fixes or []])
+
+
+def base(page):
+    return simulate(page)
+
+
+def transfer(page, size, warm=False, rtt=100, mbps=10):
+    return page.evaluate('a => LoadModel.transfer(a)',
+                         {'bytes': size, 'rttMs': rtt, 'mbps': mbps, 'warm': warm})
+
+
+def rounds(page, size, warm=False):
+    return transfer(page, size, warm)['rounds']
+
+
+def test_defaults_and_fix_ids(page):
+    assert page.evaluate('LoadModel.DEFAULTS') == {
+        'rttMs': 100, 'mbps': 10, 'cpuX': 4, 'serverMs': 200}
+    assert page.evaluate('LoadModel.FIXES.map(f => f.id)') == FIX_IDS
+
+
+def test_each_fix_names_an_existing_chapter(page):
+    fixes = page.evaluate('LoadModel.FIXES')
+    assert all(f['label'] for f in fixes)
+    assert page.evaluate('ids => ids.filter(i => !document.getElementById(i))',
+                         [f['chapter'] for f in fixes]) == []
+
+
+def test_transfer_counts_slow_start_rounds(page):
+    # 초기 윈도우 10세그먼트 × 1460B. 매 왕복 두 배. 사실 노트 V7.
+    assert rounds(page, 14600) == 1
+    assert rounds(page, 14601) == 2
+    assert rounds(page, 100000) == 3
+
+
+def test_transfer_waits_a_round_trip_per_window_until_the_link_fills(page):
+    # 왕복 1회분 바이트(10Mbps × 100ms = 125000B)보다 윈도우가 작으면 RTT 가 시간을 정한다.
+    assert transfer(page, 14600)['ms'] == 12
+    assert transfer(page, 14601)['ms'] == 100
+    # 윈도우가 왕복 1회분을 넘어서면 대역폭이 시간을 정한다. RTT 를 바꿔도 전송 시간이 그대로다.
+    big = 10 ** 7
+    assert transfer(page, big, rtt=1)['ms'] == pytest.approx(big / 1250, rel=0.01)
+
+
+def test_transfer_of_nothing_is_free(page):
+    assert transfer(page, 0) == {'rounds': 0, 'ms': 0}
+
+
+def test_warm_connection_costs_fewer_rounds(page):
+    for size in (14600, 100000, 500000):
+        assert rounds(page, size, warm=True) <= rounds(page, size)
+    assert rounds(page, 100000, warm=True) < rounds(page, 100000)
+
+
+def test_cold_ttfb_is_four_round_trips_plus_server(page):
+    # DNS·TCP·TLS·요청
+    assert base(page)['marks']['ttfb'] == 600
+
+
+def test_baseline_matches_the_story(page):
+    assert 2800 <= base(page)['marks']['lcp'] <= 3400
+
+
+def test_marks_are_ordered(page):
+    m = base(page)['marks']
+    assert m['ttfb'] < m['fcp'] <= m['lcp']
+
+
+def test_server_time_is_not_the_bottleneck(page):
+    # 서버를 0ms 로 만들어도 LCP 는 정확히 200ms 만 준다. 이 테스트가 Hero의 논지다.
+    slow = simulate(page, {'serverMs': 200})['marks']['lcp']
+    fast = simulate(page, {'serverMs': 0})['marks']['lcp']
+    assert slow - fast == 200
+
+
+def test_same_input_same_output(page):
+    assert simulate(page, fixes=['deferJs']) == simulate(page, fixes=['deferJs'])
+
+
+def test_fix_order_does_not_matter(page):
+    assert simulate(page, fixes=['deferJs', 'preconnect']) == simulate(
+        page, fixes=['preconnect', 'deferJs'])
+
+
+def test_cpu_multiplier_delays_first_input(page):
+    assert (simulate(page, {'cpuX': 6})['marks']['firstInput']
+            > simulate(page, {'cpuX': 1})['marks']['firstInput'])
+
+
+def test_rtt_delays_ttfb(page):
+    assert simulate(page, {'rttMs': 200})['marks']['ttfb'] == 1000
+
+
+@pytest.mark.parametrize('fix,metric', [
+    ('criticalCss', 'fcp'), ('deferJs', 'fcp'), ('lcpPriority', 'lcp'), ('noLazyLcp', 'lcp'),
+    ('responsiveImg', 'lcp'), ('modernFormat', 'lcp'), ('splitJs', 'firstInput'),
+    ('deferThirdParty', 'firstInput'), ('preconnect', 'lcp'),
+])
+def test_each_fix_moves_its_metric(page, fix, metric):
+    assert simulate(page, fixes=[fix])['marks'][metric] < base(page)['marks'][metric]
+
+
+def test_early_flush_moves_fcp(page):
+    fixed = simulate(page, fixes=['earlyFlush'])['marks']
+    assert fixed['fcp'] < base(page)['marks']['fcp']
+    assert fixed['ttfb'] < base(page)['marks']['ttfb']
+
+
+def test_every_fix_changes_the_result(page):
+    start = base(page)
+    keys = lambda r: (r['marks'], r['cls'])
+    assert [f for f in FIX_IDS if keys(simulate(page, fixes=[f])) == keys(start)] == []
+
+
+def test_reserving_slots_removes_cls(page):
+    assert base(page)['cls'] > 0.1
+    assert simulate(page, fixes=['reserveSlots'])['cls'] == 0
+
+
+def test_font_swap_moves_fcp_not_cls_to_zero(page):
+    fixed = simulate(page, fixes=['fontSwap'])
+    assert fixed['marks']['fcp'] < base(page)['marks']['fcp']
+    assert fixed['cls'] > 0
+
+
+def test_font_swap_shift_survives_reserved_slots(page):
+    # 설계 7장: 폰트 교체의 CLS. 슬롯을 예약해도 글꼴이 바뀌며 생기는 이동은 남는다.
+    assert simulate(page, fixes=['fontSwap', 'reserveSlots'])['cls'] > 0
+
+
+def test_all_fixes_beat_each_single_fix(page):
+    everything = simulate(page, fixes=FIX_IDS)['marks']
+    for fix in FIX_IDS:
+        single = simulate(page, fixes=[fix])['marks']
+        assert everything['lcp'] <= single['lcp']
+
+
+def test_no_single_fix_makes_a_metric_worse(page):
+    start = base(page)['marks']
+    for fix in FIX_IDS:
+        after = simulate(page, fixes=[fix])['marks']
+        assert [k for k in after if after[k] > start[k]] == [], fix
+
+
+WORSE = """([ids, keys]) => {
+    const out = [];
+    for(let mask = 0; mask < (1 << ids.length); mask++){
+        const fixes = ids.filter((_, i) => mask & (1 << i));
+        const before = LoadModel.simulate({fixes}).marks;
+        ids.forEach((id, i) => {
+            if(mask & (1 << i)) return;
+            const after = LoadModel.simulate({fixes: [...fixes, id]}).marks;
+            keys.forEach(k => { if(after[k] > before[k]) out.push([fixes, id, k, before[k], after[k]]); });
+        });
+    }
+    return out;
+}"""
+
+
+@pytest.mark.parametrize('ids,keys', [
+    # 7장 D5. 첫 입력은 뺀다. 앱 JS 는 defer 하면 서드파티를 기다리는 동안 돌 수 없어서,
+    # Critical CSS 와 함께 켜면 첫 입력이 조금 늦어진다. 모델의 오류가 아니라 defer 의 동작이다.
+    (['criticalCss', 'fontSwap', 'deferJs'], ['fcp', 'lcp']),
+    # 15장 D10
+    (['deferThirdParty', 'reserveSlots'], ['fcp', 'lcp', 'firstInput']),
+])
+def test_chapter_toggles_never_hurt_the_metric_they_teach(page, ids, keys):
+    assert page.evaluate(WORSE, [ids, keys]) == []
+
+
+def test_turning_fixes_on_in_order_keeps_paint_moving_forward(page):
+    """21장은 개선을 차례로 켠다."""
+    previous = base(page)['marks']
+    for n in range(1, len(FIX_IDS) + 1):
+        marks = simulate(page, fixes=FIX_IDS[:n])['marks']
+        assert marks['fcp'] <= previous['fcp'] and marks['lcp'] <= previous['lcp'], FIX_IDS[n - 1]
+        previous = marks
+
+
+def test_unknown_fix_is_ignored(page):
+    assert simulate(page, fixes=['없는개선']) == base(page)
+
+
+def test_missing_net_fields_use_defaults(page):
+    assert simulate(page, {'rttMs': 100}) == base(page)
+
+
+def test_spans_have_the_declared_shape(page):
+    for fixes in ([], FIX_IDS):
+        spans = simulate(page, fixes=fixes)['spans']
+        assert spans
+        assert all(set(s) == {'id', 'lane', 'start', 'end', 'label'} for s in spans)
+        assert all(0 <= s['start'] <= s['end'] for s in spans)
+        assert len({s['id'] for s in spans}) == len(spans)
+
+
+@pytest.mark.parametrize('fixes', [[], FIX_IDS, ['deferJs'], ['deferThirdParty'], ['criticalCss']])
+def test_a_lane_does_one_thing_at_a_time(page, fixes):
+    """타임라인은 레인마다 한 줄이다. 겹치면 막대가 서로를 가린다."""
+    lanes = {}
+    for s in simulate(page, fixes=fixes)['spans']:
+        lanes.setdefault(s['lane'], []).append(s)
+    for spans in lanes.values():
+        spans.sort(key=lambda s: s['start'])
+        for a, b in zip(spans, spans[1:]):
+            assert a['end'] <= b['start'], (a, b)
+
+
+def test_banner_lands_after_first_paint(page):
+    """이동 점수를 매기려면 이미 그려진 화면이 있어야 한다."""
+    for fixes in [[]] + [[f] for f in FIX_IDS]:
+        r = simulate(page, fixes=fixes)
+        banner = [s for s in r['spans'] if s['id'] == 'banner'][0]
+        assert banner['end'] > r['marks']['fcp'], fixes
+
+
+def test_assumptions_state_conditions_and_every_resource(page):
+    text = ' '.join(simulate(page)['assumptions'])
+    for needle in ('100ms', '10Mbps', '4×', '200ms', '14600', '실험', '서버 구현'):
+        assert needle in text
+    for res in page.evaluate('Object.values(LoadModel.RESOURCES)'):
+        assert '%s %gKB' % (res['label'], res['bytes'] / 1000) in text
+    assert '한 번' in text
+
+
+def test_assumptions_follow_the_net(page):
+    assert '250ms' in ' '.join(simulate(page, {'rttMs': 250})['assumptions'])
+
+
+def test_resource_table_covers_the_plan(page):
+    assert {'html', 'css', 'js', 'thirdParty', 'font', 'lcpImage'} <= set(
+        page.evaluate('Object.keys(LoadModel.RESOURCES)'))
+
+
+# --- D1 · 공유 상태 -----------------------------------------------------------
+
+def test_sim_starts_at_defaults(browser):
+    pg = browser()
+    assert pg.evaluate('Sim.get()') == {'net': pg.evaluate('LoadModel.DEFAULTS'), 'fixes': []}
+
+
+def test_sim_get_hands_out_a_copy(browser):
+    pg = browser()
+    pg.evaluate("Sim.get().fixes.push('deferJs'); Sim.get().net.rttMs = 1")
+    assert pg.evaluate('Sim.get()')['fixes'] == []
+    assert pg.evaluate('Sim.get()')['net']['rttMs'] == 100
+
+
+def test_sim_notifies_subscribers(browser):
+    pg = browser()
+    assert pg.evaluate("""() => {
+        const seen = [];
+        const off = Sim.subscribe(s => seen.push(s.fixes.length));
+        Sim.setFix('deferJs', true);
+        Sim.setFix('deferJs', false);
+        off();
+        Sim.setFix('deferJs', true);
+        return seen;
+    }""") == [1, 0]
+
+
+def test_sim_keeps_fixes_in_declared_order(browser):
+    pg = browser()
+    pg.evaluate("Sim.setFix('noLazyLcp', true); Sim.setFix('earlyFlush', true)")
+    assert pg.evaluate('Sim.get().fixes') == ['earlyFlush', 'noLazyLcp']
+
+
+def test_sim_ignores_unknown_fix_and_bad_net(browser):
+    pg = browser()
+    pg.evaluate("""Sim.setFix('없는개선', true);
+                   Sim.setNet({rttMs: 'x', mbps: -1, cpuX: NaN, nope: 1});""")
+    assert pg.evaluate('Sim.get()') == {'net': pg.evaluate('LoadModel.DEFAULTS'), 'fixes': []}
+
+
+def test_sim_reset_restores_defaults_and_notifies(browser):
+    pg = browser()
+    assert pg.evaluate("""() => {
+        Sim.setFix('deferJs', true); Sim.setNet({rttMs: 50});
+        let calls = 0; Sim.subscribe(() => calls++);
+        Sim.reset();
+        return calls;
+    }""") == 1
+    assert pg.evaluate('Sim.get()') == {'net': pg.evaluate('LoadModel.DEFAULTS'), 'fixes': []}
+
+
+def test_sim_persists_under_feperf_key(browser):
+    pg = browser()
+    pg.evaluate("Sim.setFix('deferJs', true); Sim.setNet({rttMs: 50})")
+    saved = json.loads(pg.evaluate("localStorage.getItem('feperf:sim')"))
+    assert saved['fixes'] == ['deferJs']
+    pg.reload()
+    state = pg.evaluate('Sim.get()')
+    assert state['fixes'] == ['deferJs']
+    assert state['net']['rttMs'] == 50
+
+
+@pytest.mark.parametrize('raw', [
+    '{깨진 값', '"문자열"', 'null', '[]', '{"fixes":"x","net":null}',
+    '{"fixes":["없는개선"],"net":{"rttMs":"x","mbps":-1,"cpuX":0,"serverMs":1e9}}',
+])
+def test_corrupt_saved_sim_resets(browser, raw):
+    pg = browser(storage={'feperf:sim': raw})
+    assert pg.errors == []
+    assert pg.evaluate('Sim.get()') == {'net': pg.evaluate('LoadModel.DEFAULTS'), 'fixes': []}
+
+
+def test_saved_sim_keeps_the_valid_part(browser):
+    pg = browser(storage={'feperf:sim': '{"fixes":["없는개선","deferJs"],"net":{"rttMs":50,"mbps":-1}}'})
+    state = pg.evaluate('Sim.get()')
+    assert state['fixes'] == ['deferJs']
+    assert state['net'] == {'rttMs': 50, 'mbps': 10, 'cpuX': 4, 'serverMs': 200}
+
+
+def test_blocked_storage_still_works(browser):
+    pg = browser(block_storage=True)
+    pg.evaluate("Sim.setFix('deferJs', true)")
+    assert pg.evaluate('Sim.get().fixes') == ['deferJs']
+    assert pg.errors == []
+
+
+# --- D1 · 화면 ----------------------------------------------------------------
+
+RUNNING = "document.querySelector('#heroSim .lv').dataset.running"
+SCRUB = "document.querySelector('#heroSim input[type=range]').value"
+SCRUB_MAX = "document.querySelector('#heroSim input[type=range]').max"
+
+# 장에 들어갈 D1 을 흉내 낸다. 7·15·21장의 마운트가 이 모양이다.
+MOUNT = """opts => {
+    const d = document.createElement('div');
+    d.className = 'demo';
+    d.id = 'probe';
+    document.querySelector('#triage').appendChild(d);
+    LoadView.mount(d, opts);
+}"""
+
+
+def show_hero(pg):
+    pg.evaluate("""document.documentElement.style.scrollBehavior = 'auto';
+                   document.querySelector('#heroSim').scrollIntoView({block: 'center'})""")
+
+
+def mark_text(pg, root, mark):
+    return pg.evaluate("([r, m]) => document.querySelector(r + ' [data-mark=\"' + m + '\"]').textContent",
+                       [root, mark])
+
+
+def test_hero_placeholder_is_gone(src):
+    assert '이 자리에 들어옵니다' not in src
+
+
+def test_hero_shows_the_base_marks(browser):
+    pg = browser()
+    marks = pg.evaluate('LoadModel.simulate({}).marks')
+    for key, value in marks.items():
+        assert str(value) in mark_text(pg, '#heroSim', key)
+
+
+def test_hero_numbers_match_the_model(page):
+    """Hero 본문은 200ms 와 약 3초를 쓴다. 둘 다 모델의 기준 출력이어야 한다."""
+    assert page.evaluate('LoadModel.DEFAULTS.serverMs') == 200
+    r = base(page)
+    assert round(r['marks']['lcp'] / 1000) == 3
+    assert round(max(r['marks']['lcp'], r['marks']['firstInput']) / 1000) == 3
+
+
+def test_hero_stays_base_when_fixes_on(browser):
+    pg = browser()
+    before = mark_text(pg, '#heroSim', 'lcp')
+    pg.evaluate("""LoadModel.FIXES.forEach(f => Sim.setFix(f.id, true));
+                   Sim.setNet({rttMs: 20, mbps: 100})""")
+    assert mark_text(pg, '#heroSim', 'lcp') == before
+    pg.reload()
+    assert mark_text(pg, '#heroSim', 'lcp') == before
+
+
+def test_hero_has_no_controls(browser):
+    pg = browser()
+    assert pg.evaluate("document.querySelectorAll('#heroSim [data-fix], #heroSim [data-net]').length") == 0
+
+
+def test_model_note_survives_mount(browser):
+    """소스만 보는 문서 검사는 마운트가 표시를 지워도 모른다. 설계 3절: 모델값은 늘 보여야 한다."""
+    pg = browser()
+    show_hero(pg)
+    note = pg.locator('#heroSim .model-note')
+    assert note.count() == 1
+    assert note.is_visible()
+    assert '모델값' in note.inner_text()
+    items = pg.evaluate("[...document.querySelectorAll('#heroSim .model-note li')].map(l => l.textContent)")
+    assert items == pg.evaluate('LoadModel.simulate({}).assumptions')
+    assert pg.locator('#heroSim .model-note li').first.is_visible()
+
+
+def test_mount_adds_a_model_note_when_the_markup_has_none(browser):
+    pg = browser()
+    pg.evaluate(MOUNT, {'fixes': ['deferJs']})
+    assert '모델값' in pg.locator('#probe .model-note').inner_text()
+    assert pg.locator('#probe .model-note li').count() >= 4
+
+
+def test_timeline_draws_every_span(browser):
+    pg = browser()
+    assert pg.evaluate("document.querySelectorAll('#heroSim .lv-bar').length") == len(
+        pg.evaluate('LoadModel.simulate({}).spans'))
+
+
+def test_no_verdict_on_a_single_load(browser):
+    """설계 3절: 로드 한 번에 합격 판정을 내리지 않는다."""
+    text = browser().locator('#heroSim').inner_text()
+    assert '합격' not in text.replace('합격 판정을 내리지 않습니다', '')
+    for word in ('좋음', '나쁨', '개선 필요'):
+        assert word not in text
+
+
+def test_fix_toggle_drives_the_shared_state(browser):
+    pg = browser()
+    pg.evaluate(MOUNT, {'fixes': ['deferJs', 'criticalCss'], 'net': False})
+    assert pg.locator('#probe [data-fix]').count() == 2
+    before = mark_text(pg, '#probe', 'fcp')
+    pg.click('#probe [data-fix="deferJs"]')
+    assert pg.evaluate('Sim.get().fixes') == ['deferJs']
+    assert pg.get_attribute('#probe [data-fix="deferJs"]', 'aria-pressed') == 'true'
+    assert mark_text(pg, '#probe', 'fcp') != before
+    assert pg.errors == []
+
+
+def test_two_views_share_one_state(browser):
+    pg = browser()
+    pg.evaluate(MOUNT, {'fixes': ['deferThirdParty']})
+    pg.evaluate("""() => {
+        const d = document.createElement('div');
+        d.className = 'demo'; d.id = 'probe2';
+        document.querySelector('#recap').appendChild(d);
+        LoadView.mount(d, {fixes: ['deferThirdParty']});
+    }""")
+    pg.click('#probe [data-fix="deferThirdParty"]')
+    assert pg.get_attribute('#probe2 [data-fix="deferThirdParty"]', 'aria-pressed') == 'true'
+    assert mark_text(pg, '#probe', 'firstInput') == mark_text(pg, '#probe2', 'firstInput')
+
+
+def test_mount_ignores_unknown_fix_ids(browser):
+    pg = browser()
+    pg.evaluate(MOUNT, {'fixes': ['없는개선', 'deferJs']})
+    assert pg.locator('#probe [data-fix]').count() == 1
+    assert pg.errors == []
+
+
+def test_net_controls_drive_the_shared_state(browser):
+    pg = browser()
+    pg.evaluate(MOUNT, {'net': True})
+    assert pg.locator('#probe [data-net]').count() == 4
+    pg.fill('#probe [data-net="rttMs"]', '200')
+    assert pg.evaluate('Sim.get().net.rttMs') == 200
+    assert '1000' in mark_text(pg, '#probe', 'ttfb')
+
+
+def test_saved_state_reaches_a_new_view(browser):
+    pg = browser(storage={'feperf:sim': '{"fixes":["deferJs"],"net":{}}'})
+    pg.evaluate(MOUNT, {'fixes': ['deferJs']})
+    assert pg.get_attribute('#probe [data-fix="deferJs"]', 'aria-pressed') == 'true'
+
+
+def test_steps_move_the_playhead(browser):
+    pg = browser(reduced_motion=True)
+    show_hero(pg)
+    pg.click('#heroSim [data-step][data-mark="ttfb"]')
+    first = pg.evaluate("document.querySelector('#heroSim input[type=range]').value")
+    pg.click('#heroSim [data-step][data-mark="lcp"]')
+    second = pg.evaluate("document.querySelector('#heroSim input[type=range]').value")
+    marks = pg.evaluate('LoadModel.simulate({}).marks')
+    assert (int(first), int(second)) == (marks['ttfb'], marks['lcp'])
+
+
+def test_scrub_reports_what_is_running(browser):
+    pg = browser(reduced_motion=True)
+    show_hero(pg)
+    pg.fill('#heroSim input[type=range]', '550')
+    assert '서버' in pg.locator('#heroSim .lv-now').inner_text()
+
+
+def test_filmstrip_shows_the_page_filling_in(browser):
+    pg = browser(reduced_motion=True)
+    state = pg.evaluate("""() => Object.fromEntries(
+        [...document.querySelectorAll('#heroSim [data-step]')]
+            .map(b => [b.dataset.mark, b.querySelector('.lv-shot').dataset.s]))""")
+    assert 'text' not in state['ttfb'].split()
+    assert 'text' in state['fcp'].split()
+    assert 'img' in state['lcp'].split()
+    assert 'ready' in state['firstInput'].split()
+    assert 'banner' in state['banner'].split()
+
+
+def test_autoplay_starts_when_visible(browser):
+    pg = browser()
+    show_hero(pg)
+    pg.wait_for_function(RUNNING + " === 'true'")
+
+
+def test_reduced_motion_has_no_autoplay(browser):
+    pg = browser(reduced_motion=True)
+    show_hero(pg)
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(RUNNING) == 'false'
+    assert pg.locator('#heroSim [data-step]').count() >= 4
+    assert not pg.locator('#heroSim [data-play]').is_visible()
+    pg.click('#heroSim [data-step][data-mark="fcp"]')
+    assert pg.evaluate(RUNNING) == 'false'
+
+
+def test_offscreen_demo_stops(browser):
+    pg = browser()
+    show_hero(pg)
+    pg.wait_for_function(RUNNING + " === 'true'")
+    pg.evaluate("document.querySelector('#recap').scrollIntoView()")
+    # 재생은 6초면 저절로 끝난다. 그보다 훨씬 빨리 멈췄는지, 재생선이 끝에 닿기 전인지를 봐야
+    # 관찰자가 없어도 통과하는 일이 없다.
+    pg.wait_for_function(RUNNING + " === 'false'", timeout=1500)
+    held = pg.evaluate(SCRUB)
+    assert int(held) < int(pg.evaluate(SCRUB_MAX))
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(SCRUB) == held
+
+
+def test_demo_resumes_when_scrolled_back(browser):
+    pg = browser()
+    show_hero(pg)
+    pg.wait_for_function(RUNNING + " === 'true'")
+    pg.evaluate("document.querySelector('#recap').scrollIntoView()")
+    pg.wait_for_function(RUNNING + " === 'false'", timeout=1500)
+    show_hero(pg)
+    pg.wait_for_function(RUNNING + " === 'true'", timeout=1500)
+
+
+def test_nothing_runs_before_the_demo_is_seen(browser):
+    pg = browser(width=1280, height=300)
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; window.scrollTo(0, 0)")
+    pg.wait_for_timeout(200)
+    assert pg.evaluate(RUNNING) == 'false'
+
+
+def test_play_button_toggles(browser):
+    pg = browser()
+    show_hero(pg)
+    pg.wait_for_function(RUNNING + " === 'true'")
+    pg.click('#heroSim [data-play]')
+    assert pg.evaluate(RUNNING) == 'false'
+    pg.click('#heroSim [data-play]')
+    assert pg.evaluate(RUNNING) == 'true'
+
+
+def test_scrubbing_stops_playback(browser):
+    pg = browser()
+    show_hero(pg)
+    pg.wait_for_function(RUNNING + " === 'true'")
+    pg.fill('#heroSim input[type=range]', '1000')
+    assert pg.evaluate(RUNNING) == 'false'
+
+
+def test_timeline_fits_360(browser):
+    pg = browser(width=360, height=740)
+    pg.evaluate(MOUNT, {'fixes': FIX_IDS, 'net': True})
+    assert pg.errors == []
+    for root in ('#heroSim', '#probe'):
+        over = pg.evaluate("""r => [...document.querySelectorAll(r + ', ' + r + ' *')]
+            .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+            .map(el => el.tagName + '.' + el.className)""", root)
+        assert over == []
+    # 막대 안 글자가 프레임 밖으로 잘리는지가 아니라 프레임 자체가 들어오는지를 본다.
+    assert pg.evaluate("""() => {
+        const b = [...document.querySelectorAll('#heroSim [data-step]')]
+            .map(el => el.getBoundingClientRect());
+        return b.every(r => r.width >= 40) && new Set(b.map(r => Math.round(r.top))).size === 1;
+    }""")

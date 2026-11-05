@@ -263,6 +263,53 @@ button:focus-visible, .term:focus-visible, a:focus-visible,
   border:1px solid var(--border); border-left:3px solid var(--warn);
   font-size:13px; line-height:1.6; color:var(--text-dim);
 }
+.model-note ul{margin:6px 0 0; padding-left:18px; color:inherit}
+.model-note li{margin:3px 0}
+
+/* D1 로드 시뮬레이터. 값은 판정이 아니므로 --ok·--bad 를 쓰지 않는다. */
+.lv{margin:12px 0 0}
+.lv-net{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px 16px; margin:10px 0;
+  font-size:13px; color:var(--text-dim)}
+.lv-net output{font-family:var(--mono); color:var(--text)}
+.lv-net input, .lv-scrub{display:block; width:100%; margin:4px 0 0; accent-color:var(--accent)}
+
+/* 필름스트립. 장면이 곧 단계 버튼이다. 360px 폭에서도 다섯 장이 한 줄에 들어가야 한다. */
+.lv-strip{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:12px 0}
+button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0; padding:3px;
+  background:var(--bg); border-radius:var(--radius-sm); line-height:1.25; font-weight:500; text-align:center}
+.lv-frame[data-past="0"]{opacity:.5}
+.lv-cap{font-size:11px; color:var(--text)}
+.lv-at{font-family:var(--mono); font-size:10.5px; color:var(--text-dim)}
+.lv-shot{display:flex; flex-direction:column; gap:2px; height:72px; padding:3px; overflow:hidden;
+  border-radius:5px; background:#f4f6fa}
+.lv-shot i{display:block; flex:none; visibility:hidden; border-radius:2px}
+.lv-shot[data-s~="text"] i{visibility:visible}
+.lv-txt{height:5px; background:#8492af}
+.lv-pic{height:22px; border:1px solid #c6cedb}
+.lv-shot[data-s~="img"] .lv-pic{border-color:transparent; background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+.lv-ad{height:0}
+.lv-shot[data-s~="slot"] .lv-ad{height:9px; border:1px dashed #c6cedb}
+.lv-shot[data-s~="banner"] .lv-ad{height:9px; background:var(--warn); visibility:visible}
+.lv-row{height:12px; background:#dfe4ec}
+.lv-shot[data-s~="thumbs"] .lv-row{background:linear-gradient(90deg,#9fd6f5 45%,#dfe4ec 45%)}
+.lv-cta{height:7px; width:60%; background:#c6cedb}
+.lv-shot[data-s~="ready"] .lv-cta{background:var(--accent)}
+
+/* 타임라인. 폭은 전부 %라서 좁은 화면에서도 줄어들 뿐 넘치지 않는다. 레인 이름은 막대 위에 둔다. */
+.lv-time{position:relative; overflow:hidden; padding:2px 0}
+.lv-lane{margin:0 0 5px}
+.lv-lane-name{display:block; font-size:11px; color:var(--text-mut); line-height:1.5}
+.lv-track{position:relative; height:12px; border-radius:3px; background:var(--bg)}
+.lv-bar{position:absolute; top:0; bottom:0; min-width:2px; background:var(--accent); opacity:.75;
+  border-right:1px solid var(--bg)}
+.lv-bar[data-lane="main"]{background:var(--accent-2)}
+.lv-bar[data-lane="third"]{background:var(--text-mut)}
+.lv-bar[data-id="server"]{background:var(--warn); opacity:1}
+.lv-mark{position:absolute; top:0; bottom:0; width:1px; background:var(--border-2)}
+.lv-head{position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--text)}
+.lv-bar-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:8px 0 0; font-size:13px}
+.lv-now{flex:1 1 160px; min-width:0; font-family:var(--mono); font-size:12px; color:var(--text-dim)}
+.lv-cls{font-family:var(--mono); font-size:12px; color:var(--text)}
 
 /* 선택 버튼과 판정 줄 */
 .picker{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 4px}
@@ -340,10 +387,11 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
 
       <div id="heroSim" class="demo" data-model="1">
         <span class="demo-tag">로드 시뮬레이터</span>
-        <p>서버 응답 완료, 첫 픽셀, <span class="term" data-t="LCP">LCP</span>, 첫 클릭이 처리되는
-        시점을 한 타임라인에서 짚어 보는 시뮬레이터가 이 자리에 들어옵니다.</p>
-        <p class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 RTT, 대역폭, CPU
-        배수를 가정해 계산한 값입니다.</p>
+        <p>아무것도 고치지 않은 상품목록을 한 번 로드하는 과정을 계산했습니다. 첫 바이트, 첫 픽셀,
+        <span class="term" data-t="LCP">LCP</span>, 첫 클릭이 처리되는 시점을 장면 버튼으로 고르거나
+        막대를 끌어서 짚어 봅니다.</p>
+        <div class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 RTT, 대역폭, CPU
+        배수를 가정해 계산한 값입니다.</div>
       </div>
 
       <p>같은 피드백을 받고 지금 이 문서를 열었다면 <a class="link" href="#triage">1장의 증상
@@ -981,6 +1029,505 @@ window.Triage = Triage;
     draw(id);
   });
 })();
+
+/* ==== D1 · 로드 모델 =================================================
+   Hero·7·15·21장이 같은 모델을 다른 조작으로 본다. 입력이 같으면 출력이 같고, 난수와 시계를 쓰지 않는다.
+   수치는 전부 가상 상품목록의 모델값이다. 초기 윈도우의 근거만 사실 노트 V7이다.
+
+   시간은 정수 ms 다. transfer 와 cpu 에서 반올림하고 그 뒤로는 더하기만 하므로, 서버 시간을
+   바꾸면 그만큼만 뒤의 모든 시점이 밀린다. Hero의 논지가 이 성질에 기대고 있다.
+   ==================================================================== */
+const LoadModel = (() => {
+  const DEFAULTS = { rttMs: 100, mbps: 10, cpuX: 4, serverMs: 200 };
+
+  /* 조작 범위. Sim 은 이 범위를 벗어난 값을 버린다. */
+  const NET_FIELDS = [
+    { key: 'rttMs',    label: 'RTT',     unit: 'ms',   min: 10, max: 400,  step: 10 },
+    { key: 'mbps',     label: '대역폭',  unit: 'Mbps', min: 1,  max: 100,  step: 1 },
+    { key: 'cpuX',     label: 'CPU 배수', unit: '×',    min: 1,  max: 6,    step: 1 },
+    { key: 'serverMs', label: '서버 처리', unit: 'ms',   min: 0,  max: 2000, step: 50 },
+  ];
+
+  const FIXES = [
+    { id: 'earlyFlush',      label: 'head 먼저 flush',         chapter: 'ttfb' },
+    { id: 'preconnect',      label: '이미지 호스트 preconnect', chapter: 'connection' },
+    { id: 'criticalCss',     label: 'Critical CSS 인라인',      chapter: 'firstpaint' },
+    { id: 'fontSwap',        label: 'font-display: swap',       chapter: 'firstpaint' },
+    { id: 'deferJs',         label: '앱 JS defer',              chapter: 'jspdoc' },
+    { id: 'splitJs',         label: '앱 JS 코드 분할',          chapter: 'jscost' },
+    { id: 'deferThirdParty', label: '서드파티 지연 로드',       chapter: 'thirdparty' },
+    { id: 'reserveSlots',    label: '이미지·배너 자리 예약',    chapter: 'layoutshift' },
+    { id: 'responsiveImg',   label: '표시 크기에 맞춘 이미지',  chapter: 'imgsize' },
+    { id: 'modernFormat',    label: '새 이미지 포맷',           chapter: 'imgformat' },
+    { id: 'lcpPriority',     label: 'LCP 이미지 우선순위',      chapter: 'lcpimage' },
+    { id: 'noLazyLcp',       label: 'LCP 이미지 lazy 제거',     chapter: 'lcpimage' },
+  ];
+
+  /* 가상 상품목록의 리소스 표. cpuMs 는 CPU 배수 1일 때의 실행 시간이다. */
+  const RESOURCES = {
+    html:       { label: 'HTML',      bytes: 60000 },
+    css:        { label: 'CSS',       bytes: 80000 },
+    js:         { label: '동기 JS',   bytes: 380000, cpuMs: 100 },
+    thirdParty: { label: '서드파티',  bytes: 30000,  cpuMs: 60 },
+    font:       { label: '폰트',      bytes: 120000 },
+    lcpImage:   { label: 'LCP 이미지', bytes: 500000 },
+    thumbs:     { label: '목록 이미지', bytes: 120000 },
+    banner:     { label: '배너',      bytes: 40000 },
+  };
+
+  /* 리소스가 아닌 나머지 가정 */
+  const PAGE = { parseCpuMs: 20, initCpuMs: 120, paintCpuMs: 5, decodeCpuMs: 15, adServerMs: 400 };
+  const SHIFT = { banner: 0.12, images: 0.06, font: 0.03 };
+  const FIXED = {
+    flushShare: 0.1,            // 서버 처리의 10% 시점에 head 가 나간다
+    inlineCssBytes: 10000,      // HTML 에 얹는 Critical CSS
+    splitJsBytes: 140000, splitJsCpuMs: 40, splitInitCpuMs: 60,
+    responsiveScale: 0.5, modernScale: 0.6,
+  };
+
+  const LANES = [
+    { id: 'doc',    label: '문서 · 노란 막대가 서버 처리' },
+    { id: 'origin', label: '같은 출처 CSS·JS·폰트' },
+    { id: 'image',  label: '이미지 호스트' },
+    { id: 'third',  label: '서드파티' },
+    { id: 'main',   label: '메인 스레드' },
+  ];
+
+  const APP_TASKS = 4;
+  const SEGMENT = 1460, INIT_SEGMENTS = 10, WARM_FACTOR = 4;
+
+  /* 첫 바이트가 도착한 뒤 마지막 바이트까지의 시간. 윈도우 하나를 보내고 ACK를 기다린다.
+     윈도우를 보내는 시간이 RTT를 넘으면 그때부터는 대역폭이 시간을 정한다. */
+  function transfer({ bytes, rttMs, mbps, warm }){
+    const perMs = Math.max(mbps, 0.01) * 125;     // Mbps → 바이트/ms
+    let left = Math.max(bytes, 0), rounds = 0, ms = 0;
+    let win = SEGMENT * INIT_SEGMENTS * (warm ? WARM_FACTOR : 1);
+    while(left > 0){
+      rounds++;
+      const sent = Math.min(win, left);
+      left -= sent;
+      ms += left > 0 ? Math.max(rttMs, sent / perMs) : sent / perMs;
+      win *= 2;
+    }
+    return { rounds, ms: Math.round(ms) };
+  }
+
+  const kb = b => `${b / 1000}KB`;
+  function describe(net, on){
+    const r = RESOURCES;
+    const out = [
+      `조건: RTT ${net.rttMs}ms, 대역폭 ${net.mbps}Mbps, CPU 배수 ${net.cpuX}×, 서버 처리 ${net.serverMs}ms의 로드 한 번입니다. Core Web Vitals 판정은 실사용자 분포로 하므로 이 값으로 합격 판정을 내리지 않습니다.`,
+      `리소스: ${Object.values(r).map(x => `${x.label} ${kb(x.bytes)}`).join(', ')}.`,
+      `실행 시간(CPU 배수 1 기준): 동기 JS ${r.js.cpuMs}ms, 서드파티 ${r.thirdParty.cpuMs}ms, 파싱 ${PAGE.parseCpuMs}ms, 초기화 ${PAGE.initCpuMs}ms. 앱 JS와 초기화는 ${APP_TASKS}개 태스크로 나뉘고, 페인트는 태스크 사이에서만 일어납니다.`,
+      '연결: 새 연결은 DNS, TCP, TLS에 1왕복씩, 요청에 1왕복을 씁니다. 같은 호스트의 요청은 연결 하나에서 차례로 전송합니다.',
+      `전송: 초기 혼잡 윈도우 10세그먼트 × 1460B = 14600B에서 왕복마다 두 배로 늘어난다고 가정합니다. 초기값은 RFC 6928이 제안한 상한입니다. 이 RFC는 실험 문서이고 실제 값은 서버 구현에 따라 다릅니다. TLS와 헤더 바이트는 세지 않습니다.`,
+      `모델 CLS: 배너 ${SHIFT.banner}, 크기를 비워 둔 이미지 ${SHIFT.images}, 폰트 교체 ${SHIFT.font}를 더한 값입니다.`,
+    ];
+    if(on.has('earlyFlush')) out.push(`head flush: 서버 처리의 ${FIXED.flushShare * 100}% 시점에 head가 나갑니다.`);
+    if(on.has('criticalCss')) out.push(`Critical CSS: HTML이 ${kb(FIXED.inlineCssBytes)} 늘고 나머지 CSS는 렌더링을 막지 않습니다.`);
+    if(on.has('splitJs')) out.push(`코드 분할: 첫 화면의 JS가 ${kb(FIXED.splitJsBytes)}, 실행 ${FIXED.splitJsCpuMs}ms, 초기화 ${FIXED.splitInitCpuMs}ms가 됩니다.`);
+    const img = imageScale(on);
+    if(img < 1) out.push(`이미지: LCP 이미지가 ${kb(Math.round(r.lcpImage.bytes * img))}, 목록 이미지가 ${kb(Math.round(r.thumbs.bytes * img))}가 됩니다.`);
+    return out;
+  }
+  function imageScale(on){
+    return (on.has('responsiveImg') ? FIXED.responsiveScale : 1) * (on.has('modernFormat') ? FIXED.modernScale : 1);
+  }
+
+  function simulate({ net, fixes } = {}){
+    const n = { ...DEFAULTS, ...net };
+    const on = new Set(fixes || []);
+    const rtt = n.rttMs, connectMs = 3 * rtt;
+    const cpu = ms => Math.round(ms * n.cpuX);
+    const send = (bytes, warm = false) => transfer({ bytes, rttMs: rtt, mbps: n.mbps, warm }).ms;
+    const spans = [];
+    const span = (id, lane, start, end, label) => { spans.push({ id, lane, start, end, label }); return end; };
+
+    /* 한 호스트의 연결. 요청은 겹쳐 보내도 바이트는 차례로 흐르고, 앞서 보낸 만큼 윈도우가
+       커져 있다. 그래서 뒤에 오는 리소스의 시간은 누적 전송 시간의 차이다. */
+    const pipe = (free, sent = 0) => ({
+      free, sent,
+      pull(id, lane, label, ready, bytes){
+        const start = Math.max(ready, this.free);
+        const ms = send(this.sent + bytes) - send(this.sent);
+        const end = Math.max(ready + rtt, this.free) + ms;
+        this.sent += bytes;
+        this.free = span(id, lane, start, end, label);
+        return end;
+      },
+    });
+
+    /* 메인 스레드. 작업은 끊기지 않고 하나씩 돈다. */
+    const tasks = [];
+    let mainFree = 0;
+    const run = (id, label, ready, ms, parts = 1) => {
+      const start = Math.max(ready, mainFree);
+      mainFree = span(id, 'main', start, start + ms, label);
+      for(let i = 0; i < parts; i++){
+        tasks.push([start + Math.round(ms * i / parts), start + Math.round(ms * (i + 1) / parts)]);
+      }
+      return mainFree;
+    };
+    /* 페인트는 태스크 사이에서만 일어난다 */
+    const afterBusy = t => { const hit = tasks.find(([s, e]) => t >= s && t < e); return hit ? hit[1] : t; };
+
+    /* 문서 */
+    span('dns', 'doc', 0, rtt, 'DNS');
+    span('tcp', 'doc', rtt, 2 * rtt, 'TCP');
+    span('tls', 'doc', 2 * rtt, connectMs, 'TLS');
+    const sent = span('request', 'doc', connectMs, connectMs + rtt, '요청 왕복');
+    const serverDone = span('server', 'doc', sent, sent + n.serverMs, '서버 처리');
+    const ttfb = on.has('earlyFlush') ? sent + Math.round(n.serverMs * FIXED.flushShare) : serverDone;
+    const htmlBytes = RESOURCES.html.bytes + (on.has('criticalCss') ? FIXED.inlineCssBytes : 0);
+    const htmlDone = span('html', 'doc', serverDone, serverDone + send(htmlBytes, false), 'HTML 전송');
+
+    /* head 를 읽는 순간 프리로드 스캐너가 CSS·JS를 찾는다 */
+    const origin = pipe(ttfb, htmlBytes);
+    const pullCss = () => origin.pull('css', 'origin', 'CSS', ttfb, RESOURCES.css.bytes);
+    const jsBytes = on.has('splitJs') ? FIXED.splitJsBytes : RESOURCES.js.bytes;
+    const pullJs = () => origin.pull('js', 'origin', 'JS', ttfb, jsBytes);
+    let cssGate, jsDone;
+    if(on.has('criticalCss')){ jsDone = pullJs(); pullCss(); cssGate = 0; }
+    else { cssGate = pullCss(); jsDone = pullJs(); }
+
+    const appMs = cpu(on.has('splitJs') ? FIXED.splitJsCpuMs : RESOURCES.js.cpuMs);
+    const tagMs = cpu(RESOURCES.thirdParty.cpuMs);
+
+    /* 서드파티 태그. 기준 상태에서는 head 의 동기 스크립트라 파서를 막는다. */
+    const thirdLoad = at => {
+      const ready = span('thirdConnect', 'third', at, at + connectMs, '서드파티 연결');
+      return pipe(ready).pull('thirdTag', 'third', '서드파티 태그', ready, RESOURCES.thirdParty.bytes);
+    };
+
+    /* 동기 스크립트는 앞선 CSS를 기다리고, 문서 순서대로 돌고, 도는 동안 파서가 멈춘다 */
+    if(!on.has('deferJs')) run('appRun', '앱 JS 실행', Math.max(jsDone, cssGate), appMs, APP_TASKS);
+    let tagEnd = null;
+    if(!on.has('deferThirdParty')) tagEnd = run('tagRun', '서드파티 실행', Math.max(thirdLoad(ttfb), cssGate), tagMs);
+    const parsed = run('parse', 'HTML 파싱', htmlDone, cpu(PAGE.parseCpuMs));
+    const layoutAt = Math.max(parsed, cssGate);
+    if(on.has('deferJs')) run('appRun', '앱 JS 실행', jsDone, appMs, APP_TASKS);
+    const initMs = cpu(on.has('splitJs') ? FIXED.splitInitCpuMs : PAGE.initCpuMs);
+    const firstInput = run('init', '화면 초기화', parsed, initMs, APP_TASKS);
+
+    /* 폰트는 레이아웃이 그 글꼴을 쓴다고 알게 된 뒤에야 요청한다 */
+    const fontDone = origin.pull('font', 'origin', '폰트', layoutAt, RESOURCES.font.bytes);
+    const paintMs = cpu(PAGE.paintCpuMs);
+    const textPaint = afterBusy(on.has('fontSwap') ? layoutAt : fontDone) + paintMs;
+
+    /* 이미지 호스트 */
+    const scale = imageScale(on);
+    const lcpBytes = Math.round(RESOURCES.lcpImage.bytes * scale);
+    const thumbBytes = Math.round(RESOURCES.thumbs.bytes * scale);
+    const lcpFound = on.has('noLazyLcp') ? htmlDone : layoutAt;
+    const connectAt = on.has('preconnect') ? ttfb : Math.min(lcpFound, layoutAt);
+    const image = pipe(span('imgConnect', 'image', connectAt, connectAt + connectMs, '이미지 호스트 연결'));
+    let imgDone, thumbsDone;
+    if(on.has('lcpPriority') || on.has('noLazyLcp')){
+      imgDone = image.pull('lcpImage', 'image', 'LCP 이미지', lcpFound, lcpBytes);
+      thumbsDone = image.pull('thumbs', 'image', '목록 이미지', layoutAt, thumbBytes);
+    } else {
+      thumbsDone = image.pull('thumbs', 'image', '목록 이미지', layoutAt, thumbBytes);
+      imgDone = image.pull('lcpImage', 'image', 'LCP 이미지', lcpFound, lcpBytes);
+    }
+    const lcp = afterBusy(Math.max(imgDone, layoutAt)) + cpu(PAGE.decodeCpuMs) + paintMs;
+    const fcp = Math.min(textPaint, lcp);
+
+    /* 지연 로드는 load 이후에 태그를 받는다. 배너는 태그가 돈 뒤 광고 서버를 거쳐 온다. */
+    if(tagEnd === null){
+      const loaded = Math.max(imgDone, thumbsDone, fontDone);
+      tagEnd = run('tagRun', '서드파티 실행', thirdLoad(loaded), tagMs);
+    }
+    const adReady = span('adServer', 'third', tagEnd, tagEnd + rtt + PAGE.adServerMs, '광고 서버');
+    span('banner', 'third', adReady, adReady + send(RESOURCES.banner.bytes, true), '배너 도착');
+
+    const reserved = on.has('reserveSlots');
+    const cls = (reserved ? 0 : SHIFT.banner + SHIFT.images) + (on.has('fontSwap') ? SHIFT.font : 0);
+
+    return {
+      spans,
+      marks: { ttfb, fcp, lcp, firstInput },
+      cls: Math.round(cls * 100) / 100,
+      assumptions: describe(n, on),
+    };
+  }
+
+  return { DEFAULTS, NET_FIELDS, FIXES, RESOURCES, LANES, transfer, simulate };
+})();
+window.LoadModel = LoadModel;
+
+/* ==== D1 · 공유 상태 =================================================
+   7·15·21장의 조작이 같은 상태를 본다. 저장값은 믿지 않고 읽을 때마다 범위로 거른다.
+   ==================================================================== */
+const Sim = (() => {
+  const FIX_IDS = LoadModel.FIXES.map(f => f.id);
+  const validNet = (key, v) => {
+    const f = LoadModel.NET_FIELDS.find(x => x.key === key);
+    return !!f && Number.isFinite(v) && v >= f.min && v <= f.max;
+  };
+  const pickNet = raw => Object.fromEntries(
+    Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => validNet(k, v)));
+  const clean = raw => {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    return {
+      net: { ...LoadModel.DEFAULTS, ...pickNet(r.net) },
+      fixes: Array.isArray(r.fixes) ? FIX_IDS.filter(id => r.fixes.includes(id)) : [],
+    };
+  };
+
+  let state = clean(Store.get('sim', null));
+  const subscribers = new Set();
+  const get = () => ({ net: { ...state.net }, fixes: [...state.fixes] });
+  const commit = next => {
+    state = next;
+    Store.set('sim', state);
+    subscribers.forEach(fn => fn(get()));
+  };
+
+  return {
+    get,
+    setFix(id, on){
+      if(!FIX_IDS.includes(id) || state.fixes.includes(id) === !!on) return;
+      const fixes = on ? [...state.fixes, id] : state.fixes.filter(x => x !== id);
+      commit({ net: state.net, fixes: FIX_IDS.filter(x => fixes.includes(x)) });
+    },
+    setNet(patch){
+      const valid = pickNet(patch);
+      if(Object.keys(valid).every(k => valid[k] === state.net[k])) return;
+      commit({ net: { ...state.net, ...valid }, fixes: state.fixes });
+    },
+    reset(){ commit(clean(null)); },
+    subscribe(fn){ subscribers.add(fn); return () => subscribers.delete(fn); },
+  };
+})();
+window.Sim = Sim;
+
+/* ==== D1 · 화면 ======================================================
+   mount(el, {fixes, net, frozen}). fixes 는 이 자리에서 보일 토글, net 은 조건 슬라이더 표시 여부다.
+   frozen:'base' 는 Sim 을 보지 않고 아무것도 고치지 않은 기본 조건을 그린다.
+
+   재생은 보일 때 한 번 저절로 돌고, 화면을 벗어나면 멈췄다가 돌아오면 이어 간다.
+   prefers-reduced-motion 이면 재생이 없고 필름스트립의 장면 버튼으로 진행한다.
+   ==================================================================== */
+const LoadView = (() => {
+  const PLAY_MS = 6000;
+  const MOMENTS = [
+    { id: 'ttfb',       label: '첫 바이트', name: 'TTFB' },
+    { id: 'fcp',        label: '첫 픽셀',   name: 'FCP' },
+    { id: 'lcp',        label: 'LCP',       name: 'LCP' },
+    { id: 'firstInput', label: '첫 클릭',   name: '첫 입력 처리' },
+    { id: 'banner',     label: '배너',      name: '배너 삽입' },
+  ];
+  const NOTE = '<b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 RTT, 대역폭, CPU 배수를 가정해 계산한 값입니다.';
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pct = (t, axis) => `${(t / axis * 100).toFixed(2)}%`;
+  const spanEnd = (r, id) => r.spans.find(s => s.id === id).end;
+
+  /* 필름스트립 한 장의 상태. 값은 data-s 에 공백으로 나열해 CSS 가 ~= 로 읽는다. */
+  function shotState(r, t, reserved){
+    const m = r.marks;
+    const banner = t >= spanEnd(r, 'banner');
+    return [
+      t >= m.fcp && 'text',
+      t >= m.lcp && 'img',
+      t >= spanEnd(r, 'thumbs') && 'thumbs',
+      banner && 'banner',
+      !banner && reserved && t >= m.fcp && 'slot',
+      t >= m.firstInput && 'ready',
+    ].filter(Boolean).join(' ');
+  }
+
+  function framesHtml(r, reserved){
+    return MOMENTS
+      .map(m => ({ ...m, t: m.id === 'banner' ? spanEnd(r, 'banner') : r.marks[m.id] }))
+      .sort((a, b) => a.t - b.t)
+      .map(m => `<button class="lv-frame" data-step="${m.t}" data-mark="${m.id}" title="${esc(m.name)}">
+        <span class="lv-shot" data-s="${shotState(r, m.t, reserved)}"><i class="lv-txt"></i><i class="lv-pic"></i><i class="lv-ad"></i><i class="lv-row"></i><i class="lv-cta"></i></span>
+        <span class="lv-cap">${esc(m.label)}</span><span class="lv-at">${m.t}ms</span>
+      </button>`).join('');
+  }
+
+  function timeHtml(r, axis){
+    const lanes = LoadModel.LANES.map(lane => {
+      const bars = r.spans.filter(s => s.lane === lane.id).map(s =>
+        `<i class="lv-bar" data-lane="${s.lane}" data-id="${s.id}" title="${esc(s.label)} ${s.start}~${s.end}ms"
+            style="left:${pct(s.start, axis)};width:${pct(s.end - s.start, axis)}"></i>`).join('');
+      return `<div class="lv-lane"><span class="lv-lane-name">${esc(lane.label)}</span><div class="lv-track">${bars}</div></div>`;
+    }).join('');
+    const marks = Object.values(r.marks).map(t => `<i class="lv-mark" style="left:${pct(t, axis)}"></i>`).join('');
+    return `${lanes}${marks}<i class="lv-head"></i>`;
+  }
+
+  function controlsHtml(opts){
+    const ids = LoadModel.FIXES.filter(f => (opts.fixes || []).includes(f.id));
+    const fixes = ids.length ? `<div class="picker">${ids.map(f =>
+      `<button class="pick" data-fix="${f.id}" aria-pressed="false">${esc(f.label)}</button>`).join('')}</div>` : '';
+    const net = opts.net ? `<div class="lv-net">${LoadModel.NET_FIELDS.map(f =>
+      `<label>${esc(f.label)} <output></output>
+        <input type="range" data-net="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}"></label>`).join('')}</div>` : '';
+    const reset = fixes || net ? '<button class="sm ghost" data-reset>↺ 되돌리기</button>' : '';
+    return fixes + net + reset;
+  }
+
+  function mount(el, opts = {}){
+    if(el._loadView) el._loadView.destroy();
+    const frozen = opts.frozen === 'base';
+    const shown = frozen ? { ...opts, fixes: [], net: false } : opts;
+
+    let note = $('.model-note', el);
+    if(!note){
+      note = document.createElement('div');
+      note.className = 'model-note';
+      note.innerHTML = NOTE;
+      el.appendChild(note);
+    }
+    const assumptions = document.createElement('ul');
+    note.appendChild(assumptions);
+
+    const root = document.createElement('div');
+    root.className = 'lv';
+    root.dataset.running = 'false';
+    root.innerHTML = `${controlsHtml(shown)}
+      <div class="lv-strip"></div>
+      <div class="lv-time" role="img"></div>
+      <input class="lv-scrub" type="range" min="0" step="1" aria-label="타임라인 위치">
+      <div class="lv-bar-row">
+        <button class="sm ghost" data-play>▶ 재생</button>
+        <span class="lv-now"></span>
+        <span class="lv-cls"></span>
+      </div>`;
+    note.parentNode.insertBefore(root, note);
+
+    const strip = $('.lv-strip', root), time = $('.lv-time', root), scrub = $('.lv-scrub', root);
+    const now = $('.lv-now', root), cls = $('.lv-cls', root), playBtn = $('[data-play]', root);
+    playBtn.hidden = reducedMotion();
+
+    let result, axis, frames = [], head = null;
+    let pos = 0, running = false, raf = 0, last = 0, started = false, resume = false;
+
+    function setRunning(on){
+      running = on;
+      root.dataset.running = on ? 'true' : 'false';
+      playBtn.textContent = on ? '⏸ 멈춤' : '▶ 재생';
+    }
+    function stop(){
+      cancelAnimationFrame(raf);
+      setRunning(false);
+    }
+    function tick(t){
+      pos = Math.min(axis, pos + (t - last) * axis / PLAY_MS);
+      last = t;
+      paint();
+      if(pos >= axis) stop();
+      else raf = requestAnimationFrame(tick);
+    }
+    function play(){
+      if(running || reducedMotion()) return;
+      if(pos >= axis) pos = 0;
+      setRunning(true);
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+    function seek(t){
+      resume = false;
+      started = true;
+      stop();
+      pos = Math.max(0, Math.min(axis, t));
+      paint();
+    }
+
+    /* 재생 중 매 프레임 돈다. 재배치 없이 재생선과 글자만 바꾼다. */
+    function paint(){
+      const t = Math.round(pos);
+      head.style.left = pct(pos, axis);
+      scrub.value = t;
+      frames.forEach(f => { f.el.dataset.past = t >= f.t ? '1' : '0'; });
+      const active = result.spans.filter(s => s.start <= t && t < s.end).map(s => s.label);
+      now.textContent = `${t}ms · ${active.join(', ') || '대기'}`;
+    }
+
+    function render(state){
+      const net = frozen ? LoadModel.DEFAULTS : state.net;
+      const fixes = frozen ? [] : state.fixes;
+      result = LoadModel.simulate({ net, fixes });
+      /* 축은 같은 조건의 기준 로드에 맞춘다. 고칠수록 막대가 왼쪽으로 줄어드는 것이 보여야 한다. */
+      const end = r => Math.max(...r.spans.map(s => s.end), ...Object.values(r.marks));
+      axis = Math.ceil(Math.max(end(result), end(LoadModel.simulate({ net }))) / 100) * 100;
+
+      strip.innerHTML = framesHtml(result, fixes.includes('reserveSlots'));
+      frames = $$('[data-step]', strip).map(b => ({ el: b, t: Number(b.dataset.step) }));
+      time.innerHTML = timeHtml(result, axis);
+      time.setAttribute('aria-label', '로드 타임라인. ' +
+        MOMENTS.map(m => `${m.name} ${m.id === 'banner' ? spanEnd(result, 'banner') : result.marks[m.id]}ms`).join(', '));
+      head = $('.lv-head', time);
+      scrub.max = axis;
+      cls.textContent = `모델 CLS ${result.cls}`;
+      assumptions.innerHTML = result.assumptions.map(a => `<li>${esc(a)}</li>`).join('');
+
+      $$('[data-fix]', root).forEach(b => {
+        const on = fixes.includes(b.dataset.fix);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      $$('[data-net]', root).forEach(input => {
+        const f = LoadModel.NET_FIELDS.find(x => x.key === input.dataset.net);
+        input.value = net[f.key];
+        $('output', input.parentNode).textContent = `${net[f.key]}${f.unit}`;
+      });
+
+      if(!running) pos = started || reducedMotion() ? axis : 0;
+      pos = Math.min(pos, axis);
+      paint();
+    }
+
+    root.addEventListener('click', e => {
+      const hit = sel => e.target.closest(sel);
+      const step = hit('[data-step]'), fix = hit('[data-fix]');
+      if(step) seek(Number(step.dataset.step));
+      else if(fix) Sim.setFix(fix.dataset.fix, fix.getAttribute('aria-pressed') !== 'true');
+      else if(hit('[data-reset]')) Sim.reset();
+      else if(hit('[data-play]')){
+        resume = false;
+        started = true;
+        if(running) stop(); else play();
+      }
+    });
+    root.addEventListener('input', e => {
+      if(e.target === scrub) seek(Number(scrub.value));
+      else if(e.target.dataset.net) Sim.setNet({ [e.target.dataset.net]: Number(e.target.value) });
+    });
+
+    const unsubscribe = frozen ? () => {} : Sim.subscribe(render);
+    render(Sim.get());
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if(!entry.isIntersecting){
+        if(running){ resume = true; stop(); }
+      } else if(resume || (!started && !reducedMotion())){
+        resume = false;
+        started = true;
+        play();
+      }
+    }, { threshold: 0.2 });
+    observer.observe(root);
+
+    el._loadView = {
+      destroy(){
+        stop();
+        observer.disconnect();
+        unsubscribe();
+        root.remove();
+        assumptions.remove();
+        delete el._loadView;
+      },
+    };
+    return el._loadView;
+  }
+
+  return { mount };
+})();
+window.LoadView = LoadView;
+
+LoadView.mount($('#heroSim'), { frozen: 'base' });
 </script>
 </body>
 </html>
