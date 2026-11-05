@@ -2503,6 +2503,26 @@ def test_chapter_21_trade_offs_are_the_model_output(page, src):
     assert without('lcpPriority')['marks'] == full['marks']
 
 
+def test_chapter_21_says_the_tag_task_moves_past_first_input(page, src):
+    """서드파티 지연은 Long Task를 없애지 않고 옮긴다. 첫 입력은 init 의 끝만 보므로 이 태스크를 보지 못한다."""
+    base, full = model(page, []), model(page, ALL_FIXES)
+    tag = span_of(full, 'tagRun')
+    length = tag['end'] - tag['start']
+    assert length == span_of(base, 'tagRun')['end'] - span_of(base, 'tagRun')['start']
+    assert length > 50
+    assert full['marks']['firstInput'] == span_of(full, 'init')['end']
+    assert tag['start'] > full['marks']['firstInput'] and tag['start'] > full['marks']['lcp']
+    text = chapter_text(src, 'recap')
+    moved = '%d~%dms' % (tag['start'], tag['end'])
+    assert '%dms' % length in text
+    assert text.count(moved) == 2
+    note = next(t for t in re.findall(r'<p\b[^>]*>(.*?)</p>', src[src.index('id="recap"'):], flags=re.S) if moved in t)
+    for word in ('모델값', 'Long Task', '첫 입력', '보지 못'):
+        assert word in note
+    row = next(t for t in re.findall(r'<tr>.*?</tr>', src[src.index('id="recap"'):], flags=re.S) if '서드파티 지연 로드</td><td>LCP' in t)
+    assert moved in row
+
+
 def test_chapter_21_remaining_cls_is_the_font_and_matches_the_session(page, src):
     shifts = shifts_of(page, reserved=True, deferred=True)
     assert [s['id'] for s in shifts] == ['font']
