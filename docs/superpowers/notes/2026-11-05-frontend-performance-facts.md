@@ -1,0 +1,589 @@
+# 프론트엔드 성능 튜토리얼 — 사실 검증 기록
+
+`docs/superpowers/specs/2026-11-05-frontend-performance-design.md` 9절의 검증 항목 11건.
+본문을 쓸 때는 이 파일을 먼저 보고, 여기에 없는 사실은 확인한 뒤에 쓴다.
+
+검증일: 2026-11-05 · 판정: 확인됨 8, 수정됨 3 (V3, V6, V8), 제외 0
+
+## 읽는 법
+
+- 인용은 페이지 원문을 내려받아 대조한 문장이다. 요약 도구의 출력은 쓰지 않았다.
+- 각 항목의 "본문 범위"가 본문에 쓸 수 있는 한계다. "쓰지 않는다"에 적은 것은 출처가 있어도 쓰지 않는다.
+- 브라우저 버전표의 값은 `@mdn/browser-compat-data` 8.1.8(2026-11-02 생성, 이하 BCD)에서 읽었다.
+  [data.json](https://unpkg.com/@mdn/browser-compat-data/data.json)
+- BCD의 Edge 값은 Chrome 값을 따라 적은 것일 수 있다. V3에서 실제로 어긋났다. V5·V11의 Edge 열은 이 위험을 안고 있다.
+- Baseline 날짜는 [web-features](https://unpkg.com/web-features/data.json)에서 읽었다.
+- caniuse는 1차 출처가 아니다. 교차 확인과 독자 안내에만 쓴다.
+
+---
+
+## V1 · LCP·INP·CLS 임계값, 75퍼센타일, INP 측정 방식 — **확인됨**
+
+> "Largest Contentful Paint (LCP): measures loading performance. To provide a good user
+> experience, LCP should occur within 2.5 seconds of when the page first starts loading."
+>
+> "Interaction to Next Paint (INP): measures interactivity. To provide a good user experience,
+> pages should have a INP of 200 milliseconds or less."
+>
+> "Cumulative Layout Shift (CLS): measures visual stability. To provide a good user experience,
+> pages should maintain a CLS of 0.1. or less."
+>
+> "a good threshold to measure is the 75th percentile of page loads, segmented across mobile and
+> desktop devices."
+> — [Web Vitals](https://web.dev/articles/vitals) (최종 수정 2024-10-31)
+
+> "An INP above 200 milliseconds and below or at 500 milliseconds means a page's responsiveness
+> needs improvement." (같은 문서: 500ms 초과는 poor)
+>
+> "The final INP value is the longest interaction observed, ignoring outliers."
+>
+> "we ignore one highest interaction for every 50 interactions."
+>
+> "Users may also interact with the page in other ways, like hovering, zooming, or scrolling.
+> These interactions are not observed for the purposes of INP."
+> — [Interaction to Next Paint](https://web.dev/articles/inp) (최종 수정 2025-09-02)
+
+INP의 세 구간은 같은 문서의 input delay, processing duration, presentation delay다.
+
+> "Good CLS values are 0.1 or less. Poor values are greater than 0.25."
+> — [Cumulative Layout Shift](https://web.dev/articles/cls)
+
+> "Tools like Lighthouse that load pages in a simulated environment without a user cannot measure
+> INP, as there is no user input. However, the Total Blocking Time (TBT) metric is lab-measurable
+> and is a proxy for INP."
+> — [Web Vitals](https://web.dev/articles/vitals)
+
+"나쁨" 경계는 Google의 web-vitals 라이브러리 현행 소스에서 함께 확인했다.
+`LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]`
+— [src/onLCP.ts](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/src/onLCP.ts) 외
+
+**본문 범위**
+
+| 지표 | 좋음 | 개선 필요 | 나쁨 |
+|---|---|---|---|
+| LCP | 2.5초 이하 | 4초 이하 | 4초 초과 |
+| INP | 200ms 이하 | 500ms 이하 | 500ms 초과 |
+| CLS | 0.1 이하 | 0.25 이하 | 0.25 초과 |
+
+- 판정은 페이지 로드의 75퍼센타일로, 모바일과 데스크톱을 나눠서 한다.
+- INP는 클릭·탭·키 입력만 본다. 스크롤과 호버는 보지 않는다.
+- INP는 방문 동안 가장 긴 상호작용이고, 상호작용 50회마다 가장 긴 것 하나를 뺀다.
+- 랩에서는 INP를 재지 못한다. TBT는 랩의 대리 지표다. 단 TBT는 Core Web Vitals가 아니다.
+
+---
+
+## V2 · `loading=lazy`·`fetchpriority`·프리로드 스캐너 지침 — **확인됨**
+
+> "Never lazy-load your LCP image, as that will always lead to unnecessary resource load delay,
+> and will have a negative impact on LCP."
+>
+> "It's a good idea to set fetchpriority="high" on an <img> element if you think it's likely to be
+> your page's LCP element. However, setting a high priority on more than one or two images makes
+> priority setting unhelpful in reducing LCP."
+> — [Optimize Largest Contentful Paint](https://web.dev/articles/optimize-lcp) (최종 수정 2025-03-31)
+
+LCP의 네 구간은 같은 문서의 Time to First Byte, Resource load delay, Resource load duration,
+Element render delay다. 설계 18장의 네 구간과 일치한다.
+
+> "Preload lets the browser discover a resource early, but it still fetches the resource with the
+> default priority. Conversely, Fetch Priority doesn't help with discoverability, but it does let
+> you increase or decrease the fetch priority."
+>
+> "in an image carousel, only the first visible image needs a higher priority, and the others,
+> typically offscreen initially can be set to have lower priority."
+>
+> "Preload is still required for early discovery of LCP images included as CSS backgrounds."
+> — [Fetch Priority](https://web.dev/articles/fetch-priority)
+
+> "Remember that the browser preload scanner scans markup. It doesn't scan other resource types,
+> such as CSS which may involve fetches for images referenced by the background-image property."
+>
+> "browsers do their best to mitigate these problems by way of a secondary HTML parser called a
+> preload scanner."
+> — [Don't fight the browser preload scanner](https://web.dev/articles/preload-scanner)
+
+같은 문서는 스캐너가 놓치는 예로 클라이언트에서 주입한 스크립트와 `data-src` 방식의 JS 지연 로딩을 든다.
+
+**본문 범위**
+
+- LCP 이미지에 `loading=lazy`를 쓰지 않는다.
+- `fetchpriority="high"`는 한두 장에만 쓴다. 우선순위를 바꿀 뿐 발견을 앞당기지 않는다.
+- `preload`는 발견을 앞당기지만 우선순위는 기본값이다. 둘은 다른 문제를 푼다.
+- 캐러셀은 첫 슬라이드만 높이고 나머지는 낮출 수 있다.
+- 스캐너는 마크업만 읽는다. CSS 배경 이미지와 JS가 만드는 이미지는 보지 못한다.
+
+**쓰지 않는다**: `fetchpriority`의 Chrome 지원 버전. web.dev 표시는 102, BCD는 101로 엇갈린다.
+Firefox 132, Safari 17.2는 두 출처가 일치한다.
+
+---
+
+## V3 · JPEG XL 지원 — **수정됨**
+
+단서 중 Chrome 155, Firefox 158, Safari 17의 부분 지원은 맞다. Edge는 출처끼리 엇갈려 버전을 쓰지 않는다.
+
+| 브라우저 | 값 | 근거 | 상태 |
+|---|---|---|---|
+| Chrome | 155 (데스크톱·Android) | Chrome Status, BCD | 기본 켜짐 |
+| Firefox | 158 (2026-10-13) | Firefox 릴리스 노트, MDN | 기본 켜짐 |
+| Safari | 17 | WebKit 블로그 | 정지 이미지만. 애니메이션과 점진 표시는 안 된다 |
+| Edge | 쓰지 않는다 | 아래 참고 | 출처 충돌 |
+
+**Chrome**
+
+> "Adds support for decoding JPEG XL (image/jxl) images in Blink using jxl-rs, a memory-safe pure
+> Rust decoder."
+> — [Chrome 155 beta](https://developer.chrome.com/blog/chrome-155-beta) (2026-09-16)
+
+- [Chrome Status의 155 목록](https://chromestatus.com/api/v0/features?milestone=155)이 이 기능을 "Enabled by default"로 분류한다.
+- [기능 항목](https://chromestatus.com/feature/5114042131808256)의 출시 단계는 desktop·android·webview·ios 모두 155다. 같은 항목의 상태 문구는 "Proposed"로 남아 있어 목록과 어긋난다. 목록과 BCD를 따른다.
+- 안정 채널 예정일은 [Chromium Dash](https://chromiumdash.appspot.com/fetch_milestone_schedule?mstone=155) 기준 2026-10-06이다. 첫 승격 공지는 찾지 못했다. [2026-10-15 업데이트](https://chromereleases.googleblog.com/2026/10/stable-channel-update-for-desktop_01886704284.html)가 155.0.8059.84를 안정 채널로 적고 있어 출시 사실은 확인된다.
+- `developer.chrome.com/release-notes/155`는 404다. 릴리스 노트 색인이 155부터 Chrome Status를 가리킨다.
+
+**Firefox**
+
+> "Firefox now supports the JPEG XL image format, which generally has better compression than
+> WebP, JPEG, PNG, and GIF."
+> — [Firefox 158.0 release notes](https://www.firefox.com/en-US/firefox/158.0/releasenotes/)
+> ("first offered to Release channel users on October 13, 2026")
+
+> "Support for the JPEG XL image format (image/jxl) is now enabled by default."
+>
+> "The default HTTP Accept header for image requests now includes image/jxl"
+> — [Firefox 158 for developers](https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/158)
+
+Firefox 157로 적은 2차 출처가 있으나 틀렸다.
+
+**Safari**
+
+> "Safari 17.0 adds support for JPEG XL."
+> — [WebKit Features in Safari 17.0](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/)
+
+> "Safari does not support progressive download of JPEG XL files (it can render them after complete
+> download)."
+> — [Image file type and format guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types)
+
+BCD 주석은 "Animated images are not supported."다. caniuse도 같은 두 제약으로 부분 지원을 표시한다.
+
+**Edge: 출처 충돌**
+
+| 출처 | 내용 |
+|---|---|
+| MDN 이미지 형식 가이드 | "Chrome 155, Edge 155, Firefox 158, and Safari 17." |
+| BCD `mediatypes.image.jxl` | `edge: version_added false` |
+| [BCD PR #30861](https://github.com/mdn/browser-compat-data/pull/30861) | "JPEG XL support is in Chromium, but currently disabled in Edge. Edge should not mirror Chrome here." |
+| [edge-developer PR #3973](https://github.com/MicrosoftDocs/edge-developer/pull/3973) | 제목 "remove jxl from 155 release notes", 병합됨. 이유는 적혀 있지 않다 |
+| [Edge 155](https://learn.microsoft.com/en-us/microsoft-edge/web-platform/release-notes/155)·[156](https://learn.microsoft.com/en-us/microsoft-edge/web-platform/release-notes/156)·[157](https://learn.microsoft.com/en-us/microsoft-edge/web-platform/release-notes/157) 웹 플랫폼 노트 | JPEG XL 언급 없음 |
+| caniuse | Edge 155까지 미지원 |
+
+미지원 쪽 근거가 더 많다. 그러나 Microsoft가 미지원을 직접 밝힌 문장은 찾지 못했고, MDN 안에서도 문서와 데이터가 다르다.
+
+**`Accept` 협상**: Firefox 158은 이미지 요청의 `Accept`에 `image/jxl`을 넣는다. MDN의
+[기본 Accept 값 목록](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Content_negotiation/List_of_default_Accept_values)은
+Chrome·Edge 121 이후 값을 `image/avif,image/webp,image/apng,image/*,*/*;q=0.8`로 적는다. 이 값이 Chrome 155 이후에도
+현행인지는 확인하지 못했다.
+
+**본문 범위**
+
+- "Chrome은 155, Firefox는 158에서 JPEG XL을 기본으로 켰다. Safari는 17부터 지원하지만 정지 이미지만 되고 점진 표시가 안 된다."
+- "Edge를 포함한 현재 지원 여부는 caniuse에서 확인한다."
+- 폴백으로 `<picture>`를 함께 쓴다. MDN 가이드도 같은 권고를 한다.
+
+**쓰지 않는다**: Edge의 지원 버전. "주요 브라우저 모두 지원". Chrome이 `Accept`로 JPEG XL을 알린다는 문장.
+압축률 수치(WebKit의 "average of 20%", Chrome Status의 60%, 22%는 쓰지 않는다).
+
+---
+
+## V4 · WebP·AVIF 지원 범위 — **확인됨**
+
+| 형식 | Chrome | Edge | Firefox | Safari (macOS) | Safari (iOS) | Baseline 널리 사용 가능 |
+|---|---|---|---|---|---|---|
+| WebP | 17 | 18 | 65 | 14 | 14 | 2023-03-16 |
+| AVIF | 85 | 121 | 93 | 16.4 | 16.1 | 2026-07-25 |
+
+- Chrome for Android는 WebP 18, AVIF 85다.
+- macOS Safari의 AVIF는 16.1~16.3에서 부분 지원이었다. BCD 주석: "Only on macOS Ventura. Big Sur and Monterey are not supported."
+
+> "AVIF does not support progressive rendering, so files must be fully downloaded before they can be
+> displayed."
+> — [Image file type and format guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types)
+
+같은 가이드의 "As support is not yet comprehensive" 문장은 위 표보다 낡았다. 표를 따른다.
+
+**본문 범위**
+
+- "WebP와 AVIF는 현행 주요 브라우저가 모두 지원한다." 버전은 위 표까지.
+- AVIF는 점진 표시를 지원하지 않는다.
+
+**쓰지 않는다**: 지원 백분율. 형식 간 용량 절감 수치.
+
+---
+
+## V5 · `scheduler.yield`, Speculation Rules, 소프트 내비게이션, LoAF — **확인됨**
+
+| 기능 | Chrome | Edge | Firefox | Safari | MDN 표시 |
+|---|---|---|---|---|---|
+| `scheduler.yield()` | 129 | 129 | 142 | 미지원 | Limited availability |
+| Speculation Rules | 109 | 109 | preview, 부분 | 26.2, 설정 뒤 | Experimental |
+| 소프트 내비게이션 (`PerformanceSoftNavigation`) | 151 | 151 | 미지원 | 미지원 | Experimental |
+| LoAF (`PerformanceLongAnimationFrameTiming`) | 123 | 123 | 미지원 | 미지원 | Experimental |
+
+Speculation Rules의 Chrome은 105(Android 103)부터 108까지 동일 출처 프리렌더만 지원했다. Firefox는 URL 목록 prefetch만,
+Safari는 "SpeculationRules prefetch" 환경설정 뒤에 있다.
+
+> "scheduler.yield() is not yet supported in all browsers, so a fallback is needed."
+> — [Optimize long tasks](https://web.dev/articles/optimize-long-tasks) (최종 수정 2024-12-19)
+
+> "The soft navigations feature is enabled by default from Chrome 151."
+>
+> "So yes the aim is to include these in Core Web Vitals measurements as exposed by all tools after
+> the API is launched."
+>
+> "We plan to graduate these experimental metrics to stable metrics in May 2027."
+> — [Soft navigations measurement](https://developer.chrome.com/docs/web-platform/soft-navigations) (최종 수정 2026-09-20)
+
+> "Following an origin trial from Chrome 116 to Chrome 122, the LoAF API has shipped from Chrome 123."
+>
+> "A long animation frame is when a rendering update is delayed beyond 50 milliseconds (the same as
+> the threshold for the Long Tasks API)."
+> — [Long Animation Frames API](https://developer.chrome.com/docs/web-platform/long-animation-frames)
+
+**본문 범위**
+
+- `scheduler.yield`는 Safari가 지원하지 않으므로 폴백이 필요하다.
+- LoAF는 Chromium 계열에서만 쓸 수 있다.
+- 소프트 내비게이션 측정은 Chrome 151부터 켜졌다. 2026-11 현재 Core Web Vitals에는 들어가지 않고, CrUX에는 실험 지표로 있다.
+- Speculation Rules는 Chromium 계열이 중심이고 다른 엔진은 부분·설정 뒤 상태다. 지원은 caniuse에서 확인하라고 적는다.
+
+**쓰지 않는다**: 2027-05 일정을 확정처럼 적는 것("계획"으로만 쓴다).
+
+---
+
+## V6 · 2026년 Web Vitals 변경 유무 — **수정됨**
+
+"측정 방식이 바뀌었다"는 단서는 절반만 맞다. 임계값과 INP의 정의는 바뀌지 않았다. Chrome의 수집 구현은 바뀌었다.
+
+임계값 변경 공지는 없다. web.dev 문서, [Search Central](https://developers.google.com/search/docs/appearance/core-web-vitals)(최종 수정 2025-12-10),
+web-vitals 현행 소스의 값이 모두 V1과 같다. "INP 좋음이 150ms로 내려갔다"는 주장은 제3자 블로그에만 있고 1차 출처가 없다.
+문서 수정일이 오래된 것은 약한 근거지만, 현행 소스의 `[200, 500]`이 이를 보강한다.
+
+[Chromium 지표 변경 기록](https://chromium.googlesource.com/chromium/src/+/main/docs/speed/metrics_changelog/README.md)의 2026년 항목:
+
+| Chrome | 지표 | 내용 | 값에 미치는 영향 |
+|---|---|---|---|
+| 145 | CLS | 귀속 사각형을 CSS 픽셀로 보고, `sources` 정렬 | "No change to CLS scores" |
+| 147 | INP | 상호작용 ID를 `processingStart`에 동기 할당 | "Does not fundamentally alter individual interaction durations" |
+| 147 | INP | 컨텍스트 메뉴를 여는 상호작용의 명시적 폴백 | "Fewer spurious INP outliers" |
+| 147 | LCP | 후보 판단을 대기 중 이미지가 아닌 그려진 이미지 기준으로 변경 | "No change to CrUX / UKM metrics" |
+| 148 | INP | 웹에 노출된 대상만 `entry.target`으로 보고 | "No change to INP scores" |
+| 150 | INP | 중첩 클릭 버그 수정 | 기록 없음 |
+
+> "Sites may see higher reporting rates and improved INP coverage in CrUX and PageLoad UKM."
+> — [INP Changes in Chrome 147](https://chromium.googlesource.com/chromium/src/+/main/docs/speed/metrics_changelog/2026_02_inp.md)
+
+소프트 내비게이션 쪽 변화는 V5에 있다. [CrUX 릴리스 노트](https://developer.chrome.com/docs/crux/release-notes)는 2026-10-13에 실험 지표 추가를 적었다.
+[web-vitals v6.0.0](https://github.com/GoogleChrome/web-vitals/blob/main/CHANGELOG.md)(2026-07-21)도 소프트 내비게이션 지원을 넣었다.
+
+**날짜 주의**: 변경 기록 문서는 "Chrome 147 reached stable users in February 2026", "Chrome 148 ... March 2026"이라고 적는다.
+Chromium Dash의 안정 채널 날짜는 147이 2026-04-07, 148이 2026-05-05다. 월을 쓰지 말고 Chrome 버전만 쓴다.
+
+**본문 범위**
+
+- "2026-11 현재 Core Web Vitals의 세 지표와 임계값은 그대로다."
+- "Chrome은 2026년에 INP 수집 구현을 고쳤다. 상호작용 시간 자체를 크게 바꾸는 변경은 아니지만 필드 데이터 수집률과 드문 이상치가 달라질 수 있다."
+
+**쓰지 않는다**: "2026년에 INP 측정 방식이 바뀌었다"는 단정. 150ms 주장. 검색 순위 효과.
+
+---
+
+## V7 · TCP 초기 혼잡 윈도우, HTTP/1.1 호스트당 연결 제한 — **확인됨**
+
+**초기 혼잡 윈도우: 10세그먼트, RFC 6928**
+
+> "This document proposes to raise the upper bound on TCP's initial window (IW) to 10 segments
+> (maximum 14600 B)."
+>
+> "min (10*MSS, max (2*MSS, 14600))"
+> — [RFC 6928](https://www.rfc-editor.org/rfc/rfc6928.txt), Increasing TCP's Initial Window
+
+- 상태는 **Experimental**이다(2013-04). 인터넷 표준이 아니다. [Datatracker](https://datatracker.ietf.org/doc/rfc6928/)에 대체·갱신 표시가 없다.
+- 식의 값은 상한이다. MSS 1460이면 min(14600, max(2920, 14600)) = 14600바이트다.
+- 시뮬레이터 값 10 × 1460 = 14600은 이 식과 일치한다. RFC의 시험 조건은 "regular Ethernet MTU of 1500 bytes"다.
+
+슬로 스타트:
+
+> "During slow start, a TCP increments cwnd by at most SMSS bytes for each ACK received that
+> cumulatively acknowledges new data."
+> — [RFC 5681](https://www.rfc-editor.org/rfc/rfc5681.txt)
+
+"매 왕복 두 배"는 RFC의 문장이 아니다. "at most"이므로 상한이고, 모든 세그먼트에 ACK가 올 때의 값이다. D3에서는 `모델값`의 가정으로 표시한다.
+
+QUIC도 같은 값을 따른다.
+
+> "Endpoints SHOULD use an initial congestion window of ten times the maximum datagram size
+> (max_datagram_size), while limiting the window to the larger of 14,720 bytes or twice the maximum
+> datagram size."
+> — [RFC 9002](https://www.rfc-editor.org/rfc/rfc9002.txt)
+
+**HTTP/1.1 연결 수: 표준에는 숫자가 없고, 6은 브라우저의 값이다**
+
+> "Previous revisions of HTTP gave a specific number of connections as a ceiling, but this was found
+> to be impractical for many applications. As a result, this specification does not mandate a
+> particular maximum number of connections"
+> — [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112.txt) 9.4절
+
+> "There are already six TCP connections open for this origin, which is the limit. (Applies to
+> HTTP/1.0 and HTTP/1.1 only.)"
+> — [Network features reference](https://developer.chrome.com/docs/devtools/network/reference) (Chrome DevTools)
+
+> "Default was once 2 to 3 connections, but this has now increased to a more common use of 6 parallel
+> connections."
+>
+> "In HTTP/2, domain sharding is no longer useful"
+>
+> "Domain sharding is even detrimental to performance."
+> — [Connection management in HTTP/1.x](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x)
+
+**본문 범위**
+
+- "RFC 6928은 초기 혼잡 윈도우의 상한을 10세그먼트로 제안했다. 세그먼트가 1460바이트면 14600바이트다." RFC 6928은 실험 문서이고, 실제 값은 서버 구현에 따라 다르다고 함께 적는다. 배포 현황은 확인하지 않았다.
+- "HTTP/1.1 표준은 연결 수를 정하지 않는다. Chrome은 출처당 6개이고, 6개가 흔한 값이다."
+- HTTP/2에서 도메인 샤딩은 쓸모가 없고 오히려 해롭다.
+
+**쓰지 않는다**: "모든 서버의 초기 윈도우가 10이다". "HTTP 표준이 6개로 제한한다". "14KB 안에 넣으면 왕복 한 번"을 조건 없이 쓰는 것
+(TLS와 헤더 바이트를 뺀 모델 설명으로만 쓴다).
+
+---
+
+## V8 · JSP 기본 버퍼 크기와 flush 동작 — **수정됨**
+
+설계의 "버퍼가 차기 전에는 첫 바이트가 나가지 않는다"는 명시적 flush를 빠뜨렸다. 기본 크기도 8KB 고정이 아니다.
+
+기준: Jakarta Server Pages 4.0. [명세](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0.html)
+
+> "The default is buffered with an implementation buffer size of not less than 8kb."
+>
+> "Specifies whether the buffered output should be flushed automatically (true value) when the buffer
+> is filled, or whether an exception should be raised (false value) to indicate buffer overflow. It is
+> illegal, resulting in a translation error, to set autoFlush to false when buffer=none. The default
+> value is true."
+>
+> "If the initial out JspWriter is unbuffered, then content written to it will be passed directly
+> through to the ServletResponse output stream."
+>
+> "Note: if autoFlush=true then if the contents of the initial JspWriter has been flushed to the
+> ServletResponse output stream then any subsequent attempt to dispatch an uncaught exception from the
+> offending page to an errorPage may fail."
+
+`<jsp:include>`:
+
+> "if the page output is buffered and the flush attribute is given a true value, then the buffer is
+> flushed prior to the inclusion, otherwise the buffer is not flushed. The default value for the flush
+> attribute is false."
+
+JspWriter 아래에 서블릿 응답 버퍼가 한 층 더 있다. [Jakarta Servlet 6.1](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1.html) 5.1절:
+
+> "A servlet container is allowed, but not required, to buffer output going to the client for
+> efficiency purposes."
+>
+> "The flushBuffer method forces content in the buffer to be written to the client."
+>
+> "When using a buffer, the container must immediately flush the contents of a filled buffer to the
+> client. If this is the first data that is sent to the client, the response is considered to be
+> committed."
+
+**본문 범위**
+
+- 기본 버퍼는 켜져 있고 크기는 구현이 정하되 8kb 이상이다. `autoFlush` 기본값은 true다.
+- 버퍼가 차거나 명시적으로 flush하기 전에는 출력이 응답 스트림으로 나가지 않는다.
+- JspWriter의 flush가 곧 클라이언트 전송은 아닐 수 있다. 컨테이너 버퍼가 한 층 더 있을 수 있다.
+- `<jsp:include>`의 `flush` 기본값은 false다.
+- 일찍 flush하면 응답이 커밋되어 이후 오류 페이지 이동이 실패할 수 있다. D1의 `earlyFlush`를 설명할 때 이 대가를 함께 적는다.
+
+**쓰지 않는다**: "JSP 버퍼는 8KB다". 특정 컨테이너의 기본값. 프록시·압축 계층의 동작(출처를 찾지 않았다).
+
+---
+
+## V9 · Long Task 50ms, 프레임 예산, 컴포지터 처리 조건 — **확인됨**
+
+**Long Task**
+
+> "Any task that takes longer than 50 milliseconds is a long task."
+> — [Optimize long tasks](https://web.dev/articles/optimize-long-tasks)
+
+> "the browser cannot interrupt a task that's in progress."
+> — [Total Blocking Time](https://web.dev/articles/tbt)
+
+- 50ms 경계 표현이 다르다. web.dev는 "longer than", MDN은 "50 milliseconds or more"다. 본문은 "50ms를 넘는 작업"으로 쓴다.
+- [W3C Long Tasks API](https://www.w3.org/TR/longtasks-1/)는 2026-10-20에 Discontinued Draft가 되었다. 문서 자체가 "It is inappropriate to cite this document as other than abandoned work."라고 한다. 50ms의 근거로 인용하지 않는다.
+- `PerformanceLongTaskTiming`은 Chromium 계열만 지원한다(BCD: Chrome 58, Edge 79, Firefox·Safari 미지원).
+
+**프레임 예산**
+
+> "Given that a typical display refreshes 60 times per second, some quick math would reveal that the
+> browser has 16.66 milliseconds to produce each frame. In reality, though, the browser has its own
+> overhead for each frame, so all of your work needs to be completed inside 10 milliseconds."
+> — [Rendering performance](https://web.dev/articles/rendering-performance) (최종 수정 2023-12-13)
+
+> "The most common refresh rate is 60hz, (60 cycles/frames per second), though 75hz, 120hz, and 144hz
+> are also widely used."
+> — [Window: requestAnimationFrame()](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame)
+
+**컴포지터**
+
+> "Modern browsers can animate two CSS properties cheaply: transform and opacity."
+>
+> "CSS-based animations, and Web Animations (in the browsers that support the API), are typically
+> handled on a thread known as the compositor thread."
+>
+> "other changes to transforms and opacity can, in many cases, also be handled by the compositor
+> thread."
+>
+> "If any animation triggers paint, layout, or both, the main thread will be required to do work."
+> — [Why are some animations slow?](https://web.dev/articles/animations-overview)
+
+> "The caveat for the use of transforms and opacity is that the element on which you change these
+> properties should be on its own compositor layer."
+> — [Stick to Compositor-Only Properties](https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count) (최종 수정 2015-03-20)
+
+> "Properties that are rendered in their own layer don't even trigger a repaint, because the update is
+> handled in composition. These do trigger: style recalculation"
+> — [Animation performance and frame rate](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Animation_performance_and_frame_rate)
+
+> "Excessive use of will-change will result in excessive memory use"
+> — [will-change](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/will-change)
+
+스크롤:
+
+> "If no input event listeners are attached to the page, Compositor thread can create a new composite
+> frame completely independent of the main thread."
+> — [Inside look at modern web browser (part 4)](https://developer.chrome.com/blog/inside-browser-part4) (2018)
+
+같은 글은 이벤트 핸들러가 붙은 영역을 "Non-Fast Scrollable Region"이라 하고, `passive: true`를 해결책으로 든다.
+
+**본문 범위**
+
+- 60Hz의 프레임 간격은 약 16.7ms이고, 브라우저 부담을 빼면 작업 예산은 약 10ms다. 120Hz는 계산상 약 8.3ms다.
+- `transform`·`opacity` 변경은 요소가 자기 레이어에 있으면 레이아웃과 페인트 없이 컴포지터에서 처리될 수 있다. "항상"이 아니라 "될 수 있다"로 쓴다.
+- CSS 애니메이션과 Web Animations는 메인 스레드가 바빠도 계속될 수 있다.
+- D6에서 JS로 매 프레임 `transform`을 쓰면 JS와 스타일 계산은 메인 스레드에서 돈다. 데모 문구에 적는다.
+- 메인 스레드가 막혀도 핸들러 없는 영역의 스크롤은 컴포지터에서 진행될 수 있다.
+- `will-change`는 메모리를 쓴다. MDN은 최후 수단으로 쓰라고 한다.
+
+**쓰지 않는다**: "컴포지터 전용 속성은 정확히 둘뿐이다". 2015년 문서의 "only two properties"는 현행 사실로 확인하지 못했다.
+
+---
+
+## V10 · CLS 세션 윈도우 계산 — **확인됨**
+
+> "A burst of layout shifts, known as a session window, is when one or more individual layout shifts
+> occur in rapid succession with less than 1-second in between each shift and a maximum of 5 seconds
+> for the total window duration."
+>
+> "The largest burst is the session window with the maximum cumulative score of all layout shifts
+> within that window."
+>
+> "layout shift score = impact fraction * distance fraction"
+>
+> "Layout shifts that occur within 500 milliseconds of user input will have the hadRecentInput flag
+> set, so they can be excluded from calculations."
+> — [Cumulative Layout Shift](https://web.dev/articles/cls)
+
+> "maximum session window with 1 second gap, capped at 5 seconds."
+> — [Evolving the CLS metric](https://web.dev/articles/evolving-cls) (2021-04-07)
+
+이 정의는 [Chrome 91](https://chromium.googlesource.com/chromium/src/+/main/docs/speed/metrics_changelog/cls.md)에 들어갔고, 이후 변경 기록에 윈도우 값을 바꾼 항목은 없다.
+
+**본문 범위**
+
+- 간격 1초 미만, 윈도우 최대 5초. CLS는 점수 합이 가장 큰 윈도우의 값이다.
+- 이동 점수 = 영향 비율 × 거리 비율. 같은 문서의 예는 0.75 × 0.25 = 0.1875다.
+- 사용자 입력 후 500ms 안의 이동은 `hadRecentInput`으로 제외할 수 있다.
+
+D12의 모델 CLS는 이 식으로 계산하고 `모델값`으로 표시한다.
+
+---
+
+## V11 · 103 Early Hints, `content-visibility`, bfcache 조건 — **확인됨**
+
+**103 Early Hints**
+
+> "The 103 (Early Hints) informational status code indicates to the client that the server is likely to
+> send a final response with the header fields included in the informational response."
+> — [RFC 8297](https://www.rfc-editor.org/rfc/rfc8297.txt)
+
+> "Early Hints are not useful if your server can send a 200 (or other final responses) right away."
+>
+> "Only available for navigation requests (that is, the main resource for the top level document)."
+>
+> "Only supports preconnect and preload (that is, prefetch isn't supported)."
+>
+> "Early Hints are recommended to only be sent over HTTP/2 or HTTP/3 connections and most browsers will
+> only accept them over those protocols."
+> — [Early Hints](https://developer.chrome.com/docs/web-platform/early-hints) (최종 수정 2026-07-10)
+
+| 지시 | Chrome | Edge | Firefox | Safari |
+|---|---|---|---|---|
+| preconnect | 103 | 103 | 120 | 17 |
+| preload | 103 | 103 | 123 | 미지원 |
+
+표는 같은 문서의 브라우저 지원 표시다. BCD의 103 항목도 Chrome 103, Firefox 120, Safari 17이고, Chrome과 Safari에 HTTP/2 이상이라고 적는다.
+
+**`content-visibility`**
+
+> "The element turns on layout containment, style containment, and paint containment. If the element is
+> not relevant to the user, it also skips its contents. Unlike hidden, the skipped contents must still be
+> available as normal to user-agent features such as find-in-page, tab order navigation, etc."
+> — [content-visibility](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility) (`auto` 값)
+
+BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.dev](https://web.dev/articles/content-visibility)는 2025-09-15라고 적어 엇갈린다.
+
+**bfcache** — [Back/forward cache](https://web.dev/articles/bfcache) (최종 수정 2026-10-16)
+
+> "The most important way to optimize for bfcache in all browsers is to never use the unload event."
+>
+> "Instead of using the unload event, use the pagehide event."
+>
+> "when Cache-Control: no-store is set on the page resource itself (as opposed to any subresource),
+> browsers have chosen not to store the page in bfcache so any pages using Cache-Control: no-store may not
+> be eligible for bfcache. There is work underway to change this behavior for Chrome in a
+> privacy-preserving manner."
+>
+> "a page with a non-null window.opener reference can't safely be put into bfcache"
+>
+> "The pageshow event has a persisted property, which is true if the page was restored from bfcache and
+> false otherwise."
+
+[Chrome 문서](https://developer.chrome.com/docs/web-platform/bfcache-ccns)(최종 수정 2025-09-09)는 안전할 때 `no-store` 페이지도 bfcache를 허용하는 변경을 설명한다. 100% 적용은 "expected"로만 적혀 있어 완료를 확인하지 못했다.
+
+**본문 범위**
+
+- 103은 서버가 최종 응답을 만드는 동안 쓸모가 있다. 최종 응답을 바로 보낼 수 있으면 쓸모가 없다.
+- 내비게이션 요청에서만 동작하고, preconnect와 preload만 지원한다. Safari는 preconnect만 된다.
+- `content-visibility: auto`는 화면 밖 내용의 렌더링을 건너뛰고, 내용은 찾기와 탭 이동에서 그대로 쓸 수 있다.
+- bfcache를 막는 대표 원인은 `unload`, `Cache-Control: no-store`, `window.opener` 참조다. 복원 여부는 `pageshow`의 `persisted`로 안다.
+
+**쓰지 않는다**: `content-visibility`의 Baseline 연도. web.dev의 "7x" 수치(그 글의 데모 값이다). `no-store`의 비율 수치. Chrome의 `no-store` 허용을 완료된 사실로 쓰는 것.
+
+---
+
+## V 범위 밖 — 집필 전에 확인해야 하는 것
+
+설계 5절의 장 내용 중 V1~V11이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
+
+| 장 | 항목 |
+|---|---|
+| 2 | TTFB의 정의와 구성 |
+| 3 | `preconnect`·`dns-prefetch`의 동작 (지원 버전은 BCD로 조회만 했다) |
+| 4 | gzip·Brotli, `Cache-Control`, ETag 재검증 |
+| 5 | 브라우저·렌더러·GPU 프로세스 분담, 점진적 파싱 |
+| 6·7 | CSS의 렌더 차단과 스크립트 실행 차단, FOUC, FOIT·FOUT, `font-display` |
+| 9 | 이벤트 루프, 태스크, 마이크로태스크, 렌더링 기회 |
+| 10 | 강제 동기 레이아웃을 유발하는 속성 |
+| 11 | 이미지 디코딩 메모리, 백그라운드 탭 타이머 제약 |
+| 12 | `defer`, `async`, `type=module`의 실행 시점 |
+| 14 | `IntersectionObserver` |
+| 15 | `document.write`, 파사드, 격리의 범위 |
+| 16 | `srcset`·`sizes` 선택 규칙 |
+| 17 | `Vary`와 캐시 키 |
+| 18 | `decoding` 속성 |
+| 20 | 하이드레이션, 스트리밍 SSR |
