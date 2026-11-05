@@ -5,8 +5,9 @@
 
 검증일: 2026-11-05 · 판정: 확인됨 8, 수정됨 3 (V3, V6, V8), 제외 0
 추가 항목: V12·V13 (Hero·1장 집필 때 추가, 2026-11-05, 둘 다 확인됨)
-추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 9, 수정됨 3 (V14, V16, V21)). 모델 가정 대조는 V38 뒤의 절에 있다.
+추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 9, 수정됨 3 (V14, V16, V21)). 모델 가정 대조는 V50 뒤의 절에 있다.
 추가 항목: V26~V38 (8~11장 집필 때 추가, 2026-11-05, 확인됨 12, 수정됨 1 (V29)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
+추가 항목: V39~V50 (2~4장 집필 때 추가, 2026-11-05, 전부 확인됨). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
 
 ## 읽는 법
 
@@ -1891,6 +1892,457 @@ Forced reflow, INP breakdown, DOM size 인사이트는 V31·V32·V34의 문서�
 
 ---
 
+## V39 · TTFB의 정의와 임계값, 일찍 보낸 바이트의 측정 — **확인됨**
+
+[Time to First Byte](https://web.dev/articles/ttfb) (최종 수정 2025-11-18)
+
+> "TTFB is a metric that measures the time between starting navigating to a page and when the first byte of a response begins to arrive."
+>
+> "TTFB is the sum of the following request phases:"
+>
+> "Good TTFB values are 0.8 seconds or less, and poor values are greater than 1.8 seconds."
+>
+> "Because TTFB isn't a Core Web Vitals metric, it's not absolutely necessary that sites meet the "good" TTFB threshold, provided that it doesn't impede their ability to score well on the metrics that matter."
+>
+> "Some servers allow early flushing of the document response to happen before the main body is available—either with just the HTTP headers, or with the <head> element, both of which could be considered similar in effect to Early Hints."
+>
+> "This is another reason why all these are measured as responseStart and so TTFB."
+>
+> "There is real value in sending back data early if the full response is going to take some more time. However, this does make it difficult to compare TTFB across different platforms or technologies"
+
+같은 글의 합계 항목은 Redirect time, Service worker startup time (if applicable), DNS lookup, Connection and TLS negotiation, Request이고, 마지막 항목은 첫 바이트가 도착할 때까지다.
+
+[Optimize Time to First Byte](https://web.dev/articles/optimize-ttfb) (최종 수정 2025-11-28)
+
+> "The server response time audit in Lighthouse excludes DNS lookup and redirect times, so it only represents a subset of TTFB."
+>
+> "One common contributor to a high TTFB is redirects."
+>
+> "Focus on eliminating same-origin redirects, as this is something you have direct control over."
+>
+> "The Server-Timing response header can be used in your application backend to measure distinct backend processes that could contribute to high latency."
+>
+> "Browsers are optimized to process markup efficiently when it's streamed, meaning that markup is handled in chunks as it arrives from the server."
+
+[Document request latency](https://developer.chrome.com/docs/performance/insights/document-latency) (최종 수정 2025-03-27)
+
+> "The navigation request was redirected one or more times."
+>
+> "It took more than 600ms for the server to respond to the request."
+>
+> "The response was uncompressed."
+
+**본문 범위**
+
+- TTFB 지표의 시계는 페이지 이동을 시작한 때 돌기 시작해 응답의 첫 바이트가 오기 시작할 때 멈춘다. 리다이렉트, 서비스 워커 시작, DNS, 연결과 TLS, 요청이 그 안에 있다.
+- 좋음은 0.8초 이하, 나쁨은 1.8초 초과다. Core Web Vitals가 아니고, web.dev는 이 값을 대강의 기준으로 적는다.
+- DevTools Timing 탭의 `Waiting (TTFB)`(V12)는 왕복 1회와 서버 준비 시간이다. 이름은 같지만 위 지표보다 좁다. 두 인용을 나란히 놓고 읽은 결론이다.
+- 헤더나 `<head>`를 일찍 보내도 `responseStart`로 잡혀 TTFB가 앞당겨진다. 그래서 TTFB 값은 서버 처리 시간이 아니고, 도구와 플랫폼 사이의 비교가 어렵다.
+- 서버 안의 시간은 `Server-Timing` 응답 헤더로 드러낼 수 있다. 예시 값 `auth;dur=55.5, db;dur=220`은 [General HTML performance](https://web.dev/learn/performance/general-html-performance)의 것이고 형식을 보이는 용도다.
+- 리다이렉트는 TTFB를 키우는 흔한 원인이고, 같은 출처 리다이렉트는 직접 고칠 수 있다.
+- 브라우저는 마크업을 도착한 조각 단위로 처리한다.
+- Chrome의 Document request latency 인사이트는 리다이렉트, 서버 응답 600ms 초과, 미압축 세 조건을 본다.
+
+**쓰지 않는다**: 600ms를 일반 임계값처럼 쓰는 것(그 인사이트의 기준이다). Chrome 115~132의 `responseStart` 변경 내력.
+
+---
+
+## V40 · 커밋 뒤에 못 하게 되는 일 (V8 보충) — **확인됨**
+
+[Jakarta Server Pages 4.0](https://jakarta.ee/specifications/pages/4.0/jakarta-server-pages-spec-4.0.html)
+
+> "Headers are not sent to the client until the first flush method is invoked. Therefore, it is possible to call methods that modify the response header, such as setContentType, sendRedirect, or error methods, up until the flush method is executed and the headers are sent. After that point, these methods become invalid, as per the Servlet specification."
+>
+> "If the page output is buffered and the buffer was flushed, an attempt to forward the request will result in an IllegalStateException."
+
+[Jakarta Servlet 6.1](https://jakarta.ee/specifications/servlet/6.1/jakarta-servlet-spec-6.1.html)
+
+> "Headers (other than those in a trailer) set after the response is committed will be ignored by the servlet container."
+>
+> "If the response is committed, these methods must throw an IllegalStateException."
+
+마지막 문장의 "these methods"는 `sendRedirect`와 `sendError`다.
+
+**본문 범위**
+
+- 첫 flush에서 헤더가 나간다. 그 뒤에는 `setContentType`, `sendRedirect`, 오류 메서드를 쓸 수 없고, 나중에 설정한 헤더는 무시된다.
+- 버퍼를 flush한 뒤 `<jsp:forward>`를 시도하면 `IllegalStateException`이 난다. `sendRedirect`와 `sendError`도 같다.
+- 그래서 flush는 상태 코드와 헤더가 정해진 뒤에 한다. 이 문장은 위 규칙에서 읽은 권고다.
+
+**쓰지 않는다**: 커밋 뒤 예외가 사용자 화면에서 어떻게 보이는지(컨테이너마다 다를 수 있고 확인하지 않았다).
+
+---
+
+## V41 · 혼잡 윈도우는 연결마다 따로 있고, 쉬면 줄어든다 — **확인됨**
+
+> "CONGESTION WINDOW (cwnd): A TCP state variable that limits the amount of data a TCP can send."
+> — [RFC 5681](https://www.rfc-editor.org/rfc/rfc5681.txt) 2절
+
+> "TCP does not share congestion control across multiple connections."
+> — [RFC 9114](https://www.rfc-editor.org/rfc/rfc9114.txt)
+
+> "a TCP connection adapts to its load, becoming more efficient with more sustained (or warm) connections."
+>
+> "performance of the underlying TCP connection gets better only when this connection has been in use for some time (warm connection)."
+>
+> "A persistent connection is one which remains open for a period of time, and can be reused for several requests, saving the need for a new TCP handshake"
+> — [Connection management in HTTP/1.x](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x)
+
+> "Therefore, a TCP SHOULD set cwnd to no more than RW before beginning transmission if the TCP has not sent data in an interval exceeding the retransmission timeout."
+>
+> "For the purposes of this standard, we define RW = min(IW,cwnd)."
+> — [RFC 5681](https://www.rfc-editor.org/rfc/rfc5681.txt) 4.1절
+
+**본문 범위**
+
+- 혼잡 윈도우는 연결의 상태이고 보낼 수 있는 양을 제한한다. 윈도우를 다 쓰면 ACK를 기다린다. 새 연결은 초기 윈도우에서 시작하고, 연결 사이에 혼잡 제어를 나누지 않는다.
+- 연결은 쓰일수록 효율이 좋아진다. 재사용한 연결은 핸드셰이크가 없고 윈도우가 이미 커져 있을 수 있다.
+- 재전송 타임아웃보다 오래 보내지 않은 연결은 윈도우를 초기값 이하로 되돌려야 한다(SHOULD). 그래서 재사용한 연결이 늘 넓지는 않다.
+- D3의 "초기 윈도우의 4배"는 모델값이다. 출처가 없다.
+
+**쓰지 않는다**: 데워진 윈도우의 실제 배수. 재전송 타임아웃의 값.
+
+---
+
+## V42 · HTTP/1.1의 병렬 연결, HTTP/2·3의 다중화, 도메인 샤딩 — **확인됨**
+
+[RFC 9113](https://www.rfc-editor.org/rfc/rfc9113.txt) HTTP/2
+
+> "Therefore, HTTP/1.0 and HTTP/1.1 clients use multiple connections to a server to make concurrent requests."
+>
+> "Specifically, it allows interleaving of messages on the same connection and uses an efficient coding for HTTP fields."
+>
+> "The resulting protocol is more friendly to the network because fewer TCP connections can be used in comparison to HTTP/1.x."
+>
+> "Note, however, that TCP head-of-line blocking is not addressed by this protocol."
+>
+> "Clients SHOULD NOT open more than one HTTP/2 connection to a given host and port pair"
+
+[RFC 9114](https://www.rfc-editor.org/rfc/rfc9114.txt) HTTP/3
+
+> "Because HTTP/1.1 does not include a multiplexing layer, multiple TCP connections are often used to service requests in parallel."
+>
+> "a lost or reordered packet causes all active transactions to experience a stall regardless of whether that transaction was directly impacted by the lost packet."
+>
+> "By providing reliability at the stream level and congestion control across the entire connection, QUIC has the capability to improve the performance of HTTP compared to a TCP mapping."
+
+[Connection management in HTTP/1.x](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Connection_management_in_HTTP_1.x)
+
+> "This technique is called domain sharding."
+>
+> "Unless you have a very specific immediate need, don't use this deprecated technique; switch to HTTP/2 instead."
+
+V7의 "In HTTP/2, domain sharding is no longer useful", "Domain sharding is even detrimental to performance."가 같은 문서다.
+
+**본문 범위**
+
+- HTTP/1.1에는 다중화 층이 없어서 병렬 요청에 연결을 여럿 쓴다. 호스트를 나눠 그 수를 늘리는 기법이 도메인 샤딩이다.
+- HTTP/2는 한 연결에 메시지를 섞어 보낸다. 클라이언트는 호스트와 포트의 쌍마다 연결을 하나만 여는 것이 기본이다(SHOULD NOT).
+- HTTP/2에서도 TCP의 패킷 손실은 그 연결의 모든 요청을 세운다.
+- HTTP/3은 QUIC 위에서 스트림 단위로 신뢰성을 처리하고 혼잡 제어는 연결 전체로 한다. "개선할 수 있다"로만 쓴다.
+- 샤딩이 HTTP/2에서 해로운 이유: 호스트마다 DNS와 연결을 따로 치르고(V24), 연결마다 윈도우를 따로 키운다(V41). 이 이유는 위 규칙에서 읽은 것이고 MDN의 문장은 "해롭다"까지다.
+
+**쓰지 않는다**: "HTTP/3이 언제나 더 빠르다". 프로토콜별 지원률. 연결 병합(coalescing)의 세부.
+
+---
+
+## V43 · `preconnect`와 `dns-prefetch` — **확인됨**
+
+[HTML Standard 4.6.8 Link types](https://html.spec.whatwg.org/multipage/links.html)
+
+> "The user agent should attempt to initiate a preconnect and perform the full connection handshake (DNS+TCP for HTTP, and DNS+TCP+TLS for HTTPS origins) whenever possible, but is allowed to elect to perform a partial handshake (DNS only for HTTP, and DNS or DNS+TCP for HTTPS origins), or skip it entirely, due to resource constraints or other reasons."
+>
+> "This connection is obtained but not used directly. It will remain in the connection pool for subsequent use."
+
+[rel=preconnect](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel/preconnect)
+
+> "It has no benefit on same-origin requests because the connection is already open."
+
+[Using dns-prefetch](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/dns-prefetch)
+
+> "while dns-prefetch only performs a DNS lookup, preconnect establishes a connection to a server."
+>
+> "If a page needs to make connections to many third-party domains, preconnecting them all is counterproductive."
+>
+> "Some resources such as fonts are loaded in anonymous mode. In such cases you should set the crossorigin attribute with the preconnect hint. If you omit it, the browser will only perform the DNS lookup."
+
+[Establish network connections early](https://web.dev/articles/preconnect-and-dns-prefetch) (최종 수정 2019-07-30)
+
+> "Only preconnect to critical domains you will use soon because the browser closes any connection that isn't used within 10 seconds."
+>
+> "Unnecessary preconnecting can delay other important resources, so limit the number of preconnected domains and test the impact preconnecting makes."
+>
+> "Implementing dns-prefetch fallback in the same <link> tag causes a bug in Safari where preconnect gets cancelled."
+
+**본문 범위**
+
+- `preconnect`는 그 출처로 DNS, TCP, TLS를 미리 해 두라는 힌트다. 표준은 일부만 하거나 건너뛸 수 있게 둔다. "연결이 열린다"고 단정하지 않는다.
+- 다른 출처에만 쓸모가 있다. 같은 출처는 이미 연결되어 있다.
+- `dns-prefetch`는 DNS만 한다. 중요한 연결 몇 개만 `preconnect`, 나머지는 `dns-prefetch`로 둔다.
+- 폰트처럼 익명 모드로 받는 리소스에는 `crossorigin`을 붙인다. 없으면 DNS 조회까지만 된다.
+- 안 쓰는 `preconnect`는 다른 리소스를 늦출 수 있다. web.dev는 쓰이지 않은 연결을 10초 안에 닫는다고 적는다(2019년 글이므로 연도를 쓴다).
+- 둘을 함께 쓸 때는 `link`를 나눈다(2019).
+
+**쓰지 않는다**: DNS 조회의 "20–120 ms". 브라우저별 지원 버전.
+
+---
+
+## V44 · 103 Early Hints 보충 (V11) — **확인됨**
+
+> "Early Hints are not useful if your server can send a 200 (or other final responses) right away."
+> — [Early Hints](https://developer.chrome.com/docs/web-platform/early-hints) (최종 수정 2026-07-10)
+
+> "One downside to 103 Early Hints is that, like caching, they can mask the "real" TTFB of a site."
+>
+> "If your website doesn't do a lot of processing on the backend to prepare markup—for example, static sites—then 103 Early Hints probably won't help much."
+> — [Optimize Time to First Byte](https://web.dev/articles/optimize-ttfb)
+
+> "The 103 Early Hints counts as the "first bytes"."
+> — [Time to First Byte](https://web.dev/articles/ttfb)
+
+**본문 범위**
+
+- 103은 서버가 본문을 만드는 동안 쓰는 수단이다. 서버 처리가 짧은 페이지에는 효과가 작다.
+- 103은 TTFB의 첫 바이트로 잡히므로 느린 서버를 가릴 수 있다. V39의 flush와 같은 이유다.
+
+---
+
+## V45 · 텍스트 압축 — **확인됨**
+
+[General HTML performance](https://web.dev/learn/performance/general-html-performance) (최종 수정 2023-11-01)
+
+> "Text-based responses such as HTML, JavaScript, CSS, and SVG images should be compressed to reduce their transfer size over the network in order for them to download more quickly."
+>
+> "The most widely used compression algorithms are gzip and Brotli. Brotli results in about a 15% to 20% improvement over gzip."
+>
+> "Very small resources—less than 1 KiB—don't compress very well, or sometimes don't even compress at all."
+>
+> "Large resources—such as JavaScript and CSS for example—take significantly more time to parse and evaluate after the browser has decompressed them"
+>
+> "Static compression removes the latency involved in compression itself, which can add to server response times in the case of dynamic compression."
+>
+> "Static resources—such as JavaScript, CSS, and SVG images—should be statically compressed, whereas HTML resources—especially if they are dynamically generated for authenticated users—should be dynamically compressed."
+
+> "it is recommended to activate it for all files except already compressed ones like images, audio files and videos."
+> — [Compression in HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression)
+
+> "Content-Encoding is primarily used to allow a representation's data to be compressed without losing the identity of its underlying media type."
+> — [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.txt) 8.4절
+
+> "This specification defines a lossless compressed data format"
+> — [RFC 7932](https://www.rfc-editor.org/rfc/rfc7932.txt) (Brotli)
+
+**본문 범위**
+
+- HTML, JS, CSS, SVG 같은 텍스트 응답을 압축한다. 이미지, 음성, 영상처럼 이미 압축된 파일은 뺀다.
+- 브라우저가 `Accept-Encoding`으로 지원 목록을 보내고 서버가 고른 방식을 `Content-Encoding`으로 알린다. 흔한 방식은 gzip과 Brotli이고 둘 다 손실이 없다.
+- web.dev는 Brotli가 gzip보다 약 15~20% 낫다고 적는다(2023). 연도와 출처를 함께 쓴다.
+- 1KiB 미만은 잘 줄지 않는다.
+- 줄어드는 것은 전송 크기다. 큰 JS·CSS는 푼 뒤에 파싱과 평가가 그대로 든다.
+- 정적 파일은 미리 압축하고 동적 HTML은 요청 때 압축한다. 요청 때의 압축은 서버 응답 시간에 더해질 수 있다.
+
+**쓰지 않는다**: 압축 수준별 수치. zstd와 사전 압축의 지원 현황(확인하지 않았다). Lighthouse 문서의 Brotli 지원 문장(2019년 수정본이고 낡았다). 프록시 앞에서 flush가 어떻게 되는지(V8).
+
+---
+
+## V46 · `Cache-Control`과 신선도 — **확인됨**
+
+[RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.txt) HTTP Caching
+
+> "The max-age response directive indicates that the response is to be considered stale after its age is greater than the specified number of seconds."
+>
+> "The no-cache response directive, in its unqualified form (without an argument), indicates that the response MUST NOT be used to satisfy any other request without forwarding it for validation and receiving a successful response"
+>
+> "The no-store response directive indicates that a cache MUST NOT store any part of either the immediate request or the response and MUST NOT use the response to satisfy any other request."
+>
+> "Since origin servers do not always provide explicit expiration times, a cache MAY assign a heuristic expiration time when an explicit time is not specified"
+
+[HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)
+
+> "The no-cache directive does not prevent the storing of responses but instead prevents the reuse of responses without revalidation."
+>
+> "Heuristic caching is a workaround that came before Cache-Control support became widely adopted, and basically all responses should explicitly specify a Cache-Control header."
+>
+> "The max-age=0 directive in the request specifies "reuse of responses with an age of 0 or less" — so, in effect, intermediately stored responses are not reused."
+>
+> "If a response contains personalized content and you want to store the response only in the private cache, you must specify a private directive."
+
+> "Latency matters far more than bandwidth to web performance, so avoiding network latency for key requests can dramatically improve user-perceived performance."
+>
+> "All cacheable subresource requests should have a cache lifetime of at least 30 days (2592000 seconds)."
+> — [Use efficient cache lifetimes](https://developer.chrome.com/docs/performance/insights/cache) (2025-10-08)
+
+**본문 범위**
+
+- `max-age`는 신선한 기간을 초로 정한다. 신선한 응답은 서버에 묻지 않고 쓴다.
+- `no-cache`는 저장은 하되 쓰기 전마다 서버에 확인한다. `no-store`는 저장하지 않는다. 이름과 달리 `no-cache`가 "캐시 안 함"이 아니다.
+- 헤더가 없으면 브라우저가 `Last-Modified` 등으로 어림해서 기간을 정할 수 있다. 쓸 응답에는 `Cache-Control`을 명시한다.
+- 개인화된 응답을 공유 캐시에 두지 않으려면 `private`를 쓴다.
+- 일반 새로고침의 요청에는 `Cache-Control: max-age=0`이 실려 저장된 응답을 그대로 쓰지 않는다. MDN은 이것을 단순화한 모습이라고 적고, Safari는 조금 다르다고 적는다. 그래서 새로고침은 재방문과 같은 측정이 아니다.
+- Chrome의 Use efficient cache lifetimes 인사이트는 캐시할 수 있는 하위 리소스에 30일 이상을 요구한다. 이 값은 그 인사이트의 기준이다.
+
+**쓰지 않는다**: 어림 기간의 10%를 브라우저의 실제 값으로 쓰는 것. 30일을 일반 규칙처럼 쓰는 것.
+
+---
+
+## V47 · ETag와 재검증 — **확인됨**
+
+> "this allows recipient servers to send a 304 (Not Modified) response to indicate when one of those stored responses matches the selected representation."
+> — [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.txt) 13.1.2절
+
+> "there is no need for the server to transfer a representation of the target resource because the request indicates that the client, which made the request conditional, already has a valid representation"
+> — RFC 9110 15.4.5절
+
+> "An entity tag is an opaque validator for differentiating between multiple representations of the same resource"
+> — RFC 9110 8.8.3절
+
+[General HTML performance](https://web.dev/learn/performance/general-html-performance) (최종 수정 2023-11-01)
+
+> "On subsequent requests, the browser sends the ETag value through the If-None-Match request header."
+>
+> "While this still incurs network latency, a 304 Not Modified response is much smaller than an entire HTML resource."
+>
+> "However, the network latency involved in revalidating a resource's freshness is still its own sort of downside."
+
+> "ETag and Last-Modified both serve the same purpose: determining whether the browser needs to re-download a cached file that has expired."
+> — [Prevent unnecessary network requests with the HTTP Cache](https://web.dev/articles/http-cache) (최종 수정 2018-11-05)
+
+**본문 범위**
+
+- 서버가 준 `ETag`를 브라우저가 `If-None-Match`로 돌려보내고, 같으면 서버는 본문 없이 304로 답한다. 바뀌었으면 200과 새 본문이다.
+- 304는 바이트를 아끼지만 왕복은 남는다.
+- `Last-Modified`도 같은 목적이다.
+- 값의 만드는 법은 서버가 정한다. 내용의 해시가 흔하다. 브라우저는 값을 해석하지 않는다.
+
+**쓰지 않는다**: 강한·약한 검증자의 세부.
+
+---
+
+## V48 · 파일명 해시와 긴 캐시, HTML의 캐시 — **확인됨**
+
+[Prevent unnecessary network requests with the HTTP Cache](https://web.dev/articles/http-cache) (최종 수정 2018-11-05)
+
+> "Typically, you do this by embedding a fingerprint of the file, or a version number, in its filename—for example, style.x234dff.css."
+>
+> "When responding to requests for URLs that contain "fingerprint" or versioning information, and whose contents are never meant to change, add Cache-Control: max-age=31536000 to your responses."
+>
+> "How do you notify browsers to update the "stale" cached copy of the file? You can't, at least not without changing the URL of the resource."
+
+[HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)
+
+> "Cache busting is a technique to make a response cacheable over a long period by changing the URL when the content changes."
+>
+> "Unlike subresources, main resources cannot be cache busted because their URLs can't be decorated in the same way that subresource URLs can be."
+>
+> "However, when the user reloads, a revalidation request is sent even though the server knows that the content is immutable."
+
+> "You can also add the immutable property to your Cache-Control header as a further optimization, though it will be ignored in some browsers."
+> — [Prevent unnecessary network requests with the HTTP Cache](https://web.dev/articles/http-cache) (최종 수정 2018-11-05)
+
+> "Clients SHOULD NOT issue a conditional request during the response's freshness lifetime (e.g., upon a reload) unless explicitly overridden by the user (e.g., a force reload)."
+> — [RFC 8246](https://www.rfc-editor.org/rfc/rfc8246.txt)
+
+[General HTML performance](https://web.dev/learn/performance/general-html-performance)
+
+> "This means that your cached HTML document may become stale following a deployment, as it would contain references to outdated subresources."
+>
+> "If a page's HTML contents are personalized in some way—such as for an authenticated user—you very likely don't want to cache content at all for a variety of concerns, including security and freshness."
+
+**본문 범위**
+
+- 내용이 바뀌면 파일명이 바뀌게 만들고 그 URL에 1년(`max-age=31536000`)을 준다. 긴 캐시의 문제인 "이미 받아 간 파일을 바꿀 수 없음"을 URL로 푼다.
+- `immutable`은 신선한 동안 새로고침에서도 재검증을 생략하라는 표시다. 2018년 web.dev는 일부 브라우저가 무시한다고 적었다. "무시될 수 있다"로 쓴다.
+- HTML은 URL을 바꿀 수 없어서 짧게 두거나 재검증한다. HTML을 오래 캐시하면 배포 뒤 옛 파일을 가리킬 수 있다.
+- 개인화된 HTML은 캐시하지 않는 쪽이 기본이다.
+
+**쓰지 않는다**: 빌드 도구 이름과 설정. web.dev의 "HTML 5분" 값(정적 HTML 전제다). 쿼리 문자열 버전(`?v=`)의 동작(확인하지 않았다).
+
+---
+
+## V49 · bfcache 보충 (V11) — **확인됨**
+
+[Back/forward cache](https://web.dev/articles/bfcache) (최종 수정 2026-10-16)
+
+> "bfcache is a snapshot of the entire page in memory, including the JavaScript heap, whereas the HTTP cache contains only the responses for previously made requests."
+>
+> "browsers pause any pending timers or unresolved promises for pages in bfcache"
+>
+> "Chrome has now deprecated the unload event, so it will no longer fire in Chrome, except on iOS where all browsers use the WebKit rendering engine, and so behave like Safari."
+>
+> "On desktop, Firefox (and in the past, Chrome) have chosen to make pages ineligible for bfcache if they add an unload listener"
+>
+> "Pages with an open IndexedDB connection."
+>
+> "Pages with in-progress fetch() or XMLHttpRequest."
+>
+> "Chrome (as of 149) and Safari do no block on open WebSockets but other browsers do."
+>
+> "As a result, directives like Cache-Control: no-cache or Cache-Control: max-age=0 are not taken into account, and no revalidation occurs before the content is displayed to the user."
+>
+> "Since Cache-Control: no-store restricts a page's eligibility for bfcache, it should only be set on pages that contain sensitive information where caching of any sort is never appropriate."
+
+> "The no-cache directive (or equivalent, such as max-age=0, must-revalidate) does not guarantee revalidation for history navigations — such as those made using the Back button."
+> — [HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching)
+
+**본문 범위**
+
+- bfcache는 페이지 전체의 메모리 스냅샷이고, HTTP 캐시는 응답만 담는다. 뒤로·앞으로 이동에서 페이지를 그대로 되살린다. 타이머와 프라미스는 멈췄다가 이어 간다.
+- V11의 세 원인에 더해 일부 브라우저는 열린 IndexedDB 연결, 진행 중인 요청이 있는 페이지를 넣지 않는다. 표현은 "일부 브라우저"다.
+- `unload`는 브라우저마다 다르다. Chrome은 폐기했고, 데스크톱 Firefox는 `unload`가 있으면 넣지 않는다. 어느 쪽이든 쓰지 말고 `pagehide`를 쓴다.
+- 복원된 페이지는 재검증 없이 그대로 보인다. 재고나 장바구니처럼 바뀌는 값은 `pageshow`의 `persisted`를 보고 갱신한다.
+- `no-store`는 민감한 페이지에만 쓴다.
+
+**쓰지 않는다**: `WebSocket` 조건의 브라우저별 세부. 복원 비율.
+
+---
+
+## V50 · 2~4장의 DevTools 표시 — **확인됨**
+
+[Network features reference](https://developer.chrome.com/docs/devtools/network/reference) (최종 수정 2024-07-16)
+
+> "Protocol. The protocol of the request (for example, h2 for HTTP/2, h3 for HTTP/3, etc)."
+>
+> "Connection ID. The connection ID of the request in a client session, if any."
+>
+> "Initial connection. The browser is establishing a connection, including TCP handshakes or retries and negotiating an SSL."
+>
+> "DNS Lookup. The browser is resolving the request's IP address."
+>
+> "Content Download. The browser is receiving the response, either directly from the network or from a service worker."
+>
+> "Early Hints. An HTTP 103 Early Hints response."
+>
+> "Open the Headers tab and scroll down to General, Response Headers, Request Headers, and, optionally, Early Hints Headers sections."
+>
+> "Select Settings > Big request rows and then look at the bottom value of the Size column."
+>
+> "Size. The combined size of the response headers plus the response body, as delivered by the server."
+
+[Use efficient cache lifetimes](https://developer.chrome.com/docs/performance/insights/cache) (2025-10-08)
+
+> "Use the Network panel in Chrome DevTools to verify Cache-Control headers are set as expected. Additionally, the Size column in the Network panel indicates if a request was actually served from cache."
+
+[Test back/forward cache](https://developer.chrome.com/docs/devtools/application/back-forward-cache) (최종 수정 2022-05-04)
+
+> "On your page, open DevTools, then navigate to Application > Background services > Back/forward cache."
+
+[Back/forward cache](https://web.dev/articles/bfcache) (최종 수정 2026-10-16)
+
+> "In DevTools, go to Application -> Back-forward Cache."
+
+두 문서의 메뉴 이름이 다르다. 2022년 문서와 2026년 문서다. 본문은 Application 패널의 back/forward cache 항목으로 쓴다.
+
+**본문 범위**
+
+- 위 인용의 탭·열·단계 이름. UI 문자열은 영어 원문 그대로 쓴다.
+- Protocol, Connection ID 열은 표 머리를 오른쪽 클릭해 켠다(같은 문서의 "Right-click the header of the Requests table").
+- Timing 탭의 단계: `Queueing`, `DNS Lookup`, `Initial connection`, `Waiting (TTFB)`, `Content Download`. V7의 인용대로 HTTP/1.x에서 연결 6개가 차면 `Queueing`에 머문다.
+- Size 열로 캐시에서 왔는지 본다. Big request rows의 아래쪽 값이 압축을 푼 크기다.
+
+**쓰지 않는다**: 단축키. Size 열의 문구 그대로(문서에 없다). 화면 배치.
+
+---
+
 ## D1 모델 가정 대조 (V14~V24 기준, 2026-11-05)
 
 Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
@@ -1912,13 +2364,10 @@ Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
 
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 
-설계 5절의 장 내용 중 V1~V38이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
+설계 5절의 장 내용 중 V1~V50이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
 
 | 장 | 항목 |
 |---|---|
-| 2 | TTFB의 정의와 구성 |
-| 3 | `preconnect`·`dns-prefetch`의 동작 (지원 버전은 BCD로 조회만 했다) |
-| 4 | gzip·Brotli, `Cache-Control`, ETag 재검증 |
 | 12 | `defer`, `async`, `type=module`의 실행 시점 |
 | 14 | `IntersectionObserver` |
 | 15 | `document.write`, 파사드, 격리의 범위 |

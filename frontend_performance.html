@@ -310,6 +310,11 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
 .lv-mark{position:absolute; top:0; bottom:0; width:1px; background:var(--border-2)}
 .lv-head{position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--text)}
 .lv-bar-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:8px 0 0; font-size:13px}
+.cw-out{margin:10px 0 0; font-family:var(--mono); font-size:13px; color:var(--text-dim)}
+.cw-out b{color:var(--text)}
+.cw-rounds{list-style:none; margin:8px 0 0; padding:0; font-family:var(--mono); font-size:12px; color:var(--text-dim)}
+.cw-rounds li{display:grid; grid-template-columns:minmax(0,120px) minmax(0,1fr); gap:8px; align-items:center; margin:3px 0}
+.cw-rounds i{display:block; height:10px; min-width:2px; border-radius:3px; background:var(--accent)}
 .lv-now{flex:1 1 160px; min-width:0; font-family:var(--mono); font-size:12px; color:var(--text-dim)}
 .lv-cls{font-family:var(--mono); font-size:12px; color:var(--text)}
 
@@ -610,19 +615,348 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
     <section id="ttfb" data-title="서버 시간과 TTFB">
       <div class="sec-head"><span class="kicker">2부 바이트가 도착하기까지 · 2장</span></div>
       <h2>⏱️ 서버의 200ms와 사용자의 TTFB는 다른 시계다 <span class="lvl">🟢</span></h2>
-      <p class="dim">집필 중 · 서버 처리 시간, TTFB, 문서 다운로드의 구분, JSP 응답 버퍼와 flush</p>
+
+      <p class="lead">네 장면 가운데 김주임은 흰 화면부터 재 보기로 했습니다. 서버가 200ms에 응답했으니 첫 바이트도 그쯤
+      도착했을 거라 생각했습니다. 그런데 동료 자리의 Network 패널에서 문서 요청을 열어 보니 첫 바이트까지의 막대가 200ms보다
+      훨씬 깁니다. 서버 로그가 틀린 것은 아닙니다. 나머지 시간은 누구의 시계에 찍혀 있을까요.</p>
+
+      <h3>🕰️ 같은 요청을 세 시계가 다르게 잰다</h3>
+
+      <p>"응답 시간"이라는 말 하나가 서로 다른 구간을 가리키고 있었습니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>시계</th><th>도는 구간</th><th>안에 든 것</th></tr>
+          <tr><td>서버 로그의 elapsed</td><td>서버가 요청을 받은 뒤 응답을 만드는 동안</td><td>서버 처리</td></tr>
+          <tr><td>DevTools의 <code>Waiting (TTFB)</code></td><td>요청을 보낸 뒤 첫 바이트까지</td><td>왕복 1회와 서버의 응답 준비</td></tr>
+          <tr><td><span class="term" data-t="TTFB">TTFB</span> 지표</td><td>페이지 이동을 시작한 때부터 첫 바이트가 오기 시작할 때까지</td><td>리다이렉트, 서비스 워커 시작, DNS, 연결과 TLS, 요청</td></tr>
+        </table>
+      </div>
+
+      <p>이름이 같아도 아래 두 줄은 같은 값이 아닙니다. 표의 마지막 줄이 사용자의 시계입니다. 서버 로그에 없는 구간은 요청이
+      서버에 닿기 전에 펼쳐져 있습니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>구간</th><th>왕복</th><th>건너뛰는 때</th><th>자세히</th></tr>
+          <tr><td>DNS</td><td>호스트마다 따로 조회한다</td><td>캐시되어 있으면 왕복이 없다</td><td><a class="link" href="network_basics.html#name">이름의 문제</a></td></tr>
+          <tr><td>TCP</td><td>3단계 핸드셰이크</td><td>열린 연결을 다시 쓸 때</td><td><a class="link" href="network_basics.html#reliable">신뢰의 문제</a></td></tr>
+          <tr><td>TLS</td><td>TLS 1.3의 일반 핸드셰이크는 1-RTT. 버전과 재개 여부에 따라 다르다</td><td>열린 연결을 다시 쓸 때</td><td><a class="link" href="https_tutorial.html#handshake">핸드셰이크</a></td></tr>
+          <tr><td>요청</td><td>1왕복</td><td>없다</td><td></td></tr>
+        </table>
+      </div>
+
+      <p>Hero의 시뮬레이터는 이 넷을 1왕복씩으로 줄여 계산합니다. RTT 100ms에 서버 처리 200ms면 첫 바이트는 600ms입니다(<b>모델값</b>,
+      가정은 시뮬레이터의 접힌 목록에 있습니다). 서버의 몫은 그 3분의 1. 나머지 왕복 네 번은 서버 로그 어디에도 없습니다.
+      앞에 리다이렉트가 붙으면 시계는 더 길어지는데, 리다이렉트는 TTFB를 키우는 흔한 원인이고 같은 출처의 것은 직접 고칠 수 있습니다.</p>
+
+      <p>기준값도 있습니다. web.dev는 0.8초 이하를 좋음, 1.8초 초과를 나쁨으로 적습니다. 다만 TTFB는 Core Web Vitals가 아니고,
+      이 값은 대강의 기준입니다. 첫 바이트 뒤로도 시계는 멈추지 않아서, Timing 탭의 <code>Content Download</code>가 본문을 받는
+      시간을 따로 보여 줍니다.</p>
+
+      <h3>🪣 JSP는 첫 조각을 붙잡고 있을 수 있다</h3>
+
+      <p>브라우저는 마크업을 도착한 조각부터 처리합니다. 그렇다면 서버가 head를 먼저 쓰면 그만큼 먼저 나갈 것처럼 보입니다.
+      상품목록 JSP도 head부터 쓰고 있었습니다. 그런데 JSP의 출력은 곧장 나가지 않습니다.</p>
+
+      <p>JSP는 기본으로 버퍼를 켜고, 크기는 구현이 정하되 8kb 이상입니다. <code>autoFlush</code>의 기본값은 true라서 버퍼가
+      차면 내보내고, 차기 전에는 명시적으로 flush해야 응답 스트림으로 나갑니다. 그 아래에 서블릿 컨테이너의 응답 버퍼가 한 층 더
+      있을 수 있어서, JSP의 flush가 곧 클라이언트 전송은 아닐 수도 있습니다. flush 없이 head가 버퍼보다 작으면 상품 조회가 끝날 때까지
+      head는 서버 안에 머뭅니다. 그동안 브라우저는 CSS 주소조차 모르는 셈입니다.</p>
+
+      <pre class="language-markup"><code class="language-markup">&lt;%-- 여기까지 쓴 head 를 내보내고, 상품 조회는 include 안쪽에서 한다 --%&gt;
+&lt;jsp:include page="/WEB-INF/product/list-body.jsp" flush="true"/&gt;</code></pre>
+
+      <p><code>&lt;jsp:include&gt;</code>의 <code>flush</code> 기본값은 false이고, true면 포함하기 전에 버퍼를 비웁니다. 한 줄이면
+      끝날 일처럼 보여도 대가가 있습니다. 첫 flush로 헤더가 나가고 응답이 <span class="term" data-t="커밋">커밋</span>됩니다.
+      그 뒤에는 <code>sendRedirect</code>와 <code>sendError</code>, <code>&lt;jsp:forward&gt;</code>가 <code>IllegalStateException</code>을
+      내고, 새로 설정한 헤더는 무시됩니다. flush 뒤에 상품 조회가 실패해도 오류 페이지로 보내지 못할 수 있다는 뜻입니다. 그래서
+      flush는 권한 확인과 리다이렉트 판단이 끝나 상태 코드와 헤더가 정해진 자리 뒤에 둡니다.</p>
+
+      <h3>🎭 TTFB가 줄었다고 서버가 빨라진 것은 아니다</h3>
+
+      <p>flush를 넣고 다시 재면 TTFB는 앞당겨질 수 있습니다. 헤더나 head만 일찍 보내도 <code>responseStart</code>로 잡히기
+      때문입니다. 사용자에게는 이득이어도 서버 처리 시간은 그대로이고, flush 여부가 다른 두 페이지의 TTFB는 나란히 놓기 어렵습니다.
+      서버 안의 시간은 <code>Server-Timing</code> 응답 헤더로 따로 드러낼 수 있습니다.</p>
+
+      <pre class="trace"><code>Server-Timing: auth;dur=55.5, db;dur=220</code></pre>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>Network 패널에서 문서 요청을 고르고 Timing 탭을 엽니다.</li>
+          <li><code>DNS Lookup</code>, <code>Initial connection</code>, <code>Waiting (TTFB)</code>, <code>Content Download</code>의 길이를 견줍니다.</li>
+          <li><code>Waiting (TTFB)</code>를 서버 로그의 시간과 맞춰 봅니다. 왕복 1회가 더 들어 있으므로 그만큼은 길게 나옵니다.</li>
+          <li>Performance 패널에서 로드를 기록하고, Insights의 Document request latency에서 리다이렉트, 서버 응답, 압축 항목을 봅니다.</li>
+        </ol>
+      </div>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>서버 로그는 요청이 닿은 뒤의 시계입니다.</strong>
+        TTFB에는 그 앞의 왕복이 들어 있고, JSP에서는 버퍼와 flush가 첫 바이트가 나가는 때를 정합니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-ttfb" data-answer="b">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">상품목록 JSP의 head 뒤에 flush를 넣었더니 TTFB가 줄었습니다. 이 결과로 말할 수 있는 것은?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> 서버의 상품 조회가 빨라졌다</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> 첫 바이트가 일찍 나갔을 뿐, 서버 처리 시간은 따로 봐야 한다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 앞으로도 상품 조회가 실패하면 오류 페이지로 보낼 수 있다</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> DNS와 TLS 왕복이 사라졌다</button>
+        <div class="explain"><b>정답 B.</b> 일찍 보낸 head도 첫 바이트로 잡히므로 TTFB만으로는 서버가 빨라졌는지 모릅니다.
+        서버 안의 시간은 Server-Timing으로 봅니다. flush로 응답이 커밋되면 오류 페이지로 보내는 일은 오히려 어려워지고, 연결 왕복은 그대로입니다.</div>
+      </div>
     </section>
 
     <section id="connection" data-title="연결과 슬로 스타트">
       <div class="sec-head"><span class="kicker">2부 바이트가 도착하기까지 · 3장</span></div>
       <h2>🚰 연결이 있어도 처음부터 빠르지 않다 <span class="lvl">🟢</span></h2>
-      <p class="dim">집필 중 · 슬로 스타트, 연결 제한과 다중화, preconnect, 103 Early Hints</p>
+
+      <p class="lead">첫 바이트가 왔으면 연결은 열린 것이고, 나머지는 회선 속도대로 쏟아질 것처럼 보였습니다. 그런데 Timing 탭의
+      <code>Content Download</code>는 파일 크기를 회선 속도로 나눈 값보다 깁니다. 회선은 비어 있는데 서버가 보내지 않는 시간이 있다는
+      뜻일지도 모릅니다.</p>
+
+      <h3>🐢 서버는 얼마나 보내도 되는지 모른다</h3>
+
+      <p>새 연결을 연 서버는 그 길의 용량을 알지 못합니다. 그래서 TCP는 응답 확인(ACK) 없이 내보낼 양을
+      <span class="term" data-t="혼잡 윈도우">혼잡 윈도우</span>로 묶어 두고, ACK가 올 때마다 조금씩 늘립니다. 이 시작 구간이
+      <span class="term" data-t="슬로 스타트">슬로 스타트</span>입니다. 윈도우를 다 보낸 서버는 회선이 비어 있어도 ACK를 기다립니다.</p>
+
+      <p>시작값은 어디까지가 사실일까요. RFC 6928은 초기 혼잡 윈도우의 상한을 10세그먼트로 제안했고, 세그먼트가 1460바이트면
+      14600바이트입니다. 이 RFC는 실험 문서이고 실제 값은 서버 구현에 따라 다릅니다. "왕복마다 두 배"도 RFC의 문장이 아닙니다.
+      RFC 5681은 ACK 하나에 늘릴 수 있는 폭의 상한을 정할 뿐이고, 세그먼트마다 ACK가 올 때의 값이 두 배입니다. 아래 계산기는 그렇게
+      가정합니다.</p>
+
+      <div class="demo" id="slowDemo" data-model="1">
+        <span class="demo-tag">첫 왕복 계산기</span>
+        <p>파일 크기와 RTT를 바꿔 왕복 수가 어디서 늘어나는지 봅니다. 버튼은 상품목록의 리소스 크기입니다.</p>
+        <div class="picker" id="slowPresets"></div>
+        <div class="lv-net">
+          <label>RTT <output data-show="rtt"></output>
+            <input type="range" data-cw="rtt"></label>
+          <label>파일 크기 <output data-show="kb"></output>
+            <input type="range" data-cw="kb" min="10" max="1000" step="10"></label>
+        </div>
+        <div class="picker"><button class="pick" data-cw="warm" aria-pressed="false"></button></div>
+        <p class="cw-out" aria-live="polite">왕복 <b data-out="rounds"></b> · 첫 바이트 뒤 <b data-out="after"></b> ·
+          요청부터 마지막 바이트까지 <b data-out="arrive"></b></p>
+        <ol class="cw-rounds"></ol>
+        <div class="model-note"><b>모델값</b> · 이 계산기의 수치는 실측이 아니라 가정으로 계산한 값입니다.
+          <details><summary>가정 자세히 보기</summary><ul></ul></details></div>
+      </div>
+
+      <p>크기를 10KB로 내리면 왕복이 한 번으로 줄어듭니다. 그렇다고 "14KB 안에 넣으면 왕복 한 번"을 규칙으로 삼을 수는 없습니다.
+      이 계산은 TLS와 헤더 바이트를 세지 않았고, 초기 윈도우도 서버마다 다르기 때문입니다. RTT를 키우면 시간이 왕복 수만큼
+      불어나는 것도 보입니다. 윈도우가 왕복 한 번에 회선이 나를 수 있는 양을 넘어선 뒤로는 대역폭이 시간을 정합니다.</p>
+
+      <p>데운 연결 버튼은 재사용한 연결을 흉내 냅니다. 윈도우는 연결의 상태라서 한 번 쓴 연결은 윈도우가 이미 커져 있을 수 있고, 핸드셰이크도
+      없습니다. 다만 늘 넓지는 않은데, RFC 5681이 재전송 타임아웃보다 오래 쉰 연결의 윈도우를 초기값 이하로 되돌리라고 적기 때문입니다.</p>
+
+      <h3>🔢 연결을 여러 개 열면 되지 않을까</h3>
+
+      <p>연결 하나가 천천히 시작한다면 여러 개를 열면 될 것 같습니다. 실제로 HTTP/1.1이 그렇게 해 왔습니다(<a class="link" href="network_basics.html#httpn">리소스 열 개에 인사를 열 번 한다</a>). 다중화 층이 없어서
+      병렬 요청에 연결을 여럿 씁니다. 그 수는 표준이 정한 값이 아닙니다. RFC 9112는 숫자를 정하지 않고, Chrome이 출처당 6개를 쓰며
+      6개가 흔한 값입니다. 같은 출처의 일곱째 요청은 Timing 탭의 <code>Queueing</code>에서 기다립니다.</p>
+
+      <p>이 수를 늘리려고 호스트를 나눈 기법이 <span class="term" data-t="도메인 샤딩">도메인 샤딩</span>입니다. HTTP/2에서는 한 연결에 요청을
+      섞어 보내는 <span class="term" data-t="다중화">다중화</span>가 있어서 쓸모가 없고, MDN은 오히려 해롭다고 적습니다. 나눈 호스트마다
+      DNS와 연결을 따로 치르고, TCP는 연결 사이에 혼잡 제어를 나누지 않으니 윈도우도 따로 키워야 합니다. 앞의 계산기로 치면 새 연결마다
+      처음 줄부터 다시 시작하는 셈입니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th></th><th>HTTP/1.1</th><th>HTTP/2</th><th>HTTP/3</th></tr>
+          <tr><td>병렬 요청</td><td>연결을 여러 개 연다</td><td>한 TCP 연결에 메시지를 섞는다</td><td>QUIC의 스트림으로 나눈다</td></tr>
+          <tr><td>연결 수와 혼잡 제어</td><td>연결마다 따로. 수는 표준에 없고 Chrome은 출처당 6개</td><td>호스트와 포트마다 하나가 기본이다</td><td>혼잡 제어는 연결 전체로 한다</td></tr>
+          <tr><td>패킷 손실</td><td>—</td><td>진행 중인 요청이 모두 멈춘다</td><td>신뢰성을 스트림 단위로 처리해 개선할 수 있다</td></tr>
+          <tr><td>자세히</td><td><a class="link" href="https_tutorial.html#http1">11 · HTTP/1.1</a></td><td><a class="link" href="https_tutorial.html#http2">12 · HTTP/2</a></td><td><a class="link" href="https_tutorial.html#http3">13 · HTTP/3·QUIC</a></td></tr>
+        </table>
+      </div>
+
+      <h3>🤝 어차피 필요한 연결은 먼저 열어 둔다</h3>
+
+      <p>상품 이미지는 다른 호스트에 있습니다. 이미지 요청이 나갈 때에야 그 호스트와 DNS, TCP, TLS를 시작하면 첫 이미지는 왕복을
+      먼저 치르고 출발합니다. 주소를 아는 호스트라면 미리 시작하라고 알릴 수 있습니다.</p>
+
+      <pre class="language-markup"><code class="language-markup">&lt;link rel="preconnect" href="https://img.example.com"&gt;
+&lt;link rel="dns-prefetch" href="https://ads.example.net"&gt;</code></pre>
+
+      <p><span class="term" data-t="preconnect">preconnect</span>는 연결까지, <span class="term" data-t="dns-prefetch">dns-prefetch</span>는
+      DNS 조회만 미리 해 두라는 힌트입니다. 힌트라서 표준은 브라우저가 일부만 하거나 건너뛰는 것도 허용합니다. 같은 출처에는 효과가
+      없습니다. 이미 연결되어 있기 때문입니다. 쓰지 않을 호스트에 걸면 다른 리소스를 늦출 수 있어서, 곧 쓸 중요한 호스트 몇 곳만
+      preconnect로 두고 나머지는 dns-prefetch로 둡니다. web.dev는 쓰이지 않은 연결을 브라우저가 10초 안에 닫는다고 적었습니다(2019년 글).
+      폰트처럼 익명 모드로 받는 리소스의 호스트에는 <code>crossorigin</code>을 붙여야 합니다. 빼면 DNS 조회까지만 됩니다.</p>
+
+      <h3>📨 서버가 본문을 만드는 동안 힌트를 먼저 보낸다</h3>
+
+      <p>2장의 flush도 head를 다 쓴 뒤에야 가능합니다. 그보다 앞선 시점, 서버가 최종 응답을 만드는 동안 힌트만 먼저 보내는 상태
+      코드가 있습니다. <span class="term" data-t="103 Early Hints">103 Early Hints</span>입니다.</p>
+
+      <pre class="trace"><code>103 Early Hints
+Link: &lt;/css/list.css&gt;; rel=preload; as=style
+Link: &lt;https://img.example.com&gt;; rel=preconnect</code></pre>
+
+      <ul>
+        <li>내비게이션 요청에서만 동작합니다.</li>
+        <li><code>preconnect</code>와 <code>preload</code>만 지원합니다. Safari는 <code>preconnect</code>만 됩니다.</li>
+        <li>HTTP/2나 HTTP/3으로 보냅니다. 대부분의 브라우저가 그 프로토콜에서만 받습니다.</li>
+        <li>최종 응답을 바로 보낼 수 있는 서버에는 쓸모가 없습니다.</li>
+      </ul>
+
+      <p>103도 첫 바이트로 잡힙니다. flush와 같은 이유로, 103을 쓰는 사이트의 TTFB는 느린 서버를 가릴 수 있습니다.</p>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>Network 패널의 표 머리를 오른쪽 클릭해 Protocol과 Connection ID 열을 켭니다.</li>
+          <li>Protocol이 <code>h2</code>나 <code>h3</code>인지 봅니다. Connection ID가 같은 요청은 연결을 나눠 쓴 것입니다.</li>
+          <li>HTTP/1.x 요청이 많다면 Timing 탭의 <code>Queueing</code>이 긴지 봅니다.</li>
+          <li>다른 호스트의 첫 요청에서 <code>DNS Lookup</code>과 <code>Initial connection</code>을 보고, preconnect를 넣은 뒤 같은 조건에서 다시 잽니다.</li>
+          <li>103을 쓴다면 문서 요청의 Headers 탭에서 Early Hints Headers를, 하위 리소스의 Initiator에서 Early Hints를 찾습니다.</li>
+        </ol>
+      </div>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>연결이 열려도 서버는 작은 윈도우부터 보냅니다.</strong>
+        연결 수를 늘리기보다 새 연결을 줄이고, 꼭 쓸 연결은 먼저 열어 둡니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-connection" data-answer="b">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">페이지는 <code>www.example.com</code>에 있고 첫 화면 이미지는 <code>img.example.com</code>에서, 그 밖의 태그 다섯 개는 서로 다른 호스트에서 옵니다. preconnect는 어디에 걸까요?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> www.example.com</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> img.example.com에 걸고, 나머지는 dns-prefetch로 둔다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 여섯 호스트 모두</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> HTTP/2라면 필요 없다</button>
+        <div class="explain"><b>정답 B.</b> 같은 출처에는 이미 연결이 있어서 효과가 없고, 많이 걸면 다른 리소스를 늦출 수 있습니다.
+        다른 호스트의 연결은 HTTP/2여도 새로 열어야 하므로, 곧 쓸 중요한 호스트만 preconnect로 둡니다.</div>
+      </div>
     </section>
 
     <section id="cache" data-title="압축과 캐시">
       <div class="sec-head"><span class="kicker">2부 바이트가 도착하기까지 · 4장</span></div>
       <h2>📦 두 번째 방문이 첫 방문처럼 느리다 <span class="lvl">🟢</span></h2>
-      <p class="dim">집필 중 · 압축, Cache-Control, 재검증, 파일명 해시, bfcache</p>
+
+      <p class="lead">왕복 수를 정한 것은 결국 바이트였습니다. 그러면 남은 길은 둘입니다. 보낼 바이트를 줄이거나, 요청을 아예
+      보내지 않거나. 뒤쪽은 저절로 되는 줄 알았습니다. 캐시가 있으니 두 번째 방문부터는 요청이 사라질 거라 생각한 것입니다. 그런데 김주임이 상품목록을 닫았다가
+      다시 들어가 보니 Network 패널의 줄 수가 그대로였습니다.</p>
+
+      <h3>🗜️ 보내는 바이트부터 줄인다</h3>
+
+      <p>HTML, JS, CSS, SVG 같은 텍스트 응답은 압축해서 보낼 수 있습니다. 브라우저가 지원 목록을 보내고 서버가 고른 방식을 알립니다.</p>
+
+      <pre class="trace"><code>요청  Accept-Encoding: br, gzip
+응답  Content-Encoding: br</code></pre>
+
+      <p>흔한 방식은 gzip과 Brotli이고 둘 다 무손실입니다. web.dev는 Brotli가 gzip보다 약 15~20% 낫다고 적습니다(2023년 글).
+      이미지, 음성, 영상처럼 이미 압축된 파일은 대상에서 빼고, 1KiB 미만의 파일은 잘 줄지 않습니다. 정적 파일은 미리 압축해 두고,
+      JSP가 만드는 HTML은 요청 때 압축합니다. 요청 때의 압축은 서버 응답 시간에 더해질 수 있습니다.</p>
+
+      <p>줄어드는 것은 전송 크기입니다. 큰 JS와 CSS는 브라우저가 푼 뒤에 파싱하고 평가해야 하므로 그 시간은 그대로 남습니다.</p>
+
+      <h3>🧊 저장된 응답은 세 갈래로 쓰인다</h3>
+
+      <p>김주임이 CSS 요청을 눌러 보니 상태가 304입니다. 캐시가 일을 안 한 것은 아니었습니다. 저장된 응답을 쓰는 길이 하나가 아니었을
+      뿐입니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>저장된 응답</th><th>브라우저가 하는 일</th><th>드는 것</th></tr>
+          <tr><td><code>max-age</code> 안에 있다</td><td>서버에 묻지 않고 쓴다</td><td>없음</td></tr>
+          <tr><td>기간이 지났거나 <code>no-cache</code>다</td><td>서버에 확인한다(<span class="term" data-t="재검증">재검증</span>)</td><td>왕복. 안 바뀌었으면 본문은 없다</td></tr>
+          <tr><td>없거나 <code>no-store</code>다</td><td>처음부터 받는다</td><td>왕복과 전체 바이트</td></tr>
+        </table>
+      </div>
+
+      <p>재검증은 이렇게 돕니다. 서버가 응답에 <span class="term" data-t="ETag">ETag</span>를 주면 브라우저는 다음 요청에
+      <code>If-None-Match</code>로 그 값을 돌려보냅니다. 값이 같으면 서버는 본문 없이 304로 답합니다. 값의 정체는 서버가 정하고, 내용의
+      해시가 흔합니다.</p>
+
+      <p>이름이 헷갈리는 곳이 있습니다. <code>no-cache</code>는 "캐시 안 함"이 아니라 저장하되 쓰기 전마다 서버에 확인하라는
+      뜻이고, 저장 자체를 막는 것은 <code>no-store</code>입니다. 헤더를 아예 안 쓰면 브라우저가 <code>Last-Modified</code> 같은 값으로
+      기간을 어림할 수 있으니, 동작을 정하려면 <code>Cache-Control</code>을 적어야 합니다.</p>
+
+      <p>상품목록의 CSS와 JS에는 <code>no-cache</code>가 붙어 있었습니다. 배포 뒤 옛 CSS가 남은 일을 겪고 누군가 넣은 값입니다.
+      304는 바이트를 아끼지만 왕복은 남습니다. 줄이 그대로였던 이유가 이것입니다.</p>
+
+      <h3>🏷️ 파일 이름이 바뀌면 옛 캐시는 상관없다</h3>
+
+      <p>그러면 <code>max-age</code>를 길게 주면 될 것 같습니다. 그랬다가 CSS를 긴급 수정하면 곤란합니다. 이미 받아 간 사용자의 저장본을
+      바꿀 방법이 없고, 그 누군가는 바로 그 일을 겪었습니다. 길은 URL을 바꾸는 것뿐입니다. 내용의 해시를
+      파일 이름에 넣으면 내용이 바뀔 때 URL이 바뀌고, 그 URL의 파일은 바뀌지 않으니 오래 둘 수 있습니다.</p>
+
+      <pre class="trace"><code>/css/list.x234dff.css
+Cache-Control: max-age=31536000, immutable</code></pre>
+
+      <p><code>immutable</code>은 신선한 동안 새로고침에서도 재검증을 하지 말라는 표시입니다. 무시하는 브라우저가 있을 수 있고, 기간을 정하는 것은
+      <code>max-age</code>입니다. 남는 문제는 HTML. 주소창에 들어가는 URL은 해시로 바꿀 수 없고, HTML을 오래 저장하면
+      배포 뒤에도 옛 파일 이름을 가리키게 됩니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>리소스</th><th>헤더</th><th>이유</th></tr>
+          <tr><td>파일명에 해시가 있는 CSS·JS·이미지</td><td><code>max-age=31536000</code></td><td>내용이 바뀌면 URL이 바뀐다</td></tr>
+          <tr><td>해시를 넣을 수 없는 파일, 공개 HTML</td><td><code>no-cache</code>와 <code>ETag</code></td><td>쓸 때마다 확인해도 본문은 아낀다</td></tr>
+          <tr><td>로그인 사용자에게 맞춘 HTML</td><td>캐시하지 않는다</td><td>보안과 최신성. 저장을 허용해도 공유 캐시는 <code>private</code>로 막는다</td></tr>
+        </table>
+      </div>
+
+      <p>JSP에서 이 헤더를 직접 쓴다면 flush 앞에서 설정합니다. 커밋 뒤의 헤더는 무시되기 때문입니다.</p>
+
+      <h3>⏪ 뒤로 가기는 또 다른 저장소를 쓴다</h3>
+
+      <p>상품 상세에서 뒤로 가기를 누른 사용자에게는 저장소가 하나 더 있습니다.
+      <span class="term" data-t="bfcache">bfcache</span>는 응답이 아니라 페이지 전체를 JS 힙까지 메모리에 멈춰 둔 스냅샷입니다. 복원하면 네트워크에
+      가지 않습니다. 대신 넣을 수 없는 페이지가 있습니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>막는 원인</th><th>대응</th></tr>
+          <tr><td><code>unload</code> 리스너</td><td><code>pagehide</code>를 쓴다. 브라우저마다 다르다. Chrome은 iOS를 빼고 이 이벤트를 폐기했고, 데스크톱 Firefox는 리스너가 있으면 넣지 않는다</td></tr>
+          <tr><td>페이지의 <code>Cache-Control: no-store</code></td><td>민감한 페이지에만 쓴다. Chrome은 이 조건을 완화하는 중이다</td></tr>
+          <tr><td><code>window.opener</code> 참조</td><td><code>rel="noopener"</code>로 참조를 만들지 않는다</td></tr>
+          <tr><td>열린 IndexedDB 연결, 진행 중인 요청 (일부 브라우저)</td><td><code>pagehide</code>에서 닫는다</td></tr>
+        </table>
+      </div>
+
+      <p>복원된 페이지는 재검증 없이 떠나기 전 모습 그대로입니다. <code>no-cache</code>도 여기서는 적용되지 않습니다. 재고나 장바구니처럼
+      바뀌는 값은 복원을 알아채서 갱신합니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">window.addEventListener('pageshow', (event) =&gt; {
+  if (event.persisted) refreshCartCount();   // bfcache 에서 복원된 경우만 true
+});</code></pre>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>Network 패널의 Disable cache를 끄고 페이지를 연 뒤, 새로고침이 아니라 링크로 다시 들어갑니다. 일반 새로고침은 저장된 응답을 그대로 쓰지 않아서 재방문과 다릅니다.</li>
+          <li>Size 열에서 캐시에서 온 요청을, Status 열에서 304를 셉니다.</li>
+          <li>요청의 Headers 탭에서 <code>Cache-Control</code>, <code>ETag</code>, <code>Content-Encoding</code>을 봅니다.</li>
+          <li>Settings의 Big request rows를 켜고 Size의 두 값을 견줍니다. 아래쪽이 압축을 푼 크기입니다.</li>
+          <li>Application 패널의 back/forward cache 항목에서 시험을 돌리고, 막는 원인을 읽습니다.</li>
+        </ol>
+      </div>
+
+      <p>파일 이름에 해시를 넣으면 상품목록의 CSS와 JS는 재방문의 줄에서 사라질 수 있습니다. 첫 방문자의 줄은 그대로입니다.</p>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>304는 바이트를 아끼고, 긴 max-age는 요청을 없앱니다.</strong>
+        긴 기간을 안전하게 주려면 내용이 바뀔 때 파일 이름도 바뀌어야 합니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-cache" data-answer="c">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q"><code>Cache-Control: no-cache</code>와 <code>ETag</code>가 붙은 CSS가 지난 방문 뒤로 바뀌지 않았습니다. 다시 방문하면 어떻게 될까요?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> 저장되지 않았으므로 전체를 다시 받는다</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> 요청 없이 저장본을 쓴다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 서버에 확인하는 왕복이 들고, 304를 받아 본문 없이 저장본을 쓴다</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> 브라우저가 기간을 어림해서 정한다</button>
+        <div class="explain"><b>정답 C.</b> <code>no-cache</code>는 저장은 하되 쓰기 전마다 확인하라는 뜻입니다. 바뀌지 않았으면 본문은
+        오지 않지만 왕복은 듭니다. 왕복까지 없애려면 파일 이름에 해시를 넣고 긴 <code>max-age</code>를 줍니다.</div>
+      </div>
     </section>
 
     <section id="parser" data-title="파서와 프리로드 스캐너">
@@ -1847,7 +2181,7 @@ const GLOSSARY = {
   "INP": "Interaction to Next Paint. 클릭, 탭, 키 입력 뒤 다음 화면이 그려지기까지의 시간을 보는 지표. 값은 방문 동안 가장 긴 상호작용이고, 상호작용 50회마다 가장 긴 것 하나를 뺀다. 좋음은 200ms 이하다.",
   "CLS": "Cumulative Layout Shift. 화면 요소가 밀린 정도를 점수로 매기고, 점수 합이 가장 큰 구간의 값을 쓰는 지표. 좋음은 0.1 이하다.",
   "TBT": "Total Blocking Time. 랩에서 재는 지표로, 사용자 입력이 없어 INP를 잴 수 없는 랩에서 대리 지표로 쓴다. Core Web Vitals는 아니다.",
-  "TTFB": "Time To First Byte. 응답의 첫 바이트를 받기까지의 시간. DevTools의 Timing 탭에서 이 값에는 왕복 1회의 지연과 서버의 응답 준비 시간이 들어 있다.",
+  "TTFB": "Time To First Byte. 페이지 이동을 시작한 때부터 응답의 첫 바이트가 오기 시작할 때까지의 시간. 리다이렉트, DNS, 연결, 요청이 들어 있다. DevTools Timing 탭의 Waiting (TTFB)는 이보다 좁아서 왕복 1회와 서버의 응답 준비 시간만 담는다. Core Web Vitals는 아니다.",
   "Long Task": "50ms를 넘는 작업. 브라우저는 진행 중인 작업을 끊을 수 없다.",
   "랩 데이터": "미리 정한 기기·네트워크 조건의 통제된 환경에서 페이지를 로드해 얻은 측정값. 디버깅에 쓴다.",
   "필드 데이터": "페이지를 방문한 실제 사용자의 경험을 잰 값. RUM(Real User Monitoring) 데이터와 같은 말이고, 숫자 하나가 아니라 분포다.",
@@ -1880,6 +2214,17 @@ const GLOSSARY = {
   "표시 지연": "이벤트 콜백이 끝난 뒤 결과가 담긴 다음 프레임이 표시될 때까지의 시간. INP의 마지막 구간이다.",
   "강제 동기 레이아웃": "스타일을 바꾼 뒤 기하 속성을 읽어서, 브라우저가 스크립트 도중에 스타일과 레이아웃을 돌리게 되는 일.",
   "레이아웃 스래싱": "강제 동기 레이아웃이 짧은 간격으로 되풀이되는 일.",
+  "커밋": "응답의 첫 바이트가 클라이언트로 나간 상태. 서블릿과 JSP에서는 이 뒤로 헤더를 바꾸거나 리다이렉트, 오류 페이지로 보낼 수 없다.",
+  "혼잡 윈도우": "TCP가 ACK를 받지 않고 내보낼 수 있는 양. 연결마다 따로 있다.",
+  "슬로 스타트": "새 연결이 작은 혼잡 윈도우에서 시작해 ACK를 받을 때마다 늘려 가는 구간.",
+  "도메인 샤딩": "호스트를 여럿으로 나눠 HTTP/1.x의 병렬 연결 수를 늘리던 기법. HTTP/2에서는 쓸모가 없고 해롭다.",
+  "다중화": "한 연결에 여러 요청과 응답을 섞어 보내는 방식. HTTP/2가 도입했다.",
+  "preconnect": "지정한 출처로 DNS, TCP, TLS를 미리 시작하라는 힌트. 브라우저는 일부만 하거나 건너뛸 수 있다.",
+  "dns-prefetch": "지정한 출처의 DNS 조회만 미리 하라는 힌트.",
+  "103 Early Hints": "서버가 최종 응답을 만드는 동안 preconnect와 preload 힌트를 먼저 보내는 HTTP 상태 코드.",
+  "재검증": "저장된 응답을 쓰기 전에 서버에 아직 유효한지 묻는 일. 안 바뀌었으면 서버가 본문 없이 304로 답한다.",
+  "ETag": "응답의 버전을 가리키는 값. 브라우저가 If-None-Match로 돌려보내면 서버가 같은지 비교한다.",
+  "bfcache": "뒤로·앞으로 이동을 위해 페이지 전체를 JS 힙까지 메모리에 멈춰 둔 스냅샷. HTTP 캐시와 다르다.",
   // @GLOSSARY_END
 };
 
@@ -2240,7 +2585,7 @@ const LoadModel = (() => {
       `모델 CLS: 배너 ${SHIFT.banner}, 크기를 비워 둔 이미지 ${SHIFT.images}, 폰트 교체 ${SHIFT.font}를 더한 값입니다. 자리 예약을 켜면 앞의 둘이 빠집니다. 폰트 교체 이동은 swap 여부와 상관없이 남습니다. 안 보이는 글자도 대체 글꼴로 배치되어 있다가 폰트가 오면 같은 만큼 움직이기 때문입니다. 이 값은 상자가 폰트보다 먼저 그려졌다고 두는 단순화입니다. 실제로 폰트가 첫 페인트에 맞춰 도착하면 이동이 없습니다.`,
     ];
     const out = [];
-    if(on.has('earlyFlush')) out.push(`head flush: 서버 처리의 ${FIXED.flushShare * 100}% 시점에 head가 나갑니다.`);
+    if(on.has('earlyFlush')) out.push(`head flush: 서버 처리의 ${FIXED.flushShare * 100}% 시점에 head가 나갑니다. 대신 이때 응답이 커밋되므로, 뒤에서 실패해도 오류 페이지나 리다이렉트로 보내지 못할 수 있습니다. 앞당겨지는 것은 첫 바이트이고 서버 처리 시간은 그대로입니다.`);
     if(on.has('criticalCss')) out.push(`Critical CSS: 나머지 CSS는 렌더링을 막지 않습니다. @font-face도 인라인에 들어 있어 폰트가 나머지 CSS를 기다리지 않는다고 둡니다. 대신 HTML이 ${kb(FIXED.inlineCssBytes)} 늘어 문서 전송이 길어지므로, 문서가 병목인 조건이나 조합에서는 첫 픽셀, LCP, 첫 입력 처리가 조금 늦어질 수 있습니다.`);
     if(on.has('fontSwap')) out.push(`font-display: swap: 대체 글꼴로 먼저 그려 첫 픽셀은 앞당겨집니다. 폰트가 오면 글자가 바뀌며 이동이 생기지만 swap이 새로 만드는 이동은 아닙니다. 모델 CLS의 폰트 교체 ${SHIFT.font}는 켜기 전과 같고, 자리 예약으로도 빠지지 않습니다.`);
     if(on.has('deferJs')) out.push('defer: 앱 JS는 파싱이 끝난 뒤에 돕니다. 파서를 막지 않아 대개 첫 픽셀이 앞당겨집니다. 대신 서드파티를 기다리는 동안 앱 JS를 미리 돌리던 시간이 사라져 첫 입력 처리가 늦어질 수 있고, 조건이나 조합에 따라 앱 JS가 페인트와 겹쳐 첫 픽셀이나 LCP도 늦어질 수 있습니다.');
@@ -2374,7 +2719,8 @@ const LoadModel = (() => {
     };
   }
 
-  return { DEFAULTS, NET_FIELDS, FIXES, RESOURCES, LANES, transfer, simulate };
+  const WINDOW = { segment: SEGMENT, initSegments: INIT_SEGMENTS, warmFactor: WARM_FACTOR };
+  return { DEFAULTS, NET_FIELDS, FIXES, RESOURCES, LANES, WINDOW, transfer, simulate };
 })();
 window.LoadModel = LoadModel;
 
@@ -2660,6 +3006,86 @@ window.LoadView = LoadView;
 
 LoadView.mount($('#heroSim'), { frozen: 'base' });
 LoadView.mount($('#blockDemo'), { fixes: ['criticalCss', 'fontSwap', 'deferJs'] });
+
+/* ==== 3장 · 첫 왕복 계산기 (D3) ======================================
+   왕복 수와 시간은 LoadModel.transfer 의 값이고 여기서 다시 계산하지 않는다. 줄별 크기만
+   같은 상수로 나눠 그린다. Sim 의 상태와 무관한 이 자리의 조작이다.
+   근거는 사실 노트 V7·V41이고, 데운 연결의 배수는 모델값이다.
+   ==================================================================== */
+(() => {
+  const root = $('#slowDemo');
+  const { segment, initSegments, warmFactor } = LoadModel.WINDOW;
+  const { rttMs, mbps } = LoadModel.DEFAULTS;
+  const PRESETS = ['html', 'css', 'js', 'lcpImage'];
+  const state = { rttMs, kb: LoadModel.RESOURCES.html.bytes / 1000, warm: false };
+  const field = name => $(`[data-cw="${name}"]`, root);
+  const out = name => $(`[data-out="${name}"]`, root);
+  const initial = segment * initSegments;
+
+  function windows(bytes, warm, rounds){
+    let left = bytes, win = initial * (warm ? warmFactor : 1);
+    return Array.from({ length: rounds }, () => {
+      const sent = Math.min(win, left);
+      left -= sent;
+      win *= 2;
+      return sent;
+    });
+  }
+
+  function draw(){
+    const bytes = state.kb * 1000;
+    const { rounds, ms } = LoadModel.transfer({ bytes, rttMs: state.rttMs, mbps, warm: state.warm });
+    out('rounds').textContent = `${rounds}번`;
+    out('after').textContent = `${ms}ms`;
+    out('arrive').textContent = `${state.rttMs + ms}ms`;
+    $('[data-show="rtt"]', root).textContent = `${state.rttMs}ms`;
+    $('[data-show="kb"]', root).textContent = `${state.kb}KB`;
+    const sizes = windows(bytes, state.warm, rounds);
+    const widest = Math.max(...sizes);
+    $('.cw-rounds', root).innerHTML = sizes.map((b, i) =>
+      `<li data-bytes="${b}"><span>왕복 ${i + 1} · ${b / 1000}KB</span><i style="width:${(b / widest * 100).toFixed(1)}%"></i></li>`).join('');
+    field('rtt').value = state.rttMs;
+    field('kb').value = state.kb;
+    field('warm').setAttribute('aria-pressed', state.warm ? 'true' : 'false');
+    field('warm').classList.toggle('on', state.warm);
+    $$('[data-preset]', root).forEach(b => {
+      const on = LoadModel.RESOURCES[b.dataset.preset].bytes === bytes;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  const rtt = LoadModel.NET_FIELDS.find(f => f.key === 'rttMs');
+  Object.assign(field('rtt'), { min: rtt.min, max: rtt.max, step: rtt.step });
+  field('warm').textContent = `데운 연결 · 초기 윈도우 ${warmFactor}배 (모델값)`;
+  $('#slowPresets').innerHTML = PRESETS.map(id => {
+    const r = LoadModel.RESOURCES[id];
+    return `<button class="pick" data-preset="${id}" aria-pressed="false">${esc(r.label)} ${r.bytes / 1000}KB</button>`;
+  }).join('');
+  $('.model-note ul', root).innerHTML = [
+    `초기 윈도우: ${initSegments}세그먼트 × ${segment}B = ${initial}B입니다. RFC 6928이 제안한 상한입니다. 이 RFC는 실험 문서이고 실제 값은 서버 구현에 따라 다릅니다.`,
+    '증가: 왕복마다 두 배로 늘어난다고 가정합니다. RFC 5681이 정한 것은 ACK당 증가 폭의 상한입니다. 패킷 손실은 없다고 둡니다.',
+    `시간: 대역폭 ${mbps}Mbps로 계산합니다. 윈도우를 보내는 시간이 RTT보다 길면 그때부터는 대역폭이 시간을 정합니다.`,
+    '왕복 수: 요청에 답해 첫 윈도우가 오는 왕복까지 셉니다. 연결은 이미 열려 있고 서버 처리 시간은 0으로 둡니다.',
+    `데운 연결: 초기 윈도우의 ${warmFactor}배에서 시작한다고 둡니다. 이 배수는 출처가 없는 모델값입니다. 실제 값은 그 연결이 보낸 양과 쉰 시간에 따라 다릅니다.`,
+    'TLS와 헤더 바이트는 세지 않습니다.',
+  ].map(a => `<li>${esc(a)}</li>`).join('');
+
+  root.addEventListener('input', e => {
+    if(e.target === field('rtt')) state.rttMs = Number(e.target.value);
+    else if(e.target === field('kb')) state.kb = Number(e.target.value);
+    else return;
+    draw();
+  });
+  root.addEventListener('click', e => {
+    const preset = e.target.closest('[data-preset]');
+    if(preset) state.kb = LoadModel.RESOURCES[preset.dataset.preset].bytes / 1000;
+    else if(e.target.closest('[data-cw="warm"]')) state.warm = !state.warm;
+    else return;
+    draw();
+  });
+  draw();
+})();
 
 /* ==== 5장 · 파서와 스캐너 (D4) ========================================
    시간이 아니라 순서만 보인다. 근거는 사실 노트 V15·V16·V18이다.

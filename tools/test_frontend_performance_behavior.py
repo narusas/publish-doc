@@ -608,6 +608,7 @@ def test_base_marks_can_be_rebuilt_from_the_assumptions(page):
     ('criticalCss', ['첫 픽셀', 'LCP', '첫 입력']),
     ('fontSwap', ['첫 픽셀', 'CLS', '0.03']),
     ('deferThirdParty', ['배너']),
+    ('earlyFlush', ['커밋', '오류 페이지']),
 ])
 def test_conditional_lines_state_the_trade_off(page, fix, words):
     lines = simulate(page, fixes=[fix])['assumptions']
@@ -1582,3 +1583,105 @@ def test_measured_demos_fit_360(browser, sel):
         .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
         .map(el => el.tagName + '.' + el.className)""", sel)
     assert over == []
+
+
+# --- 2~4장 · D3 첫 왕복 계산기 --------------------------------------------------
+
+def set_d3(pg, rtt=None, kb=None):
+    pg.evaluate("""([rtt, kb]) => {
+      const put = (name, v) => {
+        if(v === null) return;
+        const el = document.querySelector('#slowDemo [data-cw="' + name + '"]');
+        el.value = v;
+        el.dispatchEvent(new Event('input', {bubbles: true}));
+      };
+      put('rtt', rtt);
+      put('kb', kb);
+    }""", [rtt, kb])
+
+
+def d3_text(pg, name):
+    return pg.evaluate("n => document.querySelector('#slowDemo [data-out=\"' + n + '\"]').textContent", name)
+
+
+@pytest.mark.parametrize('rtt,kb', [(100, 60), (100, 10), (20, 500), (300, 1000), (50, 380)])
+def test_d3_uses_loadmodel_transfer(browser, rtt, kb):
+    pg = browser()
+    set_d3(pg, rtt, kb)
+    got = transfer(pg, kb * 1000, rtt=rtt)
+    assert d3_text(pg, 'rounds') == '%d번' % got['rounds']
+    assert d3_text(pg, 'after') == '%dms' % got['ms']
+    assert d3_text(pg, 'arrive') == '%dms' % (rtt + got['ms'])
+    assert pg.errors == []
+
+
+def test_d3_warm_connection_uses_the_warm_transfer(browser):
+    pg = browser()
+    set_d3(pg, 100, 380)
+    cold = transfer(pg, 380000)
+    pg.click('#slowDemo [data-cw="warm"]')
+    warm = transfer(pg, 380000, warm=True)
+    assert warm['rounds'] < cold['rounds']
+    assert d3_text(pg, 'rounds') == '%d번' % warm['rounds']
+    assert pg.get_attribute('#slowDemo [data-cw="warm"]', 'aria-pressed') == 'true'
+
+
+def test_d3_draws_a_row_per_round_that_adds_up_to_the_file(browser):
+    pg = browser()
+    for kb in (10, 60, 380):
+        set_d3(pg, 100, kb)
+        sizes = pg.evaluate("""[...document.querySelectorAll('#slowDemo [data-bytes]')]
+                               .map(e => Number(e.dataset.bytes))""")
+        assert len(sizes) == transfer(pg, kb * 1000)['rounds']
+        assert sum(sizes) == kb * 1000
+    assert sizes[0] == 14600 and sizes[1] == 29200
+
+
+def test_d3_presets_are_the_model_resources(browser):
+    pg = browser()
+    pg.click('#slowDemo [data-preset="lcpImage"]')
+    size = pg.evaluate('LoadModel.RESOURCES.lcpImage.bytes')
+    assert pg.input_value('#slowDemo [data-cw="kb"]') == str(size // 1000)
+    assert d3_text(pg, 'rounds') == '%d번' % transfer(pg, size)['rounds']
+
+
+def test_d3_leaves_the_shared_sim_alone(browser):
+    pg = browser()
+    before = pg.evaluate('Sim.get()')
+    set_d3(pg, 300, 500)
+    pg.click('#slowDemo [data-cw="warm"]')
+    assert pg.evaluate('Sim.get()') == before
+
+
+def test_d3_assumptions_are_folded_and_state_the_model_constants(page):
+    fold = page.evaluate("document.querySelector('#slowDemo .model-note details').textContent")
+    window = page.evaluate('LoadModel.WINDOW')
+    assert window == {'segment': 1460, 'initSegments': 10, 'warmFactor': 4}
+    for word in ('14600', 'RFC 6928', '실험', '두 배', '%d배' % window['warmFactor'],
+                 '%dMbps' % page.evaluate('LoadModel.DEFAULTS.mbps'), 'TLS'):
+        assert word in fold
+
+
+def test_d3_warm_label_says_it_is_a_model_value(page):
+    label = page.evaluate("""document.querySelector('#slowDemo [data-cw="warm"]').textContent""")
+    assert '4배' in label and '모델값' in label
+
+
+def test_series_links_exist(src):
+    for link in ('network_basics.html#httpn', 'https_tutorial.html#http1',
+                 'https_tutorial.html#http2', 'https_tutorial.html#http3'):
+        assert 'href="%s"' % link in src
+    for name, anchor in (('network_basics.html', 'httpn'), ('https_tutorial.html', 'http1'),
+                         ('https_tutorial.html', 'http2'), ('https_tutorial.html', 'http3')):
+        with open(os.path.join(ROOT, name), encoding='utf-8') as fh:
+            assert 'id="%s"' % anchor in fh.read()
+
+
+def test_chapter_2_numbers_are_the_model_output(page, src):
+    """2장 본문의 600ms·왕복 네 번은 모델의 기준 출력이다."""
+    body = src[src.index('<section id="ttfb"'):src.index('<section id="connection"')]
+    r = base(page)
+    assert r['marks']['ttfb'] == 600
+    spans = {s['id']: s for s in r['spans']}
+    assert spans['server']['start'] == 4 * page.evaluate('LoadModel.DEFAULTS.rttMs')
+    assert '600ms' in body and '모델값' in body

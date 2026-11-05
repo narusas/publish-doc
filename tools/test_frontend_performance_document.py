@@ -338,6 +338,80 @@ def test_glossary_has_the_late_chapter_terms(src, term):
     assert re.search(r'^\s*"%s":' % re.escape(term), src, re.M)
 
 
+PART2 = ['ttfb', 'connection', 'cache']
+PART3 = ['parser', 'cssom', 'firstpaint', 'pipeline', 'mainthread', 'forcedlayout', 'limits']
+
+
+@pytest.mark.parametrize('cid', PART2)
+def test_network_chapters_meet_the_chapter_contract(sections, cid):
+    body = sections[cid]
+    assert 'class="term"' in body
+    assert 'class="quiz"' in body
+    assert 'class="devtools"' in body
+    assert '<ol>' in div_body(body, body.index('class="devtools"'))
+    assert body.count('class="oneline"') == 1
+    assert '집필 중' not in body
+
+
+def prose_length(body):
+    return len(re.sub(r'\s+', '', text_of(without_quizzes(body))))
+
+
+def test_part_2_is_shorter_than_part_3(sections):
+    assert sum(prose_length(sections[c]) for c in PART2) < sum(prose_length(sections[c]) for c in PART3)
+    assert max(prose_length(sections[c]) for c in PART2) < max(prose_length(sections[c]) for c in PART3)
+
+
+def test_d3_is_a_labelled_model_demo_in_chapter_3(sections):
+    body = sections['connection']
+    tag = re.search(r'<div[^>]*id="slowDemo"[^>]*>', body)
+    assert tag and 'data-model="1"' in tag.group(0)
+    assert '실측이 아니라 가정으로 계산한 값' in div_body(body, tag.end())
+
+
+def test_chapter_2_separates_the_three_clocks(sections):
+    prose = text_of(sections['ttfb'])
+    for word in ('Waiting (TTFB)', 'Content Download', 'Server-Timing', '0.8초', 'Core Web Vitals'):
+        assert word in prose
+
+
+def test_chapter_2_states_the_commit_cost_with_the_flush(sections):
+    """사실 노트 V8·V40: flush 를 권하는 자리에 커밋의 대가가 같이 있어야 한다."""
+    prose = text_of(sections['ttfb'])
+    assert '커밋' in prose and '오류 페이지' in prose and 'sendRedirect' in prose
+    assert '8kb 이상' in prose
+    assert '8KB입니다' not in prose
+
+
+@pytest.mark.parametrize('claim', ['HTTP 표준이 6개', '표준이 6개', '모든 서버', '반드시 왕복 한 번'])
+def test_chapter_3_avoids_v7_claims(sections, claim):
+    assert claim not in text_of(sections['connection'])
+
+
+def test_chapter_3_keeps_v7_conditions(sections):
+    prose = text_of(without_quizzes(sections['connection']))
+    for word in ('RFC 6928', '실험', '서버 구현', '14600', 'TLS'):
+        assert word in prose
+
+
+def test_chapter_3_does_not_oversell_hints(sections):
+    prose = text_of(sections['connection'])
+    assert '힌트' in prose
+    assert '내비게이션' in prose and 'Safari' in prose
+
+
+def test_chapter_4_tells_no_cache_from_no_store(sections):
+    prose = text_of(sections['cache'])
+    for word in ('no-cache', 'no-store', 'max-age', 'ETag', 'If-None-Match', '304', 'pageshow'):
+        assert word in prose
+    assert 'Chrome' in prose
+
+
+@pytest.mark.parametrize('term', ['슬로 스타트', '혼잡 윈도우', '다중화', '도메인 샤딩', '재검증', 'bfcache'])
+def test_glossary_has_the_network_terms(src, term):
+    assert '"%s":' % term in src
+
+
 def test_progress_key_is_this_documents(src):
     assert 'feperf:' in src
     assert 'defprog:' not in src
