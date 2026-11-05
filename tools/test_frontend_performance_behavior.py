@@ -1685,3 +1685,5 @@ def test_chapter_2_numbers_are_the_model_output(page, src):
     spans = {s['id']: s for s in r['spans']}
     assert spans['server']['start'] == 4 * page.evaluate('LoadModel.DEFAULTS.rttMs')
     assert '600ms' in body and '모델값' in body
+    assert '실측이 아니라 가정으로 계산한 값' in body
+    assert 'href="#heroSim"' in body

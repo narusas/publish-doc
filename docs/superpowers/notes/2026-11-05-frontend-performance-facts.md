@@ -629,7 +629,7 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 **본문 범위**
 
 - 위 인용의 패널·트랙·표시 이름. UI 문자열은 영어 원문 그대로 쓴다.
-- Timing 탭의 `Waiting (TTFB)`에는 왕복 1회의 지연과 서버의 응답 준비 시간이 들어 있다.
+- Timing 탭의 `Waiting (TTFB)`에는 왕복 1회의 지연과 서버의 응답 준비 시간이 들어 있다. 이 이름은 문서의 것이고 현행 화면의 문자열은 V50에 있다.
 
 **쓰지 않는다**: 메뉴를 여는 단축키. DevTools는 자주 바뀌고 문서 수정일이 2022~2025년에 걸쳐 있다. 화면 배치까지 단정하지 않는다.
 
@@ -2330,16 +2330,40 @@ V7의 "In HTTP/2, domain sharding is no longer useful", "Domain sharding is even
 
 > "In DevTools, go to Application -> Back-forward Cache."
 
+**현행 UI 문자열** — DevTools 소스 (devtools-frontend main, 2026-11-05 확인)
+
+[RequestTimingView.ts](https://raw.githubusercontent.com/ChromeDevTools/devtools-frontend/main/front_end/panels/network/RequestTimingView.ts)
+
+> "waitingTtfb: 'Waiting for server response',"
+>
+> "dnsLookup: 'DNS lookup',"
+>
+> "contentDownload: 'Content download',"
+>
+> "initialConnection: 'Initial connection',"
+>
+> "queueing: 'Queueing',"
+
+[NetworkDataGridNode.ts](https://raw.githubusercontent.com/ChromeDevTools/devtools-frontend/main/front_end/panels/network/NetworkDataGridNode.ts)
+
+> "memoryCache: '(memory cache)',"
+>
+> "diskCache: '(disk cache)',"
+
+Network reference 문서(2024-07-16)의 `Waiting (TTFB)`, `DNS Lookup`, `Content Download`는 현행 화면의 문자열과 다르다. V12·V39의 `Waiting (TTFB)`도 문서의 이름이다. 화면을 가리킬 때는 소스의 문자열을 쓰고, `Waiting (TTFB)`는 문서의 이름으로 함께 적는다.
+
+캐시에서 온 요청도 표의 줄로 남고, `(memory cache)`·`(disk cache)`는 그 줄의 Size 칸에 적힌다. 그래서 줄 수로 캐시 적중을 판단하지 않는다.
+
 두 문서의 메뉴 이름이 다르다. 2022년 문서와 2026년 문서다. 본문은 Application 패널의 back/forward cache 항목으로 쓴다.
 
 **본문 범위**
 
 - 위 인용의 탭·열·단계 이름. UI 문자열은 영어 원문 그대로 쓴다.
 - Protocol, Connection ID 열은 표 머리를 오른쪽 클릭해 켠다(같은 문서의 "Right-click the header of the Requests table").
-- Timing 탭의 단계: `Queueing`, `DNS Lookup`, `Initial connection`, `Waiting (TTFB)`, `Content Download`. V7의 인용대로 HTTP/1.x에서 연결 6개가 차면 `Queueing`에 머문다.
-- Size 열로 캐시에서 왔는지 본다. Big request rows의 아래쪽 값이 압축을 푼 크기다.
+- Timing 탭의 단계: `Queueing`, `DNS lookup`, `Initial connection`, `Waiting for server response`(문서의 이름 `Waiting (TTFB)`), `Content download`. V7의 인용대로 HTTP/1.x에서 연결 6개가 차면 `Queueing`에 머문다.
+- Size 열의 `(disk cache)`·`(memory cache)`로 캐시에서 왔는지 보고, Status의 304로 재검증을 본다. Big request rows의 아래쪽 값이 압축을 푼 크기다.
 
-**쓰지 않는다**: 단축키. Size 열의 문구 그대로(문서에 없다). 화면 배치.
+**쓰지 않는다**: 단축키. 화면 배치. 줄 수로 캐시 적중을 판단하는 것. 캐시 적중 줄의 Status 값(확인하지 않았다).
 
 ---
 

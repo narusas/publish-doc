@@ -371,8 +371,26 @@ def test_d3_is_a_labelled_model_demo_in_chapter_3(sections):
 
 def test_chapter_2_separates_the_three_clocks(sections):
     prose = text_of(sections['ttfb'])
-    for word in ('Waiting (TTFB)', 'Content Download', 'Server-Timing', '0.8초', 'Core Web Vitals'):
+    for word in ('Waiting for server response', 'Waiting (TTFB)', 'Content download',
+                 'Server-Timing', '0.8초', 'Core Web Vitals'):
         assert word in prose
+
+
+def test_timing_labels_are_the_current_ui_strings(src):
+    """사실 노트 V50: Waiting (TTFB) 는 문서의 이름이고, 현행 UI 문자열은 RequestTimingView.ts 의 값이다."""
+    assert 'Content Download' not in src
+    assert 'DNS Lookup' not in src
+    assert 'Timing 탭을 열고 Waiting (TTFB)를' not in src
+    assert '이름이 같아도' not in src
+
+
+def test_chapter_4_reads_cache_hits_from_status_and_size_not_row_count(sections):
+    """캐시에서 온 요청도 Network 패널에 줄로 남는다. 사실 노트 V50."""
+    prose = text_of(sections['cache'])
+    for word in ('(disk cache)', '(memory cache)', 'Status', '304', '줄은 남'):
+        assert word in prose
+    for claim in ('줄 수가 그대로', '줄이 그대로', '줄에서 사라'):
+        assert claim not in prose
 
 
 def test_chapter_2_states_the_commit_cost_with_the_flush(sections):

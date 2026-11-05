@@ -628,12 +628,12 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
         <table class="t">
           <tr><th>시계</th><th>도는 구간</th><th>안에 든 것</th></tr>
           <tr><td>서버 로그의 elapsed</td><td>서버가 요청을 받은 뒤 응답을 만드는 동안</td><td>서버 처리</td></tr>
-          <tr><td>DevTools의 <code>Waiting (TTFB)</code></td><td>요청을 보낸 뒤 첫 바이트까지</td><td>왕복 1회와 서버의 응답 준비</td></tr>
+          <tr><td>DevTools의 <code>Waiting for server response</code> (문서의 이름은 <code>Waiting (TTFB)</code>)</td><td>요청을 보낸 뒤 첫 바이트까지</td><td>왕복 1회와 서버의 응답 준비</td></tr>
           <tr><td><span class="term" data-t="TTFB">TTFB</span> 지표</td><td>페이지 이동을 시작한 때부터 첫 바이트가 오기 시작할 때까지</td><td>리다이렉트, 서비스 워커 시작, DNS, 연결과 TLS, 요청</td></tr>
         </table>
       </div>
 
-      <p>이름이 같아도 아래 두 줄은 같은 값이 아닙니다. 표의 마지막 줄이 사용자의 시계입니다. 서버 로그에 없는 구간은 요청이
+      <p>Chrome 문서는 둘째 줄을 <code>Waiting (TTFB)</code>라고 부르지만 마지막 줄의 TTFB와 같은 값이 아닙니다. 사용자의 시계는 마지막 줄입니다. 서버 로그에 없는 구간은 요청이
       서버에 닿기 전에 펼쳐져 있습니다.</p>
 
       <div class="tw">
@@ -646,12 +646,12 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
         </table>
       </div>
 
-      <p>Hero의 시뮬레이터는 이 넷을 1왕복씩으로 줄여 계산합니다. RTT 100ms에 서버 처리 200ms면 첫 바이트는 600ms입니다(<b>모델값</b>,
-      가정은 시뮬레이터의 접힌 목록에 있습니다). 서버의 몫은 그 3분의 1. 나머지 왕복 네 번은 서버 로그 어디에도 없습니다.
+      <p><a class="link" href="#heroSim">Hero의 시뮬레이터</a>는 이 넷을 1왕복씩으로 줄여 계산합니다. RTT 100ms에 서버 처리 200ms면 첫 바이트는 600ms입니다.
+      이 값은 <b>모델값</b>으로, 실측이 아니라 가정으로 계산한 값이고 가정은 시뮬레이터의 접힌 목록에 있습니다. 서버의 몫은 그 3분의 1. 나머지 왕복 네 번은 서버 로그 어디에도 없습니다.
       앞에 리다이렉트가 붙으면 시계는 더 길어지는데, 리다이렉트는 TTFB를 키우는 흔한 원인이고 같은 출처의 것은 직접 고칠 수 있습니다.</p>
 
       <p>기준값도 있습니다. web.dev는 0.8초 이하를 좋음, 1.8초 초과를 나쁨으로 적습니다. 다만 TTFB는 Core Web Vitals가 아니고,
-      이 값은 대강의 기준입니다. 첫 바이트 뒤로도 시계는 멈추지 않아서, Timing 탭의 <code>Content Download</code>가 본문을 받는
+      이 값은 대강의 기준입니다. 첫 바이트 뒤로도 시계는 멈추지 않아서, Timing 탭의 <code>Content download</code>가 본문을 받는
       시간을 따로 보여 줍니다.</p>
 
       <h3>🪣 JSP는 첫 조각을 붙잡고 있을 수 있다</h3>
@@ -685,8 +685,8 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
         <h4>🛠️ 내 페이지에서 확인하기</h4>
         <ol>
           <li>Network 패널에서 문서 요청을 고르고 Timing 탭을 엽니다.</li>
-          <li><code>DNS Lookup</code>, <code>Initial connection</code>, <code>Waiting (TTFB)</code>, <code>Content Download</code>의 길이를 견줍니다.</li>
-          <li><code>Waiting (TTFB)</code>를 서버 로그의 시간과 맞춰 봅니다. 왕복 1회가 더 들어 있으므로 그만큼은 길게 나옵니다.</li>
+          <li><code>DNS lookup</code>, <code>Initial connection</code>, <code>Waiting for server response</code>, <code>Content download</code>의 길이를 견줍니다.</li>
+          <li><code>Waiting for server response</code>를 서버 로그의 시간과 맞춰 봅니다. 왕복 1회가 더 들어 있으므로 그만큼은 길게 나옵니다.</li>
           <li>Performance 패널에서 로드를 기록하고, Insights의 Document request latency에서 리다이렉트, 서버 응답, 압축 항목을 봅니다.</li>
         </ol>
       </div>
@@ -714,7 +714,7 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
       <h2>🚰 연결이 있어도 처음부터 빠르지 않다 <span class="lvl">🟢</span></h2>
 
       <p class="lead">첫 바이트가 왔으면 연결은 열린 것이고, 나머지는 회선 속도대로 쏟아질 것처럼 보였습니다. 그런데 Timing 탭의
-      <code>Content Download</code>는 파일 크기를 회선 속도로 나눈 값보다 깁니다. 회선은 비어 있는데 서버가 보내지 않는 시간이 있다는
+      <code>Content download</code>는 파일 크기를 회선 속도로 나눈 값보다 깁니다. 회선은 비어 있는데 서버가 보내지 않는 시간이 있다는
       뜻일지도 모릅니다.</p>
 
       <h3>🐢 서버는 얼마나 보내도 되는지 모른다</h3>
@@ -812,7 +812,7 @@ Link: &lt;https://img.example.com&gt;; rel=preconnect</code></pre>
           <li>Network 패널의 표 머리를 오른쪽 클릭해 Protocol과 Connection ID 열을 켭니다.</li>
           <li>Protocol이 <code>h2</code>나 <code>h3</code>인지 봅니다. Connection ID가 같은 요청은 연결을 나눠 쓴 것입니다.</li>
           <li>HTTP/1.x 요청이 많다면 Timing 탭의 <code>Queueing</code>이 긴지 봅니다.</li>
-          <li>다른 호스트의 첫 요청에서 <code>DNS Lookup</code>과 <code>Initial connection</code>을 보고, preconnect를 넣은 뒤 같은 조건에서 다시 잽니다.</li>
+          <li>다른 호스트의 첫 요청에서 <code>DNS lookup</code>과 <code>Initial connection</code>을 보고, preconnect를 넣은 뒤 같은 조건에서 다시 잽니다.</li>
           <li>103을 쓴다면 문서 요청의 Headers 탭에서 Early Hints Headers를, 하위 리소스의 Initiator에서 Early Hints를 찾습니다.</li>
         </ol>
       </div>
@@ -841,7 +841,7 @@ Link: &lt;https://img.example.com&gt;; rel=preconnect</code></pre>
 
       <p class="lead">왕복 수를 정한 것은 결국 바이트였습니다. 그러면 남은 길은 둘입니다. 보낼 바이트를 줄이거나, 요청을 아예
       보내지 않거나. 뒤쪽은 저절로 되는 줄 알았습니다. 캐시가 있으니 두 번째 방문부터는 요청이 사라질 거라 생각한 것입니다. 그런데 김주임이 상품목록을 닫았다가
-      다시 들어가 보니 Network 패널의 줄 수가 그대로였습니다.</p>
+      다시 들어가 보니 Network 패널의 CSS와 JS 줄마다 Status가 304입니다. 요청은 여전히 서버까지 다녀오고 있었습니다.</p>
 
       <h3>🗜️ 보내는 바이트부터 줄인다</h3>
 
@@ -858,15 +858,15 @@ Link: &lt;https://img.example.com&gt;; rel=preconnect</code></pre>
 
       <h3>🧊 저장된 응답은 세 갈래로 쓰인다</h3>
 
-      <p>김주임이 CSS 요청을 눌러 보니 상태가 304입니다. 캐시가 일을 안 한 것은 아니었습니다. 저장된 응답을 쓰는 길이 하나가 아니었을
-      뿐입니다.</p>
+      <p>그렇다고 캐시가 일을 안 한 것은 아니었습니다. 저장된 응답을 쓰는 길이 하나가 아니었을 뿐입니다. 어느 길이든 Network 패널의 줄은 남아서,
+      구분은 줄의 수가 아니라 Status와 Size 열로 합니다.</p>
 
       <div class="tw">
         <table class="t">
-          <tr><th>저장된 응답</th><th>브라우저가 하는 일</th><th>드는 것</th></tr>
-          <tr><td><code>max-age</code> 안에 있다</td><td>서버에 묻지 않고 쓴다</td><td>없음</td></tr>
-          <tr><td>기간이 지났거나 <code>no-cache</code>다</td><td>서버에 확인한다(<span class="term" data-t="재검증">재검증</span>)</td><td>왕복. 안 바뀌었으면 본문은 없다</td></tr>
-          <tr><td>없거나 <code>no-store</code>다</td><td>처음부터 받는다</td><td>왕복과 전체 바이트</td></tr>
+          <tr><th>저장된 응답</th><th>브라우저가 하는 일</th><th>드는 것</th><th>Network 패널</th></tr>
+          <tr><td><code>max-age</code> 안에 있다</td><td>서버에 묻지 않고 쓴다</td><td>없음</td><td>Size에 <code>(disk cache)</code>나 <code>(memory cache)</code></td></tr>
+          <tr><td>기간이 지났거나 <code>no-cache</code>다</td><td>서버에 확인한다(<span class="term" data-t="재검증">재검증</span>)</td><td>왕복. 안 바뀌었으면 본문은 없다</td><td>Status에 304</td></tr>
+          <tr><td>없거나 <code>no-store</code>다</td><td>처음부터 받는다</td><td>왕복과 전체 바이트</td><td>Size에 전송 크기</td></tr>
         </table>
       </div>
 
@@ -879,7 +879,7 @@ Link: &lt;https://img.example.com&gt;; rel=preconnect</code></pre>
       기간을 어림할 수 있으니, 동작을 정하려면 <code>Cache-Control</code>을 적어야 합니다.</p>
 
       <p>상품목록의 CSS와 JS에는 <code>no-cache</code>가 붙어 있었습니다. 배포 뒤 옛 CSS가 남은 일을 겪고 누군가 넣은 값입니다.
-      304는 바이트를 아끼지만 왕복은 남습니다. 줄이 그대로였던 이유가 이것입니다.</p>
+      304는 바이트를 아끼지만 왕복은 남습니다. Status 열의 304마다 왕복이 하나씩 들어 있던 셈입니다.</p>
 
       <h3>🏷️ 파일 이름이 바뀌면 옛 캐시는 상관없다</h3>
 
@@ -932,14 +932,14 @@ Cache-Control: max-age=31536000, immutable</code></pre>
         <h4>🛠️ 내 페이지에서 확인하기</h4>
         <ol>
           <li>Network 패널의 Disable cache를 끄고 페이지를 연 뒤, 새로고침이 아니라 링크로 다시 들어갑니다. 일반 새로고침은 저장된 응답을 그대로 쓰지 않아서 재방문과 다릅니다.</li>
-          <li>Size 열에서 캐시에서 온 요청을, Status 열에서 304를 셉니다.</li>
+          <li>Size 열의 <code>(disk cache)</code>와 <code>(memory cache)</code>, Status 열의 304를 각각 셉니다. 캐시에서 온 요청도 줄은 남으므로 줄 수로는 판단하지 않습니다.</li>
           <li>요청의 Headers 탭에서 <code>Cache-Control</code>, <code>ETag</code>, <code>Content-Encoding</code>을 봅니다.</li>
           <li>Settings의 Big request rows를 켜고 Size의 두 값을 견줍니다. 아래쪽이 압축을 푼 크기입니다.</li>
           <li>Application 패널의 back/forward cache 항목에서 시험을 돌리고, 막는 원인을 읽습니다.</li>
         </ol>
       </div>
 
-      <p>파일 이름에 해시를 넣으면 상품목록의 CSS와 JS는 재방문의 줄에서 사라질 수 있습니다. 첫 방문자의 줄은 그대로입니다.</p>
+      <p>파일 이름에 해시를 넣으면 상품목록의 CSS와 JS는 재방문에서 Status 304 대신 Size의 <code>(disk cache)</code>나 <code>(memory cache)</code>로 나올 수 있습니다. 줄은 남아도 왕복은 없습니다. 첫 방문자의 왕복은 그대로입니다.</p>
 
       <div class="oneline">
         <span style="font-size:20px">📍</span>
@@ -2181,7 +2181,7 @@ const GLOSSARY = {
   "INP": "Interaction to Next Paint. 클릭, 탭, 키 입력 뒤 다음 화면이 그려지기까지의 시간을 보는 지표. 값은 방문 동안 가장 긴 상호작용이고, 상호작용 50회마다 가장 긴 것 하나를 뺀다. 좋음은 200ms 이하다.",
   "CLS": "Cumulative Layout Shift. 화면 요소가 밀린 정도를 점수로 매기고, 점수 합이 가장 큰 구간의 값을 쓰는 지표. 좋음은 0.1 이하다.",
   "TBT": "Total Blocking Time. 랩에서 재는 지표로, 사용자 입력이 없어 INP를 잴 수 없는 랩에서 대리 지표로 쓴다. Core Web Vitals는 아니다.",
-  "TTFB": "Time To First Byte. 페이지 이동을 시작한 때부터 응답의 첫 바이트가 오기 시작할 때까지의 시간. 리다이렉트, DNS, 연결, 요청이 들어 있다. DevTools Timing 탭의 Waiting (TTFB)는 이보다 좁아서 왕복 1회와 서버의 응답 준비 시간만 담는다. Core Web Vitals는 아니다.",
+  "TTFB": "Time To First Byte. 페이지 이동을 시작한 때부터 응답의 첫 바이트가 오기 시작할 때까지의 시간. 리다이렉트, DNS, 연결, 요청이 들어 있다. DevTools Timing 탭의 Waiting for server response(문서의 이름은 Waiting (TTFB))는 이보다 좁아서 왕복 1회와 서버의 응답 준비 시간만 담는다. Core Web Vitals는 아니다.",
   "Long Task": "50ms를 넘는 작업. 브라우저는 진행 중인 작업을 끊을 수 없다.",
   "랩 데이터": "미리 정한 기기·네트워크 조건의 통제된 환경에서 페이지를 로드해 얻은 측정값. 디버깅에 쓴다.",
   "필드 데이터": "페이지를 방문한 실제 사용자의 경험을 잰 값. RUM(Real User Monitoring) 데이터와 같은 말이고, 숫자 하나가 아니라 분포다.",
@@ -2420,7 +2420,7 @@ const Triage = (() => {
   const SYMPTOMS = [
     { id: 'blank', label: '흰 화면이 오래 간다', diagnosis: '연결 지연 · 렌더 블로킹',
       steps: [
-        'Network 패널에서 첫 문서 요청의 Timing 탭을 열고 Waiting (TTFB)를 봅니다.',
+        'Network 패널에서 첫 문서 요청의 Timing 탭을 열고 Waiting for server response를 봅니다. Chrome 문서가 Waiting (TTFB)라고 부르는 구간입니다.',
         'Performance 패널에서 로드를 기록하고, Network 트랙에서 빨간 삼각형이 붙은 렌더 차단 요청을 찾습니다.',
         '같은 기록의 FCP 표시선이 그 요청이 끝난 뒤에 오는지 봅니다.',
       ],
