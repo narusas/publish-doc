@@ -257,6 +257,67 @@ def test_hero_note_says_the_folded_sentence(sections):
     assert '실측이 아니라 가정으로 계산한 값' in sections['intro']
 
 
+PART3_LATE = ['pipeline', 'mainthread', 'forcedlayout', 'limits']
+
+
+@pytest.mark.parametrize('cid', PART3_LATE)
+def test_late_browser_chapters_meet_the_chapter_contract(sections, cid):
+    body = sections[cid]
+    assert 'class="term"' in body
+    assert 'class="quiz"' in body
+    assert 'class="devtools"' in body
+    assert '<ol>' in div_body(body, body.index('class="devtools"'))
+    assert body.count('class="oneline"') == 1
+    assert '집필 중' not in body
+
+
+@pytest.mark.parametrize('cid,link', [('pipeline', '#firstpaint'), ('mainthread', '#pipeline'),
+                                      ('forcedlayout', '#pipeline'), ('forcedlayout', '#mainthread'),
+                                      ('limits', '#pipeline')])
+def test_late_chapters_link_their_browser_premise(sections, cid, link):
+    head = re.search(r'<p class="prereq">(.*?)</p>', sections[cid], re.S)
+    assert head and 'href="%s"' % link in head.group(1)
+
+
+@pytest.mark.parametrize('cid,demo', [('pipeline', 'pipeDemo'), ('mainthread', 'busyDemo'),
+                                      ('forcedlayout', 'thrashDemo')])
+def test_measured_demos_are_in_their_chapters(sections, cid, demo):
+    body = sections[cid]
+    at = body.index('id="%s"' % demo)
+    text = text_of(div_body(body, body.index('>', at) + 1))
+    assert '빠른 기기에서는 차이가 작을 수 있습니다' in text
+    assert '이 기기' in text
+
+
+def test_measured_demos_are_not_model_values(sections):
+    """D6~D8은 실제 실행이다. 모델값 표시를 달면 뜻이 뒤집힌다."""
+    for cid in PART3_LATE:
+        assert 'data-model="1"' not in sections[cid]
+
+
+def test_d6_states_the_compositor_condition(sections):
+    body = sections['pipeline']
+    text = text_of(div_body(body, body.index('>', body.index('id="pipeDemo"')) + 1))
+    assert '조건' in text and '메인 스레드' in text
+
+
+@pytest.mark.parametrize('claim', ['컴포지터에서만', '컴포지터만', '항상 컴포지터', '언제나 컴포지터',
+                                   '메인 스레드와 무관', '공짜로 돈다', 'GPU가 공짜'])
+def test_compositor_claims_stay_conditional(sections, claim):
+    assert [c for c in PART3_LATE if claim in text_of(sections[c])] == []
+
+
+@pytest.mark.parametrize('word', ['주인공', '값을 치르', '값을 치를', '거래', '짚어야 합니다', '항목이 가리', '가리킵니다'])
+def test_late_chapters_avoid_flagged_wording(sections, word):
+    assert [c for c in PART3_LATE if word in text_of(sections[c])] == []
+
+
+@pytest.mark.parametrize('term', ['컴포지터', '래스터', '레이어', '이벤트 루프', '태스크', '마이크로태스크',
+                                  '리페인트', '강제 동기 레이아웃', '레이아웃 스래싱', '렌더링 기회'])
+def test_glossary_has_the_late_chapter_terms(src, term):
+    assert re.search(r'^\s*"%s":' % re.escape(term), src, re.M)
+
+
 def test_progress_key_is_this_documents(src):
     assert 'feperf:' in src
     assert 'defprog:' not in src

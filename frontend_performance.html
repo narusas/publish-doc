@@ -365,6 +365,33 @@ table.t th, table.t td{border:1px solid var(--border); padding:9px 12px; text-al
 table.t th{background:var(--panel-2); color:var(--text); font-weight:600; font-size:12.5px}
 table.t td{color:var(--text-dim)}
 table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡는 열 */
+
+/* D6~D8 실제 실행 데모. 모델값이 아니므로 .model-note 의 경고색을 쓰지 않는다. */
+.measure-note{margin:12px 0 0; padding:8px 12px; border-radius:var(--radius-sm); background:var(--bg);
+  border:1px solid var(--border); border-left:3px solid var(--accent); font-size:13px; line-height:1.6; color:var(--text-dim)}
+.mx-list{list-style:none; margin:10px 0 0; padding:0; font-size:13.5px}
+.mx-list li{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; margin:0; padding:5px 0;
+  border-bottom:1px solid var(--border)}
+.mx-v{font-family:var(--mono); font-size:12.5px; color:var(--text)}
+
+/* D6 파이프라인 점등. 불이 꺼진 단계는 색만이 아니라 취소선으로도 읽히게 한다. */
+.pl-stages{list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:10px 0; padding:0}
+.pl-stages li{margin:0; padding:7px 2px; text-align:center; font-family:var(--mono); font-size:11.5px;
+  border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text-mut); text-decoration:line-through}
+.pl-stages li[data-on="1"]{border-color:var(--accent); color:var(--text); background:var(--panel-2); text-decoration:none}
+.pl-track{position:relative; height:120px; border-radius:var(--radius-sm); background:var(--bg); border:1px solid var(--border); overflow:hidden}
+.pl-box{position:absolute; top:0; left:12px; padding:4px 12px; border-radius:6px; background:var(--accent); color:#06121c; font-size:12.5px; font-weight:700}
+
+/* D7 스크롤 대비 상자. 입력 핸들러를 붙이지 않는다. */
+.bz-scroll{height:96px; margin:10px 0 0; padding:0 12px; overflow-y:auto; border-radius:var(--radius-sm);
+  background:var(--bg); border:1px solid var(--border); font-size:13px}
+.bz-scroll p{margin:6px 0}
+
+/* D8 측정 대상 */
+.th-box{height:96px; margin:10px 0 0; padding:4px 8px; overflow:hidden; border-radius:var(--radius-sm);
+  background:var(--bg); border:1px solid var(--border)}
+.th-box:empty{display:none}
+.th-row{font-size:12px; line-height:1.4; color:var(--text-mut); margin:0 0 3px}
 </style>
 </head>
 <body>
@@ -1073,25 +1100,583 @@ document.querySelector('.reco').appendChild(img);</code></pre>
     <section id="pipeline" data-title="렌더링 파이프라인">
       <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 8장</span></div>
       <h2>🎨 속성 하나를 바꿨을 뿐인데 어디까지 다시 도는가 <span class="lvl">🟢</span></h2>
-      <p class="dim">집필 중 · Style, Layout, Paint, Composite, 레이어</p>
+
+      <p class="prereq">전제: <a class="link" href="#firstpaint">7장의 렌더 트리, 레이아웃, 페인트</a></p>
+
+      <p class="lead">첫 픽셀을 앞당긴 김주임은 로드가 끝나면 브라우저의 일도 끝나는 줄 알았습니다. 그런데 상단 캐러셀이
+      넘어갈 때마다 화면이 끊깁니다. 네트워크 요청이 하나도 없는 순간인데도 그렇습니다. 캐러셀 코드는 슬라이드의
+      <code>left</code>를 프레임마다 바꾸고 있었습니다.</p>
+
+      <h3>🔁 화면이 바뀔 때마다 같은 단계를 다시 돈다</h3>
+
+      <p>7장의 레이아웃과 페인트는 첫 화면만의 일이 아닙니다. 스타일이 바뀌면 브라우저는 바뀐 결과를 다시 화면에 내야 하고,
+      그때 지나는 순서는 첫 픽셀 때와 같습니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>단계</th><th>하는 일</th><th>Chrome에서 도는 곳</th></tr>
+          <tr><td>Style</td><td>어떤 CSS 규칙이 어떤 요소에 적용되는지 계산하고, 요소별 최종 스타일을 낸다</td><td>메인 스레드</td></tr>
+          <tr><td>Layout</td><td>요소의 크기와 위치를 계산한다</td><td>메인 스레드</td></tr>
+          <tr><td>Paint</td><td>글자, 색, 이미지, 테두리, 그림자를 어떻게 그릴지 정하고 픽셀을 채운다</td><td>그리기 목록은 메인 스레드, 픽셀 채우기는 그 밖</td></tr>
+          <tr><td>Composite</td><td>여러 <span class="term" data-t="레이어">레이어</span>를 맞는 순서로 겹쳐 화면에 낸다</td><td><span class="term" data-t="컴포지터">컴포지터</span> 스레드 쪽</td></tr>
+        </table>
+      </div>
+
+      <p>앞 단계의 결과가 뒤 단계의 입력입니다. 그래서 어느 단계가 다시 돌면 그 뒤 단계도 영향받은 부분을 다시 합니다.
+      프레임마다 값을 바꾸는 애니메이션이라면 이 일이 프레임마다 벌어지는 셈이고요. 그렇다면 값을 바꿀 때마다 네 단계를 전부
+      도는 걸까요? 그렇지는 않습니다. 어디서 출발하는지는 바꾼 속성이 정합니다.</p>
+
+      <h3>🚦 바꾼 속성이 출발점을 정한다</h3>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>바꾼 속성</th><th>예</th><th>지나는 단계</th></tr>
+          <tr><td>크기나 위치에 영향을 준다</td><td><code>top</code>, <code>left</code>, <code>width</code>, <code>height</code>, <code>margin-left</code>, <code>font-size</code></td><td>Style → Layout → Paint → Composite</td></tr>
+          <tr><td>모양만 바꾼다</td><td><code>color</code>, <code>background-image</code>, <code>box-shadow</code>. <code>background-color</code>도 같은 종류</td><td>Style → Paint → Composite</td></tr>
+          <tr><td>자기 레이어에 있고, 레이아웃도 페인트도 필요 없다</td><td><code>transform</code>, <code>opacity</code></td><td>Style → Composite</td></tr>
+        </table>
+      </div>
+
+      <p>첫째 줄이 비싼 까닭은 웹의 레이아웃 모델에 있습니다. 한 요소가 다른 요소에 영향을 줄 수 있어서, 슬라이드 하나의
+      <code>left</code>를 바꿔도 브라우저는 다른 요소를 확인해야 합니다. 레이아웃의 범위는 거의 언제나 문서 전체입니다.
+      레이아웃을 다시 계산하는 일은 <span class="term" data-t="리플로우">리플로우</span>, 다시 칠하는 일은
+      <span class="term" data-t="리페인트">리페인트</span>라고도 부릅니다.</p>
+
+      <p>캐러셀의 <code>left</code>는 이 첫째 줄에 있었습니다. 같은 움직임을 셋째 줄로 옮기면 코드는 한 줄만 달라집니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">// 첫째 줄: 프레임마다 Layout부터 다시 돈다
+slide.style.left = x + 'px';
+
+// 셋째 줄로 옮길 수 있다: Layout과 Paint가 필요 없는 변경
+slide.style.transform = 'translateX(' + x + 'px)';</code></pre>
+
+      <p>셋째 줄이 왜 싼지는 페인트가 끝난 뒤의 일을 봐야 나옵니다.</p>
+
+      <h3>🧱 페인트가 끝나도 픽셀은 아직 없다</h3>
+
+      <p>표의 Paint 줄에는 일이 둘 들어 있습니다. 그리기 목록을 만드는 일과 픽셀을 채우는 일입니다. 뒤쪽을
+      <span class="term" data-t="래스터">래스터</span>라고 합니다. Chrome에서 메인 스레드는 그리기 목록까지 만들어 컴포지터
+      스레드로 넘기고, 래스터는 메인 스레드 밖에서 합니다.</p>
+
+      <p>페이지를 레이어로 나눠 따로 래스터해 두면 쓸모가 생깁니다. 스크롤이 일어나도 레이어는 이미 래스터되어 있으니 새 프레임을
+      합성하기만 하면 됩니다. 레이어 하나가 페이지 길이만큼 클 수도 있어서, 컴포지터는 레이어를
+      <span class="term" data-t="타일">타일</span>로 잘라 처리하고 뷰포트와 그 근처를 먼저 처리할 수 있습니다. Chromium의 2021년
+      문서는 GPU로 래스터하고 그리는 일을 별도의 Viz 프로세스에 둡니다. 이 구조는 Chrome의 것이고, 다른 브라우저는 다를 수
+      있습니다.</p>
+
+      <h3>⚡ transform이 싼 경로를 타는 조건</h3>
+
+      <p><code>transform</code>으로 움직이면 이미 래스터된 레이어를 옮겨 새 프레임을 합성할 수 있습니다. Chromium 문서의
+      표현으로는, 레이아웃과 페인트를 건너뛸 수 있는 시각 효과는 컴포지터 스레드에서 끝까지 돌고 메인 스레드를 건너뛸 수
+      있습니다. 여기서 "있습니다"가 중요합니다. <code>transform</code>이라고 적기만 하면 저절로 그렇게 되는 것은 아닙니다.
+      대표적인 조건은 셋입니다.</p>
+
+      <ul>
+        <li><strong>레이아웃과 페인트가 필요 없는 변경이어야 합니다.</strong> 레이아웃이나 페인트를 다시 계산해야 하면
+        메인 스레드가 끼어듭니다. 같은 애니메이션에 <code>width</code>가 섞여 있으면 그 줄은 첫째 경로입니다.</li>
+        <li><strong>요소가 자기 레이어에 있어야 합니다.</strong> 레이어 나누기는 보통 브라우저가 잘 고르고, 강제하고 싶을 때
+        쓰는 수단은 뒤에 나올 <code>will-change</code>입니다.</li>
+        <li><strong>값을 누가 바꾸는지가 남습니다.</strong> JS가 프레임마다 <code>style.transform</code>을 쓰면 그 JS와 스타일
+        계산은 메인 스레드에서 돕니다. CSS 애니메이션과 Web Animations는 컴포지터 스레드가 맡는 경우가 많아서 메인 스레드가
+        바빠도 계속될 수 있습니다.</li>
+      </ul>
+
+      <p>셋째 조건까지 합치면 김주임이 쓸 수 있는 형태가 나옵니다.</p>
+
+      <pre class="language-css"><code class="language-css">.carousel-track {
+  transition: transform .4s ease;   /* 값은 슬라이드를 넘길 때 한 번만 쓴다 */
+}</code></pre>
+
+      <h3>🧲 레이어를 미리 만들 수 있지만 메모리를 쓴다</h3>
+
+      <p>그렇다면 움직일 만한 요소마다 레이어를 주면 되지 않을까요. 그렇게 생각하기 쉽지만
+      <code>will-change</code>의 문서들은 모두 조심하라고 적습니다.</p>
+
+      <ul>
+        <li>레이어는 메모리와 관리 비용이 듭니다. 메모리가 적은 기기에서는 손해가 이득보다 클 수 있다고 web.dev는 적습니다(2015년 문서).</li>
+        <li>레이어가 지나치게 많으면 작은 영역을 매 프레임 래스터하는 쪽보다 느릴 수 있습니다(Chrome 팀, 2018).</li>
+        <li><code>will-change</code>는 기존 성능 문제에 쓰는 최후 수단입니다. 많이 쓰면 메모리를 많이 쓰고, web.dev는 최적화 초기에 쓰지 말라고 권합니다.</li>
+        <li>CSS에 늘 켜 두면 최적화가 필요 이상 오래 메모리에 남을 수 있습니다. 표준은 바뀌기 전후에 스크립트로 켜고 끄라고 적습니다.</li>
+        <li><code>will-change: opacity</code>처럼 쌓임 맥락을 만드는 속성을 적으면 값이 초기값이어도 쌓임 맥락이 생깁니다. 레이어 힌트 한 줄로 요소가 겹치는 순서가 달라질 수 있는 이유입니다.</li>
+      </ul>
+
+      <p>레이어 하나를 새로 만드는 일 자체도 비쌉니다. 표준은 그 준비가 <code>transform</code> 애니메이션의 시작을 눈에 띄게
+      늦출 수 있다고 적고, 이것이 <code>will-change</code>가 있는 이유입니다. 그래서 답은 "쓰지 말라"가 아니라, 느린 것을 확인한
+      뒤에 움직이기 직전에만 쓰는 쪽입니다.</p>
+
+      <h3>🔦 네 속성을 직접 움직여 본다</h3>
+
+      <div class="demo" id="pipeDemo" data-running="false">
+        <span class="demo-tag">파이프라인 점등</span>
+        <p>속성을 고르면 지나는 단계에 불이 들어옵니다. 불은 컴포지터 처리 조건을 만족할 때의 경로입니다. 실행하면 이 브라우저에서
+        상자를 2초 동안 실제로 움직이고, 프레임 사이의 간격을 잽니다. <code>transform</code>과 <code>opacity</code>는 실행하는
+        동안에만 <code>will-change</code>를 켭니다. 값은 JS가 프레임마다 쓰므로 네 속성 모두 JS와 스타일 계산은 메인 스레드에서
+        돕니다.</p>
+        <div class="picker" id="pipeProps" role="group" aria-label="움직일 속성"></div>
+        <ol class="pl-stages" id="pipeStages"></ol>
+        <div class="pl-track" id="pipeTrack"><div class="pl-box" id="pipeBox">상자</div></div>
+        <div class="lv-bar-row">
+          <button id="pipeRun">▶ 2초 실행</button>
+          <button class="ghost" id="pipeStep">한 프레임 진행</button>
+        </div>
+        <ul class="mx-list" id="pipeOut" aria-live="polite"></ul>
+        <p class="measure-note"><b>이 기기의 측정값</b> · 기기와 그 순간의 부하에 따라 값이 달라집니다. 빠른 기기에서는 차이가 작을 수 있습니다.</p>
+      </div>
+
+      <p>여기서 재는 것은 <code>requestAnimationFrame</code> 콜백 사이의 간격입니다. 메인 스레드가 프레임을 얼마나 고르게
+      내놓았는지는 보이지만, 단계별 시간은 보이지 않습니다. 상자 하나를 옮기는 일은 빠른 기기에서 예산 안에 들어가기 쉬워서, 간격만으로는
+      네 속성이 비슷하게 나올 수 있습니다. 경로의 차이는 아래 순서로 보는 편이 확실합니다.</p>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>Rendering 탭에서 Paint flashing을 켜고 캐러셀이나 위 데모를 움직입니다. 다시 칠한 곳이 초록으로 번쩍입니다.</li>
+          <li>같은 탭의 Layer Borders를 켜서 레이어 경계(주황·올리브)와 타일(하늘색)을 봅니다.</li>
+          <li>Layers 패널에서 레이어를 눌러 Details의 Compositing Reasons와 Memory estimate를 봅니다.</li>
+          <li>Performance를 기록하고 Frames에 Dropped frame이나 Partially presented frame이 있는지, 그 시점의 Main 트랙에 Layout과 Paint가 도는지 봅니다.</li>
+          <li>속성을 바꾼 뒤 같은 조건으로 다시 기록해 비교합니다.</li>
+        </ol>
+      </div>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>어느 단계부터 다시 돌지는 바꾼 속성이 정합니다.</strong>
+        <code>transform</code>과 <code>opacity</code>는 조건이 맞으면 레이아웃과 페인트 없이 합성만으로 처리될 수 있고, 레이어는 그 대가로 메모리를 씁니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-pipeline" data-answer="c">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">요소의 <code>box-shadow</code>를 애니메이션합니다. 프레임마다 지나는 단계는?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> Style → Layout → Paint → Composite</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> Composite만</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> Style → Paint → Composite</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> Style → Layout</button>
+        <div class="explain"><b>정답 C.</b> <code>box-shadow</code>는 크기와 위치를 바꾸지 않으므로 레이아웃은 건너뛰지만 다시 칠해야 합니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-willchange" data-answer="b">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">"상품 카드 전부에 <code>will-change: transform</code>을 걸면 빨라지지 않을까요?"에 대한 맞는 답은?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> 빨라진다. 레이어가 많을수록 합성이 싸진다</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> 메모리를 쓰고 레이어가 많으면 오히려 느릴 수 있다. 문제를 확인한 요소에, 바뀌기 직전에 쓴다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 아무 영향이 없다. <code>will-change</code>는 주석과 같다</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> 메인 스레드가 하는 일이 모두 컴포지터로 옮겨 간다</button>
+        <div class="explain"><b>정답 B.</b> <code>will-change</code>는 최후 수단입니다. 많이 쓰면 메모리를 많이 쓰고, 브라우저가 요소가 많다고 판단해 승격하지 않을 수도 있습니다.</div>
+      </div>
     </section>
 
     <section id="mainthread" data-title="메인 스레드와 이벤트 루프">
       <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 9장</span></div>
       <h2>🧵 메인 스레드는 하나고 줄은 길다 <span class="lvl">🟢</span></h2>
-      <p class="dim">집필 중 · 이벤트 루프, 태스크, 프레임 예산, Long Task, INP의 구성</p>
+
+      <p class="prereq">전제: <a class="link" href="#pipeline">8장의 파이프라인과 컴포지터</a></p>
+
+      <p class="lead">캐러셀을 CSS 전환으로 바꾸자 슬라이드는 부드럽게 넘어갑니다. 화면이 잘 움직이니 페이지가 살아 있는 것처럼
+      보였습니다. 그런데 슬라이드가 도는 동안 필터 버튼을 누르면 반응이 한참 뒤에 옵니다. 움직이는 화면과 눌리지 않는 버튼이
+      한 페이지에 있습니다. 둘을 처리하는 곳이 다르다는 뜻일지도 모릅니다.</p>
+
+      <h3>🔄 메인 스레드는 한 번에 하나를 끝까지 한다</h3>
+
+      <p>8장의 컴포지터는 메인 스레드 밖에 있습니다. 클릭 핸들러는 메인 스레드에서 돕니다. Chromium에서 메인 스레드는 렌더러
+      프로세스마다 하나이고, 스크립트, 스타일, 레이아웃, 이벤트 전달이 모두 여기 모입니다. 이 줄을 돌리는 규칙이
+      <span class="term" data-t="이벤트 루프">이벤트 루프</span>입니다. 표준의 처리 모델을 줄이면 이렇습니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">while (true) {
+  const queue = 태스크_큐_하나를_고른다();   // 고르는 방식은 구현이 정한다
+  const task  = queue.실행_가능한_첫_태스크();
+  task.끝까지_실행();                       // 중간에 끊지 못한다
+  마이크로태스크를_전부_비운다();
+}</code></pre>
+
+      <p>브라우저가 하는 일 하나하나가 <span class="term" data-t="태스크">태스크</span>입니다. 메인 스레드는 한 번에 태스크
+      하나만 처리하고, 진행 중인 태스크를 끊을 수 없습니다. 태스크가 도는 동안 사용자의 클릭은 처리되지 못합니다. 클릭 자체도
+      태스크이기 때문입니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>종류</th><th>예</th><th>언제 도는가</th></tr>
+          <tr><td>태스크</td><td>스크립트 실행, 클릭 같은 이벤트, <code>setTimeout</code>·<code>setInterval</code> 콜백</td><td>이벤트 루프가 큐에서 고를 때 하나씩</td></tr>
+          <tr><td><span class="term" data-t="마이크로태스크">마이크로태스크</span></td><td>프라미스 콜백, <code>await</code> 뒤의 코드, <code>MutationObserver</code>, <code>queueMicrotask</code></td><td>지금 태스크가 끝나면 다음 태스크 전에 전부</td></tr>
+          <tr><td>렌더링 갱신</td><td>rAF 콜백, 스타일, 레이아웃, 화면 갱신</td><td><span class="term" data-t="렌더링 기회">렌더링 기회</span>가 올 때 태스크로 들어온다</td></tr>
+        </table>
+      </div>
+
+      <p>큐는 하나가 아니고, 어느 큐를 먼저 고를지는 구현이 정합니다. "먼저 넣은 일이 먼저 돈다"고 믿으면 안 되는 이유입니다.
+      다만 마이크로태스크의 순서는 분명해서, 아래 코드의 결과는 정해져 있습니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">button.addEventListener('click', () =&gt; {
+  setTimeout(() =&gt; console.log('3 타이머'), 0);          // 새 태스크
+  Promise.resolve().then(() =&gt; console.log('2 프라미스')); // 마이크로태스크
+  console.log('1 핸들러');                                // 지금 태스크
+});</code></pre>
+
+      <p>여기서 흔히 빠지는 함정이 하나 있습니다. 무거운 반복문을 <code>await</code>로 잘라 놓으면 메인 스레드를 양보한 것처럼
+      보입니다. 그런데 이미 풀린 프라미스를 <code>await</code>해도 이어지는 코드는 마이크로태스크이고, 마이크로태스크가 남아
+      있는 동안 이벤트 루프는 다음 태스크로 넘어가지 않습니다. 클릭도, 렌더링 갱신도 그 사이에 끼지 못합니다. 마이크로태스크가
+      마이크로태스크를 끝없이 추가하면 루프는 영영 넘어가지 못합니다.</p>
+
+      <h3>🖼️ 화면을 갱신할 차례도 줄을 선다</h3>
+
+      <p>그러면 화면은 언제 갱신될까요. 브라우저는 주사율, 페이지 성능, 페이지가 보이는지를 따져 렌더링 기회를 정하고, 기회가
+      오면 렌더링 갱신을 태스크로 넣습니다. 다른 태스크가 메인 스레드를 쥐고 있으면 이 태스크도 기다립니다. 표준은 주기를 강제하지
+      않습니다. 60Hz를 맞추려는 브라우저라면 기회는 최대 약 16.7ms마다 오고, 그 속도를 유지하지 못하면 초당 30회로 낮출 수도
+      있다는 것이 표준이 드는 예입니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>주사율</th><th>프레임 간격</th><th>메모</th></tr>
+          <tr><td>60Hz</td><td>약 16.7ms</td><td>브라우저 자체 부담을 빼면 작업 예산은 약 10ms (web.dev, 2023)</td></tr>
+          <tr><td>120Hz</td><td>약 8.3ms (계산값)</td><td>같은 코드에 주어진 시간이 절반</td></tr>
+        </table>
+      </div>
+
+      <p>갱신 안의 순서도 표준에 있습니다. 크기 변경과 스크롤 이벤트, 애니메이션 갱신이 먼저 돌고, 그다음이
+      <code>requestAnimationFrame</code> 콜백, 그 바로 뒤가 스타일과 레이아웃 계산입니다. 프레임에 맞춰 값을 바꾸는 코드를 rAF에
+      두는 이유가 이 자리입니다. 여기서 쓴 값은 곧바로 이어지는 계산에 들어갑니다. rAF 호출 빈도는 보통 주사율을 따르므로
+      <code>setTimeout(fn, 16)</code>처럼 프레임 간격을 짐작할 필요도 없습니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">function step(now) {
+  bar.style.transform = 'translateX(' + position(now) + 'px)';
+  requestAnimationFrame(step);
+}
+requestAnimationFrame(step);</code></pre>
+
+      <h3>⏳ 50ms를 넘는 태스크</h3>
+
+      <p>이제 김주임의 버튼을 설명할 수 있습니다. 50ms를 넘는 태스크를 <span class="term" data-t="Long Task">Long Task</span>라고
+      합니다. 긴 태스크가 도는 동안 클릭 태스크와 렌더링 갱신이 함께 기다립니다. 컴포지터 쪽 슬라이드는 움직여도 버튼은 답하지
+      못합니다. 이 기다림이 어디에 잡히는지는 <span class="term" data-t="INP">INP</span>의 세 구간이 알려 줍니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>구간</th><th>시작과 끝</th><th>길어졌을 때의 뜻</th></tr>
+          <tr><td><span class="term" data-t="입력 지연">입력 지연</span></td><td>사용자가 입력한 순간 → 이벤트 콜백 시작</td><td>다른 메인 스레드 작업에 밀렸다. 이 상호작용의 코드가 직접 원인이 아닐 수 있다</td></tr>
+          <tr><td>처리 시간</td><td>콜백 시작 → 콜백 완료</td><td>이 상호작용의 핸들러가 직접 원인이다</td></tr>
+          <tr><td><span class="term" data-t="표시 지연">표시 지연</span></td><td>콜백 완료 → 결과가 담긴 다음 프레임 표시</td><td>핸들러 뒤의 렌더링이 늦었다</td></tr>
+        </table>
+      </div>
+
+      <p>입력 지연의 일부는 피할 수 없습니다. 입력은 운영체제를 거쳐 브라우저로 오기 때문입니다. 그러나 대개 눈에 띄지 않을 만큼이고,
+      느껴질 만큼 길어지는 쪽은 페이지 안의 작업입니다. 셋째 구간은 놓치기 쉽습니다. 핸들러가 짧게 끝나도 그 뒤의 스타일과
+      레이아웃이 길면 INP는 늘어납니다. 8장의 파이프라인이 INP 안에 들어 있는 셈입니다.</p>
+
+      <h3>⏱️ 메인 스레드를 실제로 막아 본다</h3>
+
+      <div class="demo" id="busyDemo" data-state="idle" data-runs="0">
+        <span class="demo-tag">메인 스레드 점유</span>
+        <p>"메인 스레드 막기"를 누르면 잠시 뒤 이 탭의 메인 스레드를 정해진 시간 동안 실제로 막습니다. 한 번에 최대 1초이고, 저절로
+        돌지 않습니다. 막혀 있는 동안 "반응 재기"를 눌러 보고, 아래 상자를 스크롤해 보세요.</p>
+        <div class="picker" id="busyPick" role="group" aria-label="막는 시간">
+          <button class="pick" data-ms="100">100ms</button>
+          <button class="pick on" data-ms="300">300ms</button>
+          <button class="pick" data-ms="1000">1000ms</button>
+        </div>
+        <div class="lv-bar-row">
+          <button id="busyStart">메인 스레드 막기</button>
+          <button class="ghost" id="busyPing">반응 재기</button>
+          <span class="lv-now" id="busyState">대기 중</span>
+        </div>
+        <div class="bz-scroll" id="busyScroll" tabindex="0" aria-label="스크롤 확인 상자"></div>
+        <ul class="mx-list" id="busyOut" aria-live="polite">
+          <li data-k="run"><span>점유 시간</span><span class="mx-v">—</span></li>
+          <li data-k="timer"><span>막기 직전에 넣은 0ms 타이머가 실제로 돈 시점</span><span class="mx-v">—</span></li>
+          <li data-k="ping"><span>클릭부터 핸들러 시작까지</span><span class="mx-v">—</span></li>
+          <li data-k="scroll"><span>막기 시작부터 끝난 직후까지 상자가 스크롤된 거리</span><span class="mx-v">—</span></li>
+        </ul>
+        <p class="measure-note"><b>이 기기의 측정값</b> · 기기와 그 순간의 부하에 따라 값이 달라집니다. 빠른 기기에서는 차이가 작을 수 있습니다.</p>
+      </div>
+
+      <p>"클릭부터 핸들러 시작까지"는 INP의 입력 지연에 가까운 값이고, INP 전체는 아닙니다. 막혀 있는 동안 상자가 눈앞에서 움직였다면
+      메인 스레드 밖에서 처리된 것입니다. 거리 값은 끝난 직후에 읽으므로 그 판단은 눈으로 합니다. Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있어서 메인 스레드가 바빠도 진행될 수
+      있습니다. 위 상자에는 입력 핸들러가 붙어 있지 않습니다. 입력 이벤트 핸들러가 걸린 영역에서는 컴포지터가 메인 스레드를 기다릴
+      수 있고, <code>passive: true</code>는 그 대기를 없앱니다. 스크롤은 INP에 잡히지도 않습니다. INP는 클릭, 탭, 키 입력만 봅니다.</p>
+
+      <p>김주임의 화면에서 벌어진 일도 같습니다. 슬라이드는 컴포지터가 돌렸고, 버튼은 메인 스레드의 줄 뒤에 서 있었습니다. 그 줄을
+      길게 만든 태스크를 쪼개는 방법은 <a class="link" href="#jscost">13장</a>의 일입니다.</p>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>Capture settings에서 CPU 스로틀을 고르고, Performance 기록 중에 느린 클릭을 재현합니다.</li>
+          <li>Interactions 트랙에서 그 상호작용에 마우스를 올려 input delay, processing time, presentation delay를 봅니다.</li>
+          <li>입력 지연이 길면 그 앞의 Main 트랙에서 빨간 삼각형이 붙은 Long Task를 찾습니다.</li>
+          <li>처리 시간이 길면 그 핸들러의 호출 스택을, 표시 지연이 길면 뒤따르는 스타일과 레이아웃을 봅니다.</li>
+          <li>Insights의 INP breakdown에서 같은 구분을 확인합니다.</li>
+        </ol>
+      </div>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>메인 스레드는 태스크를 하나씩 끝까지 돌리고, 클릭과 렌더링 갱신도 그 줄에 섭니다.</strong>
+        화면이 움직여도 메인 스레드는 막혀 있을 수 있습니다. 느린 클릭은 입력 지연, 처리 시간, 표시 지연 중 어디가 긴지부터 나눕니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-eventloop" data-answer="a">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">클릭 핸들러가 <code>setTimeout(f, 0)</code>을 걸고, <code>Promise.resolve().then(g)</code>을 걸고, 마지막에 <code>h()</code>를 부릅니다. 실행 순서는?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> h → g → f</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> f → g → h</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> h → f → g</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> g → h → f</button>
+        <div class="explain"><b>정답 A.</b> 지금 태스크가 끝까지 돈 뒤 마이크로태스크가 전부 돌고, 타이머는 그 뒤의 태스크입니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-inpparts" data-answer="c">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">느린 클릭을 기록했더니 핸들러는 5ms에 끝났고, 입력 지연이 300ms입니다. 먼저 볼 곳은?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> 그 클릭 핸들러의 코드</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> 서버 응답 시간</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 클릭 직전부터 메인 스레드를 차지한 다른 태스크</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> 스크롤 핸들러의 <code>passive</code> 설정</button>
+        <div class="explain"><b>정답 C.</b> 입력 지연이 길다는 것은 콜백이 시작되기 전에 다른 메인 스레드 작업에 밀렸다는 뜻입니다.</div>
+      </div>
     </section>
 
     <section id="forcedlayout" data-title="강제 동기 레이아웃">
       <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 10장</span></div>
       <h2>🌀 읽었을 뿐인데 레이아웃이 돌았다 <span class="lvl">🔵</span></h2>
-      <p class="dim">집필 중 · 강제 동기 레이아웃, 레이아웃 스래싱, 읽기·쓰기 분리</p>
+
+      <p class="prereq">전제: <a class="link" href="#pipeline">8장의 레이아웃</a>과 <a class="link" href="#mainthread">9장의 렌더링 갱신</a></p>
+
+      <p class="lead">필터 버튼의 Long Task를 펼쳐 본 김주임은 고개를 갸웃했습니다. 스크립트 막대 안쪽에 Layout 막대가 촘촘하게
+      박혀 있습니다. 9장대로라면 레이아웃은 스크립트가 끝난 뒤 렌더링 갱신에서 돌아야 합니다. 핸들러가 한 일은 카드 높이를 맞추는
+      것뿐이었습니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">cards.forEach(card =&gt; {
+  card.style.height = 'auto';                    // 쓰기
+  const h = card.offsetHeight;                   // 읽기
+  card.style.height = Math.ceil(h / 8) * 8 + 'px'; // 쓰기
+});</code></pre>
+
+      <h3>🧮 값을 돌려주려면 지금 계산할 수밖에 없다</h3>
+
+      <p>정상적인 순서는 이렇습니다. 스크립트가 돌고, 그다음에 스타일과 레이아웃이 돕니다. 스크립트가 스타일을 몇 번 바꾸든 계산은
+      뒤에서 한 번이면 됩니다. 스크립트가 도는 동안 앞 프레임의 레이아웃 값은 이미 있어서, 아무것도 바꾸지 않고 읽으면 그 값을
+      돌려주면 그만입니다.</p>
+
+      <p>문제는 쓴 뒤의 읽기입니다. 위 코드의 <code>offsetHeight</code>는 방금 <code>auto</code>로 바꾼 뒤의 높이를 물어봅니다. 앞
+      프레임의 값은 이제 틀린 값이고, 브라우저가 맞는 값을 돌려주려면 스크립트를 세워 둔 채 그 자리에서 스타일과 레이아웃을
+      돌리는 수밖에 없습니다. 이것이 <span class="term" data-t="강제 동기 레이아웃">강제 동기 레이아웃</span>입니다. 값비싼 것은
+      읽기 자체가 아니라, 값을 바꾼 뒤의 읽기입니다.</p>
+
+      <p>반복문 안에서 되풀이되면 <span class="term" data-t="레이아웃 스래싱">레이아웃 스래싱</span>이 됩니다. 매 회차의 쓰기가 앞
+      회차의 계산을 무효로 만드니, 뒤로 미뤄 한 번에 하던 일이 카드 수만큼 늘어납니다. 8장에서 본 대로 레이아웃의 범위는 거의
+      언제나 문서 전체입니다. 김주임이 본 촘촘한 막대가 이것입니다.</p>
+
+      <h3>📖 무엇을 읽으면 계산이 도는가</h3>
+
+      <p>동기적으로 레이아웃 값을 주는 API는 대체로 그렇습니다. web.dev는 <code>offsetHeight</code> 말고도 많다고 적고 Chrome 팀원의
+      목록으로 연결합니다. 표준이나 공식 문서는 아니고 Chromium 소스 기준의 목록이므로, 다른 브라우저에서는 다를 수 있습니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>분류</th><th>예</th></tr>
+          <tr><td>상자 크기와 위치</td><td><code>offsetWidth</code>, <code>offsetHeight</code>, <code>offsetTop</code>, <code>clientWidth</code>, <code>getClientRects()</code>, <code>getBoundingClientRect()</code></td></tr>
+          <tr><td>스크롤</td><td><code>scrollTop</code>, <code>scrollHeight</code></td></tr>
+          <tr><td>그 밖</td><td><code>innerText</code>, <code>focus()</code></td></tr>
+          <tr><td>조건부</td><td><code>getComputedStyle()</code></td></tr>
+        </table>
+      </div>
+
+      <h3>✂️ 읽기를 모으고 쓰기를 그 뒤로</h3>
+
+      <p>처방은 단순합니다. 읽기를 먼저 모으고, 쓰기를 그 뒤에 합니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">cards.forEach(card =&gt; { card.style.height = 'auto'; });   // 쓰기 묶음
+const heights = cards.map(card =&gt; card.offsetHeight);     // 읽기 묶음. 계산은 여기서 한 번
+cards.forEach((card, i) =&gt; {
+  card.style.height = Math.ceil(heights[i] / 8) * 8 + 'px'; // 쓰기 묶음
+});</code></pre>
+
+      <p>이 코드도 강제 계산이 한 번은 남습니다. 값을 <code>auto</code>로 바꾼 뒤의 높이가 필요하니 없앨 수 없습니다. 달라진 것은
+      횟수입니다. 앞 프레임의 값으로 충분한 경우라면 읽기를 프레임 첫머리로 옮겨 강제 계산 없이 끝낼 수 있습니다.</p>
+
+      <p>"그러면 rAF 안에 넣으면 되겠다"는 생각은 틀립니다. web.dev의 예가 바로 rAF 안의 코드입니다. rAF 콜백이 스타일 계산 앞에
+      돈다는 것은 쓰기와 읽기의 순서를 대신 지켜 준다는 뜻이 아닙니다. 콜백 안에서도 쓴 뒤에 읽으면 그 자리에서 계산이 돕니다.</p>
+
+      <h3>📏 두 순서를 같은 행에 돌려 본다</h3>
+
+      <div class="demo" id="thrashDemo">
+        <span class="demo-tag">스래싱 측정</span>
+        <p>아래 상자의 행을 이 브라우저에서 실제로 바꿉니다. 교차는 행마다 폭을 쓰고 곧바로 높이를 읽는데, 일괄은 높이를 모두 읽고
+        폭을 모두 쓴 뒤 마지막에 한 번 읽습니다. 쓰는 값은 같고, 읽기는 일괄 쪽이 한 번 많습니다. 한 번 실행의 상한은 1초이고, 버튼을 눌러야만 돕니다.</p>
+        <div class="picker" id="thrashPick" role="group" aria-label="행 수">
+          <button class="pick" data-count="100">100행</button>
+          <button class="pick on" data-count="300">300행</button>
+          <button class="pick" data-count="1000">1000행</button>
+        </div>
+        <div class="lv-bar-row">
+          <button id="thrashInterleaved">교차 실행</button>
+          <button id="thrashBatched">일괄 실행</button>
+        </div>
+        <div class="th-box" id="thrashBox" aria-hidden="true"></div>
+        <ul class="mx-list" id="thrashOut" aria-live="polite"></ul>
+        <p class="measure-note"><b>이 기기의 측정값</b> · "쓰기 뒤의 읽기"는 쓴 뒤 처음 읽은 횟수입니다. 기기와 그 순간의 부하에 따라 값이 달라집니다. 빠른 기기에서는 차이가 작을 수 있습니다.</p>
+      </div>
+
+      <p>이 상자는 페이지에 비해 작습니다. 레이아웃이 다뤄야 할 문서가 크면 한 번의 계산 시간도 달라질 수 있어서, 자기 페이지의 값은 자기
+      페이지에서 재야 합니다. 쓰기 뒤의 읽기 횟수는 코드의 순서로 정해지지만 시간은 그렇지 않습니다.</p>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>Performance를 기록하고 느린 상호작용의 Main 트랙에서 스크립트 안쪽에 Layout이 들어 있는지 봅니다.</li>
+          <li>Insights에 Forced reflow 항목이 있는지 봅니다. 이 인사이트의 통과 기준은 30ms를 넘는 강제 리플로우가 없는 것입니다.</li>
+          <li>Layout을 일으킨 줄을 찾아 그 앞에 스타일을 바꾼 코드가 있는지 봅니다.</li>
+          <li>읽기와 쓰기를 나눈 뒤 같은 조건으로 다시 기록합니다.</li>
+          <li>실사용 데이터가 필요하면 LoAF의 <code>forcedStyleAndLayoutDuration</code>을 봅니다. LoAF는 Chromium 계열에서만 쓸 수 있습니다.</li>
+        </ol>
+      </div>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>값을 바꾼 뒤의 읽기가 레이아웃을 스크립트 한가운데로 끌어옵니다.</strong>
+        읽기를 먼저 모으고 쓰기를 그 뒤에 두면, 횟수만큼 돌던 계산이 한 번으로 줄어듭니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-forced" data-answer="d">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">다음 중 강제 동기 레이아웃을 일으키는 코드는?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> 아무것도 바꾸지 않고 프레임 첫머리에 <code>el.offsetHeight</code>를 읽는다</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> <code>el.style.width</code>를 세 번 연속으로 쓴다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 높이를 모두 읽은 뒤 폭을 모두 쓴다</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> <code>el.style.width</code>를 쓰고 곧바로 <code>el.offsetHeight</code>를 읽는다</button>
+        <div class="explain"><b>정답 D.</b> 값을 바꾼 뒤에 기하 속성을 읽으면 브라우저가 그 자리에서 스타일과 레이아웃을 돌려야 합니다.</div>
+      </div>
     </section>
 
     <section id="limits" data-title="브라우저의 한계">
       <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 11장</span></div>
       <h2>🧠 브라우저에도 한계가 있다 <span class="lvl">🔵</span></h2>
-      <p class="dim">집필 중 · 이미지 디코딩과 메모리, 큰 DOM, content-visibility, 저사양 CPU</p>
+
+      <p class="prereq">전제: <a class="link" href="#pipeline">8장의 파이프라인</a>과 <a class="link" href="#forcedlayout">10장의 강제 레이아웃</a></p>
+
+      <p class="lead">읽기와 쓰기를 나누자 김주임의 노트북에서는 필터가 매끄럽게 돕니다. 이제 끝났다고 생각했습니다. 그런데 동료의
+      저가형 휴대폰에서는 목록이 여전히 버벅이고, 다른 탭에 다녀온 사이 특가 카운트다운의 남은 시간이 어긋나 있습니다. 코드는 같은데,
+      달라진 것은 브라우저가 쓸 수 있는 자원입니다.</p>
+
+      <h3>🖼️ 파일은 작아도 메모리에서는 커진다</h3>
+
+      <p>이미지는 받은 형태 그대로 그려지지 않습니다. 디코딩을 거쳐 픽셀이 되고, web.dev의 2018년 글은 전송 형식과 상관없이 디코딩된
+      픽셀 하나가 4바이트를 차지한다고 적습니다. 이 기준으로 계산하면 정하는 것은 파일 크기가 아니라 픽셀 수입니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>이미지 크기</th><th>픽셀 수</th><th>픽셀당 4바이트로 계산</th></tr>
+          <tr><td>3000×2000</td><td>6,000,000</td><td>약 24MB</td></tr>
+          <tr><td>1000×1000</td><td>1,000,000</td><td>약 4MB</td></tr>
+          <tr><td>400×400</td><td>160,000</td><td>약 0.64MB</td></tr>
+        </table>
+      </div>
+
+      <p>잘 압축한 JPEG도 첫째 줄의 크기면 첫째 줄의 값입니다. 이 표는 계산이고, 브라우저가 디코딩 결과를 얼마나 오래 들고 있는지는
+      들어 있지 않습니다. 그래도 방향은 분명합니다. 큰 이미지와 메모리가 적은 기기에서 이것이 제약이 될 수 있습니다. 화면보다 큰 원본을
+      보내면 전송만 아니라 이쪽 비용도 함께 늘어납니다. 이 문제는 <a class="link" href="#imgsize">16장</a>으로 이어집니다. Chrome에서
+      이미지 디코딩은 컴포지터 쪽 도우미 스레드의 일이어서(2021년 문서) 메인 스레드와는 다른 줄에 섭니다. 그렇다고 위 표의 메모리가 줄어드는 것은 아닙니다.</p>
+
+      <h3>🌲 DOM이 크면 같은 변경도 일이 많아진다</h3>
+
+      <p><span class="term" data-t="DOM">DOM</span>의 요소가 많으면 8장의 스타일과 레이아웃이 다뤄야 할 대상이 많아집니다. 렌더링 일은 DOM 크기와 함께 늘어나는 경향이 있습니다.
+      관계가 선형은 아니지만 큰 DOM이 일을 더 요구한다는 쪽은 분명합니다. 비용이 나타나는 때는 둘입니다.</p>
+
+      <ul>
+        <li>첫 렌더링: 페이지의 첫 상태를 만드는 데 일이 많습니다.</li>
+        <li>상호작용 뒤: 렌더링 갱신이 비싸져서 다음 프레임이 늦습니다. 9장의 <span class="term" data-t="표시 지연">표시 지연</span>입니다.</li>
+      </ul>
+
+      <p>기준 숫자로는 2023년 web.dev 문서의 Lighthouse 값이 있습니다. 800노드에서 경고가 시작되고 1,400노드를 넘으면 과도하다고 봅니다.
+      다만 이 숫자를 넘었다고 곧 느린 것은 아닙니다. Chrome의 DOM size 인사이트는 크기만 보지 않고, 40ms를 넘는 큰 레이아웃이나 스타일
+      재계산이 있을 때 실패합니다. 요소 수는 콘솔에서 바로 볼 수 있습니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">document.querySelectorAll('*').length   // HTML 요소 수. 노드 전체는 아니다</code></pre>
+
+      <h3>🙈 화면 밖의 렌더링을 건너뛴다</h3>
+
+      <p>상품이 수백 개인 목록에서 사용자가 처음 보는 것은 몇 줄뿐입니다. 그런데 브라우저는 보이지 않는 줄까지 스타일과 레이아웃을
+      계산합니다. <code>content-visibility: auto</code>는 이 일을 뒤로 미룹니다.</p>
+
+      <pre class="language-css"><code class="language-css">.product-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;   /* 건너뛰는 동안의 자리 크기 */
+}</code></pre>
+
+      <p>화면 밖의 요소에는 크기 격리가 더해지고 내용의 렌더링을 건너뜁니다. 뷰포트에 가까워지면 다시 그립니다. 내용은 찾기와 탭
+      이동에서 그대로 쓸 수 있습니다. 지원은 Chrome·Edge 85, Firefox 125, Safari 18입니다. 대가는 세 가지.</p>
+
+      <ul>
+        <li>건너뛰는 동안 요소는 내용만큼의 높이를 갖지 않아서 스크롤바가 흔들릴 수 있습니다. <code>contain-intrinsic-size</code>가 자리 크기를 주고, <code>auto</code>를 붙이면 마지막으로 그려진 크기를 기억합니다.</li>
+        <li>건너뛴 서브트리에 렌더링을 강제하는 DOM API를 부르면 절약이 사라집니다. 10장의 읽기를 그 안에서 하지 말아야 합니다.</li>
+        <li>화면 밖에서는 스타일이 적용되지 않아서 <code>display: none</code>으로 숨긴 요소가 접근성 트리에 나타날 수 있습니다. 필요하면 <code>aria-hidden="true"</code>를 씁니다.</li>
+      </ul>
+
+      <h3>🌙 보이지 않는 탭의 시간은 다르게 흐른다</h3>
+
+      <p>카운트다운이 어긋난 까닭은 여기 있습니다. 보이는 페이지에서도 타이머 중첩이 깊어지면 4ms 미만의 지연은 4ms로 올라갑니다. 숨은
+      탭에서는 제약이 훨씬 큽니다.</p>
+
+      <div class="tw">
+        <table class="t">
+          <tr><th>브라우저</th><th>숨은 탭의 타이머</th></tr>
+          <tr><td>Chrome</td><td>초당 1회 검사. 5분 넘게 숨어 있고, 연쇄가 5회 이상이고, 30초 넘게 소리가 없고, WebRTC를 쓰지 않으면 분당 1회 검사(Chrome 88부터)</td></tr>
+          <tr><td>Firefox 데스크톱</td><td>최소 1초</td></tr>
+          <tr><td>Firefox Android</td><td>최소 15분. 탭을 내릴 수 있다</td></tr>
+        </table>
+      </div>
+
+      <p>rAF는 대부분의 브라우저가 숨은 탭에서 아예 보내지 않습니다. <span class="term" data-t="렌더링 기회">렌더링 기회</span>도 표준이 드는 예로는 초당 4회 이하까지 낮출 수 있습니다.
+      그래서 "1초마다 1을 뺀다"는 코드는 탭을 비운 만큼 어긋납니다. 틱을 세지 말고, 틱이 올 때마다 시각의 차이로 다시 계산합니다.</p>
+
+      <pre class="language-javascript"><code class="language-javascript">const endsAt = Date.now() + remainingMs;
+
+function draw() {
+  label.textContent = format(endsAt - Date.now());   // 틱 횟수와 무관하다
+}
+setInterval(draw, 1000);
+document.addEventListener('visibilitychange', draw);  // 돌아오면 바로 맞춘다</code></pre>
+
+      <h3>📱 내 노트북은 사용자의 기기가 아니다</h3>
+
+      <p>마지막 차이는 가장 단순합니다. 고사양과 저사양 휴대폰의 성능 차이는 큽니다. V8 팀의 2019년 예를 보면 한 사이트의 JS를 실행하는 데
+      중간급 휴대폰은 고사양 기기의 3~4배, 저사양 기기는 6배 넘게 걸렸습니다. 사이트 하나의 7년 전 값이니 지금의 배수로 읽을 수는 없습니다. 그래도
+      노트북의 측정값이 사용자의 값은 아닙니다. 8~10장의 데모가 빠른 기기에서 비슷하게 나왔다면, CPU 스로틀을 걸고 다시
+      돌려 볼 차례입니다.</p>
+
+      <div class="devtools">
+        <h4>🛠️ 내 페이지에서 확인하기</h4>
+        <ol>
+          <li>Settings의 Throttling에서 CPU throttling presets를 Calibrate해 저사양·중간급 모바일 프리셋을 만듭니다.</li>
+          <li>Performance의 Capture settings에서 그 프리셋을 고르고 스크롤과 클릭을 기록합니다.</li>
+          <li>콘솔에서 요소 수를 보고, Insights의 DOM size 항목에서 큰 레이아웃이나 스타일 재계산이 있는지 봅니다.</li>
+          <li>Layers 패널의 Memory estimate로 큰 레이어를 찾습니다.</li>
+          <li>타이머를 쓰는 화면은 탭을 숨겼다가 돌아와 값이 맞는지 봅니다.</li>
+        </ol>
+      </div>
+
+      <div class="oneline">
+        <span style="font-size:20px">📍</span>
+        <div><strong>같은 코드도 메모리, DOM 크기, 탭 상태, CPU에 따라 다르게 돕니다.</strong>
+        이미지는 픽셀 수만큼 메모리를 쓰고, 숨은 탭의 타이머는 늦어지며, 내 노트북의 값은 사용자의 값이 아닙니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-decodemem" data-answer="b">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q">200KB로 압축한 2000×2000 JPEG와 800KB인 1000×1000 PNG가 있습니다. 픽셀당 4바이트로 계산하면 디코딩 뒤 메모리가 큰 쪽은?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> PNG. 파일이 크기 때문이다</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> JPEG. 약 16MB 대 약 4MB다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 같다. 디코딩하면 크기가 맞춰진다</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> JPEG는 디코딩이 필요 없다</button>
+        <div class="explain"><b>정답 B.</b> 디코딩 뒤의 크기는 파일 크기가 아니라 픽셀 수로 계산합니다.</div>
+      </div>
+
+      <div class="quiz" data-qid="q-hiddentab" data-answer="c">
+        <div class="q-head">✅ 체크포인트</div>
+        <div class="q"><code>setInterval</code>로 1초마다 남은 초에서 1을 빼는 카운트다운이 숨은 탭에 다녀오면 어긋납니다. 맞는 수정은?</div>
+        <button class="opt" data-opt="a"><span class="mk">A</span> 간격을 100ms로 줄인다</button>
+        <button class="opt" data-opt="b"><span class="mk">B</span> <code>requestAnimationFrame</code>으로 바꾼다. 숨은 탭에서도 계속 돈다</button>
+        <button class="opt" data-opt="c"><span class="mk">C</span> 종료 시각을 저장하고 틱마다 현재 시각과의 차이로 계산한다</button>
+        <button class="opt" data-opt="d"><span class="mk">D</span> <code>will-change</code>를 걸어 타이머를 컴포지터로 옮긴다</button>
+        <div class="explain"><b>정답 C.</b> 숨은 탭의 타이머는 늦어지고 rAF는 대부분의 브라우저가 멈춥니다. 틱 횟수에 기대지 않는 계산이 필요합니다.</div>
+      </div>
     </section>
 
     <section id="jspdoc" data-title="HTML 구성과 스크립트">
@@ -1280,6 +1865,19 @@ const GLOSSARY = {
   "Critical CSS": "첫 화면에 필요한 CSS만 뽑아 head에 인라인하고 나머지를 비동기로 받는 기법.",
   "FOIT": "Flash of Invisible Text. 웹폰트를 기다리는 동안 글자가 안 보이는 현상. 글자는 대체 글꼴로 배치되어 있고 보이지만 않는다.",
   "FOUT": "Flash of Unstyled Text. 대체 글꼴로 글자를 먼저 보여 주다가 웹폰트가 오면 바꾸는 현상.",
+  "컴포지터": "레이어를 합성해 화면에 낼 프레임을 만드는 쪽. Chrome에서는 메인 스레드와 별도의 스레드이고, 메인 스레드가 바빠도 스크롤과 일부 애니메이션을 처리할 수 있다.",
+  "래스터": "그리기 목록을 실제 픽셀로 채우는 일. Chrome에서는 메인 스레드 밖에서 한다.",
+  "레이어": "페이지를 나눠 따로 그려 두는 면. 합성 단계에서 순서대로 겹친다. 메모리와 관리 비용이 든다.",
+  "타일": "레이어를 잘게 나눈 조각. 뷰포트와 그 근처를 먼저 래스터할 수 있다.",
+  "리페인트": "바뀐 부분을 다시 칠하는 일.",
+  "이벤트 루프": "태스크 큐에서 태스크 하나를 골라 끝까지 돌리고 마이크로태스크를 비우는 일을 되풀이하는 규칙.",
+  "태스크": "브라우저가 하는 일의 단위. 스크립트 실행, 이벤트, 타이머 콜백이 있다. 메인 스레드는 한 번에 하나만 처리한다.",
+  "마이크로태스크": "지금 태스크가 끝난 뒤 다음 태스크 전에 전부 도는 작업. 프라미스 콜백과 MutationObserver가 여기에 든다.",
+  "렌더링 기회": "브라우저가 화면을 갱신할 수 있는 때. 주사율, 페이지 성능, 페이지가 보이는지에 따라 정해진다.",
+  "입력 지연": "사용자가 입력한 순간부터 이벤트 콜백이 시작될 때까지의 시간. INP의 첫 구간이다.",
+  "표시 지연": "이벤트 콜백이 끝난 뒤 결과가 담긴 다음 프레임이 표시될 때까지의 시간. INP의 마지막 구간이다.",
+  "강제 동기 레이아웃": "스타일을 바꾼 뒤 기하 속성을 읽어서, 브라우저가 스크립트 도중에 스타일과 레이아웃을 돌리게 되는 일.",
+  "레이아웃 스래싱": "강제 동기 레이아웃이 짧은 간격으로 되풀이되는 일.",
   // @GLOSSARY_END
 };
 
@@ -2175,6 +2773,291 @@ window.Scanner = Scanner;
 
   setRunning(false);
   draw();
+})();
+
+/* ============================================================
+   D6 파이프라인 점등. 경로는 사실 노트 V28의 분류이고 컴포지터 처리 조건을 만족할 때의 값이다.
+   ============================================================ */
+const Pipeline = (() => {
+  const STAGES = [
+    { id: 'style', label: 'Style' }, { id: 'layout', label: 'Layout' },
+    { id: 'paint', label: 'Paint' }, { id: 'composite', label: 'Composite' },
+  ];
+  const PATHS = new Map([
+    ['top', ['style', 'layout', 'paint', 'composite']],
+    ['background-color', ['style', 'paint', 'composite']],
+    ['transform', ['style', 'composite']],
+    ['opacity', ['style', 'composite']],
+  ]);
+  const PROPS = Array.from(PATHS.keys());
+  const stagesFor = prop => (PATHS.get(prop) || []).slice();
+  function summarize(intervals){
+    const n = intervals.length;
+    if(!n) return { frames: 0, avg: 0, max: 0 };
+    return { frames: n, avg: intervals.reduce((a, b) => a + b, 0) / n, max: Math.max(...intervals) };
+  }
+  return { STAGES, PROPS, stagesFor, summarize };
+})();
+window.Pipeline = Pipeline;
+
+(() => {
+  const RUN_MS = 2000, STEP = 0.125;
+  const root = $('#pipeDemo'), props = $('#pipeProps'), stages = $('#pipeStages');
+  const box = $('#pipeBox'), track = $('#pipeTrack'), run = $('#pipeRun'), stepBtn = $('#pipeStep'), out = $('#pipeOut');
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let prop = 'top', phase = 0, travel = 0, raf = 0, running = false;
+  const results = new Map();
+
+  props.innerHTML = Pipeline.PROPS.map(p => `<button class="pick" data-prop="${p}">${p}</button>`).join('');
+  stages.innerHTML = Pipeline.STAGES.map(s => `<li data-stage="${s.id}" data-on="0">${s.label}</li>`).join('');
+  run.hidden = reduced();
+
+  function clear(){
+    ['top', 'backgroundColor', 'transform', 'opacity', 'willChange'].forEach(k => { box.style[k] = ''; });
+  }
+  /* 왕복 위치. travel 은 시작할 때 한 번만 읽는다. 데모가 프레임마다 레이아웃을 강제하면 재는 값이 달라진다. */
+  function apply(p){
+    const tri = 1 - Math.abs(2 * (p % 1) - 1);
+    if(prop === 'top') box.style.top = Math.round(tri * travel) + 'px';
+    else if(prop === 'transform') box.style.transform = `translateY(${Math.round(tri * travel)}px)`;
+    else if(prop === 'opacity') box.style.opacity = (1 - 0.7 * tri).toFixed(3);
+    else box.style.backgroundColor = `hsl(${Math.round(200 + 120 * tri)} 80% 60%)`;
+  }
+  function measure(){ travel = Math.max(0, track.clientHeight - box.offsetHeight); }
+  function draw(){
+    const on = Pipeline.stagesFor(prop);
+    $$('[data-prop]', props).forEach(b => b.classList.toggle('on', b.dataset.prop === prop));
+    $$('[data-stage]', stages).forEach(li => { li.dataset.on = on.includes(li.dataset.stage) ? '1' : '0'; });
+  }
+  function report(){
+    out.innerHTML = Pipeline.PROPS.filter(p => results.has(p)).map(p => {
+      const r = results.get(p);
+      return `<li data-prop="${p}" data-frames="${r.frames}" data-avg="${r.avg.toFixed(1)}" data-max="${r.max.toFixed(1)}">`
+        + `<span>${p}</span><span class="mx-v">프레임 ${r.frames}개 · 평균 ${r.avg.toFixed(1)}ms · 가장 긴 간격 ${r.max.toFixed(1)}ms</span></li>`;
+    }).join('');
+  }
+  function setRunning(on){
+    running = on;
+    root.dataset.running = on ? 'true' : 'false';
+    run.disabled = on;
+    stepBtn.disabled = on;
+    $$('[data-prop]', props).forEach(b => { b.disabled = on; });
+  }
+  let finish = () => {};
+  function start(){
+    if(running || reduced()) return;
+    measure();
+    clear();
+    if(prop === 'transform' || prop === 'opacity') box.style.willChange = prop;
+    const gaps = [];
+    let first = 0, last = 0;
+    finish = () => {
+      cancelAnimationFrame(raf);
+      results.set(prop, Pipeline.summarize(gaps));
+      clear();
+      setRunning(false);
+      report();
+    };
+    function frame(now){
+      if(!first) first = now; else gaps.push(now - last);
+      last = now;
+      apply((now - first) / 1000);
+      if(now - first >= RUN_MS) finish();
+      else raf = requestAnimationFrame(frame);
+    }
+    setRunning(true);
+    raf = requestAnimationFrame(frame);
+  }
+
+  props.addEventListener('click', e => {
+    const b = e.target.closest('[data-prop]');
+    if(!b || running) return;
+    prop = b.dataset.prop; phase = 0; clear(); draw();
+  });
+  run.addEventListener('click', start);
+  stepBtn.addEventListener('click', () => { measure(); phase += STEP; apply(phase); });
+
+  /* 화면을 벗어나면 끊고 그때까지의 값을 낸다. 돌아와도 저절로 다시 돌지 않는다. */
+  new IntersectionObserver(entries => {
+    if(!entries[entries.length - 1].isIntersecting && running) finish();
+  }, { threshold: 0.2 }).observe(root);
+
+  setRunning(false);
+  draw();
+})();
+
+/* ============================================================
+   D7 메인 스레드 점유. 실제로 막으므로 1회 상한을 두고, 겹치지 않게 한다.
+   ============================================================ */
+const Busy = (() => {
+  const MAX_MS = 1000, GAP_MS = 60;
+  let active = false;
+  function clamp(ms){
+    const n = typeof ms === 'number' ? ms : NaN;
+    return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_MS) : 0;
+  }
+  function spin(ms){
+    const t0 = performance.now();
+    while(performance.now() - t0 < ms){ /* 일부러 막는다 */ }
+    return performance.now() - t0;
+  }
+  function run(ms){
+    if(active) return { started: false, ms: 0 };
+    active = true;
+    const capped = clamp(ms), elapsed = spin(capped);
+    active = false;
+    return { started: true, ms: capped, elapsed };
+  }
+  /* 상태 문구가 그려질 틈을 주고 막는다. before 는 막기 직전에 같은 태스크 안에서 돈다. */
+  function request(ms, done, before){
+    if(active) return { started: false, ms: 0 };
+    active = true;
+    const capped = clamp(ms);
+    setTimeout(() => {
+      if(before) before();
+      const elapsed = spin(capped);
+      active = false;
+      if(done) done({ started: true, ms: capped, elapsed });
+    }, GAP_MS);
+    return { started: true, ms: capped };
+  }
+  return { MAX_MS, run, request };
+})();
+window.Busy = Busy;
+
+(() => {
+  const COOLDOWN_MS = 400, SETTLE_MS = 120;
+  const root = $('#busyDemo'), pick = $('#busyPick'), start = $('#busyStart'), ping = $('#busyPing');
+  const stateEl = $('#busyState'), scrollBox = $('#busyScroll'), out = $('#busyOut');
+  let ms = 300;
+
+  scrollBox.innerHTML = Array.from({ length: 40 }, (_, i) => `<p>스크롤 확인 줄 ${i + 1}</p>`).join('');
+
+  function show(key, value, text){
+    const li = $(`[data-k="${key}"]`, out);
+    li.dataset.ms = value.toFixed(1);
+    $('.mx-v', li).textContent = text;
+  }
+  function setState(s, text){ root.dataset.state = s; stateEl.textContent = text; }
+
+  pick.addEventListener('click', e => {
+    const b = e.target.closest('[data-ms]');
+    if(!b) return;
+    ms = Number(b.dataset.ms);
+    $$('[data-ms]', pick).forEach(x => x.classList.toggle('on', x === b));
+  });
+
+  start.addEventListener('click', () => {
+    let t0 = 0, top0 = 0;
+    const got = Busy.request(ms, r => {
+      show('run', r.elapsed, `${r.elapsed.toFixed(1)}ms`);
+      setState('idle', '대기 중');
+      /* 컴포지터의 스크롤 위치는 다음 프레임에 메인 스레드로 넘어온다. */
+      setTimeout(() => {
+        const moved = Math.abs(scrollBox.scrollTop - top0);
+        show('scroll', moved, `${Math.round(moved)}px`);
+      }, SETTLE_MS);
+      /* 막힌 동안 쌓인 클릭이 곧바로 다시 막지 못하게 한다. */
+      setTimeout(() => { start.disabled = false; }, COOLDOWN_MS);
+    }, () => {
+      t0 = performance.now();
+      top0 = scrollBox.scrollTop;
+      root.dataset.runs = String(Number(root.dataset.runs) + 1);
+      setTimeout(() => {
+        const wait = performance.now() - t0;
+        show('timer', wait, `${wait.toFixed(1)}ms 뒤`);
+      }, 0);
+      setState('blocking', '막는 중');
+    });
+    if(!got.started) return;
+    start.disabled = true;
+    setState('pending', `곧 ${ms}ms 동안 막습니다`);
+  });
+
+  ping.addEventListener('click', e => {
+    const delay = performance.now() - e.timeStamp;
+    show('ping', delay, `${delay.toFixed(1)}ms`);
+  });
+})();
+
+/* ============================================================
+   D8 스래싱 측정. forcedLayouts 는 쓰기 뒤 처음 읽은 횟수다.
+   테스트가 이 값을 브라우저 트레이스의 Layout 이벤트와 맞춰 본다.
+   ============================================================ */
+const Thrash = (() => {
+  const MAX_COUNT = 1000;
+  const TEXT = '상품명과 설명이 길면 폭에 따라 줄바꿈이 달라지고 높이도 달라집니다';
+  const rows = [];
+  let wide = false;
+
+  function ensure(n){
+    const host = $('#thrashBox');
+    while(rows.length < n){
+      const el = document.createElement('div');
+      el.className = 'th-row';
+      el.textContent = `${rows.length + 1}. ${TEXT}`;
+      host.appendChild(el);
+      rows.push(el);
+    }
+  }
+  function run(mode, count){
+    const n = Math.max(0, Math.min(MAX_COUNT, Math.floor(Number(count)) || 0));
+    ensure(n);
+    const list = rows.slice(0, n);
+    void $('#thrashBox').offsetHeight;   // 앞서 밀린 계산을 측정 밖에서 끝낸다
+    wide = !wide;
+    const width = wide ? '78%' : '62%';
+    let forced = 0, dirty = false, done = 0, capped = false, sink = 0;
+    const write = el => { el.style.width = width; dirty = true; };
+    const read = el => { if(dirty){ forced++; dirty = false; } sink += el.offsetHeight; };
+    const t0 = performance.now();
+    const over = () => performance.now() - t0 >= Busy.MAX_MS;
+
+    if(mode === 'interleaved'){
+      for(const el of list){
+        if(over()){ capped = true; break; }
+        write(el); read(el); done++;
+      }
+    }else{
+      for(const el of list){
+        if(over()){ capped = true; break; }
+        read(el);
+      }
+      if(!capped){
+        list.forEach(write);
+        done = list.length;
+        if(list.length) read(list[0]);
+      }
+    }
+    return { ms: performance.now() - t0, forcedLayouts: forced, done, capped, sink };
+  }
+  return { MAX_COUNT, run };
+})();
+window.Thrash = Thrash;
+
+(() => {
+  const NAMES = { interleaved: '교차', batched: '일괄' };
+  const pick = $('#thrashPick'), out = $('#thrashOut');
+  const results = new Map();
+  let count = 300;
+
+  pick.addEventListener('click', e => {
+    const b = e.target.closest('[data-count]');
+    if(!b) return;
+    count = Number(b.dataset.count);
+    $$('[data-count]', pick).forEach(x => x.classList.toggle('on', x === b));
+  });
+  function go(mode){
+    results.set(mode, { ...Thrash.run(mode, count), count });
+    out.innerHTML = Object.keys(NAMES).filter(m => results.has(m)).map(m => {
+      const r = results.get(m);
+      const cut = r.capped ? ` · 1초 상한에서 멈춤(${r.done}행 처리)` : '';
+      return `<li data-mode="${m}" data-ms="${r.ms.toFixed(1)}" data-forced="${r.forcedLayouts}">`
+        + `<span>${NAMES[m]} · ${r.count}행</span><span class="mx-v">${r.ms.toFixed(1)}ms · 쓰기 뒤의 읽기 ${r.forcedLayouts}회${cut}</span></li>`;
+    }).join('');
+  }
+  $('#thrashInterleaved').addEventListener('click', () => go('interleaved'));
+  $('#thrashBatched').addEventListener('click', () => go('batched'));
 })();
 </script>
 </body>

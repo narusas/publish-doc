@@ -5,7 +5,8 @@
 
 검증일: 2026-11-05 · 판정: 확인됨 8, 수정됨 3 (V3, V6, V8), 제외 0
 추가 항목: V12·V13 (Hero·1장 집필 때 추가, 2026-11-05, 둘 다 확인됨)
-추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 9, 수정됨 3 (V14, V16, V21)). 모델 가정 대조는 V25 뒤의 절에 있다.
+추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 9, 수정됨 3 (V14, V16, V21)). 모델 가정 대조는 V38 뒤의 절에 있다.
+추가 항목: V26~V38 (8~11장 집필 때 추가, 2026-11-05, 확인됨 12, 수정됨 1 (V29)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
 
 ## 읽는 법
 
@@ -1266,6 +1267,606 @@ Performance Insights (최종 수정 2025-10-08)
 
 ---
 
+## V26 · 이벤트 루프, 태스크, 마이크로태스크 — **확인됨**
+
+[HTML Standard 8.1.7 Event loops](https://html.spec.whatwg.org/multipage/webappapis.html#event-loops) (2026-11-04판)
+
+> "An event loop has one or more task queues."
+>
+> "The microtask queue is not a task queue."
+>
+> "Let taskQueue be one such task queue, chosen in an implementation-defined manner."
+>
+> "Set oldestTask to the first runnable task in taskQueue, and remove it from taskQueue."
+>
+> "Perform oldestTask's steps."
+>
+> "Perform a microtask checkpoint."
+>
+> "If the JavaScript execution context stack is now empty, perform a microtask checkpoint."
+>
+> "Events sent in response to user input (e.g., click events) must be fired using tasks queued with the user interaction task source."
+>
+> "Event loops do not necessarily correspond to implementation threads."
+
+[Using microtasks in JavaScript with queueMicrotask()](https://developer.mozilla.org/en-US/docs/Web/API/HTML_DOM_API/Microtask_guide)
+
+> "A timeout or interval created with setTimeout() or setInterval() is reached, causing the corresponding callback to be added to the task queue."
+>
+> "After that, microtasks will be executed until the microtask queue is empty, and then the browser may choose to update rendering."
+>
+> "If a microtask adds more microtasks to the queue by calling queueMicrotask(), those newly-added microtasks execute before the next task is run."
+>
+> "JavaScript promises and the Mutation Observer API both use the microtask queue to run their callbacks"
+>
+> "A task is anything which is scheduled to be run by the standard mechanisms such as initially starting to run a program, an event being dispatched asynchronously, or an interval or timeout being fired."
+>
+> "there's a real risk of getting the event loop endlessly processing microtasks."
+
+> "When the awaited expression's value is resolved, another microtask that continues the paused code gets scheduled."
+>
+> "This happens even if the awaited value is an already-resolved promise or not a promise"
+> — [await](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/await)
+
+> "Each job is processed completely before any other job is processed."
+> — [JavaScript execution model](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model)
+
+> "A task is any discrete piece of work that the browser does."
+>
+> "The main thread can only process one task at a time."
+>
+> "The browser blocks interactions from occurring while a task of any length is running"
+> — [Optimize long tasks](https://web.dev/articles/optimize-long-tasks) (최종 수정 2024-12-19)
+
+> "There is only one main thread per render process, even though multiple tabs or frames from the same site may end up in the same process."
+>
+> "The main thread runs scripts, the rendering event loop, the document lifecycle, hit testing, script event dispatching, and parsing of HTML, CSS and other data formats."
+> — [RenderingNG architecture](https://developer.chrome.com/docs/chromium/renderingng-architecture) (최종 수정 2021-07-26)
+
+MDN은 태스크 큐를 하나처럼 적는다. 표준은 큐가 여럿이고 고르는 방식을 구현에 맡긴다. 본문은 표준을 따른다.
+
+**본문 범위**
+
+- 이벤트 루프는 태스크 큐 가운데 하나를 골라 태스크 하나를 끝까지 돌리고, 마이크로태스크를 비우는 일을 되풀이한다.
+- 큐는 여럿이고, 어느 큐를 먼저 고를지는 구현이 정한다. 넣은 순서대로 전부 처리된다고 쓰지 않는다.
+- 클릭 같은 사용자 입력 이벤트도 태스크다. 타이머 콜백도 태스크다.
+- 프라미스 콜백과 `MutationObserver`는 마이크로태스크다. 마이크로태스크가 추가한 마이크로태스크도 다음 태스크 전에 돈다. 끝없이 추가하면 루프가 넘어가지 못한다.
+- 그래서 이미 풀린 프라미스를 `await`로 기다려도 태스크가 나뉘지 않는다. 이어지는 코드가 마이크로태스크로 돌고, 그 사이에 입력이나 렌더링이 끼지 못한다.
+- 메인 스레드는 한 번에 태스크 하나만 처리하고, 태스크가 도는 동안 상호작용은 막힌다.
+- Chromium에서 메인 스레드는 렌더러 프로세스마다 하나다.
+
+**쓰지 않는다**: "태스크는 먼저 들어온 순서로 처리된다"는 단정. 이벤트 루프와 스레드를 같은 것으로 쓰는 것.
+
+---
+
+## V27 · 렌더링 기회, 렌더링 갱신, `requestAnimationFrame` — **확인됨**
+
+[HTML Standard 8.1.7.3 Processing model](https://html.spec.whatwg.org/multipage/webappapis.html#event-loop-processing-model)
+
+> "For each navigable that has a rendering opportunity, queue a global task on the rendering task source given navigable's active window to update the rendering:"
+>
+> "A navigable's rendering opportunities are determined based on hardware constraints such as display refresh rates and other factors such as page performance or whether its active document's visibility state is "visible"."
+>
+> "This specification does not mandate any particular model for selecting rendering opportunities."
+>
+> "But for example, if the browser is attempting to achieve a 60Hz refresh rate, then rendering opportunities occur at a maximum of every 60th of a second (about 16.7ms)."
+>
+> "If the browser finds that a navigable is not able to sustain this rate, it might drop to a more sustainable 30 rendering opportunities per second for that navigable, rather than occasionally dropping frames."
+>
+> "Similarly, if a navigable is not visible, the user agent might decide to drop that page to a much slower 4 rendering opportunities per second, or even less."
+>
+> "the user agent believes that updating the rendering of doc's node navigable would have no visible effect; and doc's map of animation frame callbacks is empty."
+
+같은 절의 갱신 단계 순서: 크기 변경(resize), 스크롤, 미디어 쿼리, 애니메이션 갱신과 이벤트, 애니메이션 프레임 콜백, "Recalculate styles and update layout", 교차 관찰자 갱신, 페인트 시점 표시, "update the rendering or user interface of doc".
+
+[Window: requestAnimationFrame()](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame)
+
+> "It requests the browser to call a user-supplied callback function before the next repaint."
+>
+> "The frequency of calls to the callback function will generally match the display refresh rate."
+>
+> "requestAnimationFrame() calls are paused in most browsers when running in background tabs or hidden <iframe>s, in order to improve performance and battery life."
+
+**본문 범위**
+
+- 렌더링 갱신도 렌더링 태스크 소스의 태스크다. 그래서 메인 스레드의 다른 태스크가 끝나야 돈다.
+- 렌더링 기회는 주사율과 페이지 성능, 보임 여부로 정해진다. 표준은 주기를 정하지 않는다. 60Hz는 표준이 든 예다.
+- 표준의 예: 60Hz를 유지하지 못하면 30회로 낮출 수 있고, 안 보이는 페이지는 초당 4회 이하로 낮출 수 있다. "할 수 있다"로만 쓴다.
+- 바뀐 것이 없고 rAF 콜백도 없으면 갱신을 건너뛸 수 있다.
+- 한 번의 갱신 안에서 rAF 콜백은 스타일·레이아웃 계산 바로 앞에 돈다. 교차 관찰자는 그 뒤다.
+- rAF 호출 빈도는 보통 주사율을 따른다. 배경 탭과 숨은 iframe에서는 대부분의 브라우저가 멈춘다.
+
+**쓰지 않는다**: "렌더링은 16.7ms마다 일어난다"는 단정. 30회와 4회를 브라우저의 실제 동작으로 쓰는 것.
+
+---
+
+## V28 · 픽셀 파이프라인과 속성별 경로 — **확인됨**
+
+[Rendering performance](https://web.dev/articles/rendering-performance) (최종 수정 2023-12-13)
+
+> "Style calculations:"
+>
+> "This is the process of figuring out which CSS rules apply to which HTML elements based on matching selectors."
+>
+> "Once the browser knows which rules apply to an element it can begin to calculate the geometry of the page, such as how much space elements take up, and where they appear on the screen."
+>
+> "The web's layout model means that one element can affect others."
+>
+> "Painting is the process of filling in pixels."
+>
+> "The drawing is typically done onto multiple surfaces, often called layers."
+>
+> "Since the parts of the page were potentially drawn onto multiple layers, they need to be applied to the screen in the correct order so that the page renders as expected."
+>
+> "You won't always necessarily touch every part of the pipeline on every frame."
+>
+> "If you change a "layout" property, such as one that changes an element's geometry like width, height, or its position (such as the left or top CSS properties), the browser needs to check all other elements and "reflow" the page."
+>
+> "If you changed a "paint-only" property for an element in CSS—for example, properties such as background-image, color, or box-shadow—the layout step is not necessary to commit a visual update to the page."
+>
+> "If you change a property that requires neither layout or paint, the browser can jump straight to the compositing step."
+
+> "Properties that do not affect geometry or position and are not rendered in their own layer, do not trigger a layout."
+>
+> "Properties that are rendered in their own layer don't even trigger a repaint, because the update is handled in composition."
+> — [Animation performance and frame rate](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Animation_performance_and_frame_rate)
+
+> "Layout is almost always scoped to the entire document."
+> — [Avoid large, complex layouts and layout thrashing](https://web.dev/articles/avoid-large-complex-layouts-and-layout-thrashing) (최종 수정 2025-05-07)
+
+> "at each step the result of the previous operation is used to create new data."
+>
+> "The main thread walks through the DOM and computed styles and creates the layout tree which has information like x y coordinates and bounding box sizes."
+> — [Inside look at modern web browser (part 3)](https://developer.chrome.com/blog/inside-browser-part3) (2018)
+
+| 경로 | 예 | 근거 |
+|---|---|---|
+| Style → Layout → Paint → Composite | `top`, `left`, `width`, `height`, `margin-left`, `font-size` | web.dev, MDN |
+| Style → Paint → Composite | `color`, `background-image`, `box-shadow` | web.dev |
+| Style → Composite | `transform`, `opacity` (자기 레이어에 있을 때) | MDN, V9 |
+
+`background-color`는 두 출처의 예시 목록에 없다. MDN의 분류 문장(기하와 위치에 영향이 없고 자기 레이어에 있지 않은 속성)에 들어가고, web.dev의 `color`·`background-image`와 같은 종류다. `Pipeline.stagesFor`는 이 분류로 둔다.
+
+**본문 범위**
+
+- 네 단계의 뜻은 위 인용까지. 스타일은 어떤 규칙이 적용되는지 계산하고, 레이아웃은 크기와 위치를 계산하고, 페인트는 픽셀을 채우고, 합성은 레이어를 순서대로 화면에 놓는다.
+- 앞 단계의 결과가 뒤 단계의 입력이다. 앞 단계가 다시 돌면 뒤 단계도 영향받은 부분을 다시 한다.
+- 위 표의 세 경로. 세 번째 경로는 "자기 레이어에 있을 때"라는 조건을 붙인다.
+- 한 요소가 다른 요소에 영향을 줄 수 있어서 레이아웃의 범위는 거의 언제나 문서 전체다.
+- `background-color`는 분류에서 읽은 것이므로 "같은 종류의 속성"으로 쓴다.
+
+**쓰지 않는다**: 단계별 소요 시간. 어떤 속성이 몇 배 비싸다는 비교. csstriggers류 표(1차 출처가 아니다).
+
+---
+
+## V29 · 래스터, 타일, 레이어, 스레드 — **수정됨**
+
+2018년 글의 "래스터 스레드"는 2021년 Chromium 문서와 다르다. V14의 "렌더러 안의 래스터 스레드"도 같은 시점의 문장이다. 두 문서가 일치하는 범위만 쓴다.
+
+> "This is because painting is actually two tasks:"
+>
+> "Creating a list of draw calls."
+>
+> "The latter is called "rasterization", so whenever you see paint records in DevTools, you should think of it as including rasterization."
+> — [Rendering performance](https://web.dev/articles/rendering-performance) (최종 수정 2023-12-13)
+
+[Inside look at modern web browser (part 3)](https://developer.chrome.com/blog/inside-browser-part3) (2018)
+
+> "Turning this information into pixels on the screen is called rasterizing."
+>
+> "Compositing is a technique to separate parts of a page into layers, rasterize them separately, and composite as a page in a separate thread called compositor thread."
+>
+> "If scroll happens, since layers are already rasterized, all it has to do is to composite a new frame."
+>
+> "A layer could be large like the entire length of a page, so the compositor thread divides them into tiles and sends each tile off to raster threads."
+>
+> "The compositor thread can prioritize different raster threads so that things within the viewport (or nearby) can be rastered first."
+
+[RenderingNG architecture](https://developer.chrome.com/docs/chromium/renderingng-architecture) (최종 수정 2021-07-26)
+
+> "Paint: compute a display list that describes how to raster GPU texture tiles from the DOM."
+>
+> "Commit: copy property trees and the display list to the compositor thread."
+>
+> "Layerize: break up the display list into a composited layer list for independent rasterization and animation."
+>
+> "Raster, decode and paint worklets: turn display lists, encoded images, and paint worklet code, respectively, into GPU texture tiles."
+>
+> "The Viz process aggregates compositing from multiple render processes plus the browser process."
+>
+> "It rasters and draws using the GPU."
+>
+> "Compositor thread helpers coordinate Viz raster tasks, and execute image decode tasks, paint worklets and fallback raster."
+
+**본문 범위**
+
+- 페인트는 그리기 목록을 만드는 일과 픽셀을 채우는 일로 나뉜다. 픽셀을 채우는 쪽이 래스터다.
+- Chrome에서 메인 스레드는 그리기 목록까지 만들어 컴포지터 스레드로 넘기고, 래스터는 메인 스레드 밖에서 한다.
+- 레이어는 타일로 나뉘어 래스터되고, 뷰포트와 그 근처가 먼저 처리될 수 있다.
+- 2021년 Chromium 문서는 GPU로 래스터하고 그리는 일을 Viz 프로세스에 둔다. 이 구조는 Chrome 기준이고 날짜를 함께 쓴다.
+
+**쓰지 않는다**: "래스터 스레드"를 현행 구조로 쓰는 것. web.dev 2020년 글의 "software rasterizers" 문장. 타일 크기.
+
+---
+
+## V30 · 컴포지터 처리 조건, 레이어와 `will-change`의 비용 — **확인됨**
+
+V9에 더한다.
+
+> "If layout, pre-paint, and paint can be skipped for visual effects, they can be run entirely on the compositor thread and skip the main thread."
+> — [RenderingNG architecture](https://developer.chrome.com/docs/chromium/renderingng-architecture) (최종 수정 2021-07-26)
+
+> "The benefit of compositing is that it is done without involving the main thread."
+>
+> "If layout or paint needs to be calculated again then the main thread has to be involved."
+>
+> "Animation can be achieved in the same way by moving layers and composite a new frame."
+>
+> "compositing across an excess number of layers could result in slower operation than rasterizing small parts of a page every frame, so it is crucial that you measure rendering performance of your application."
+> — [Inside look at modern web browser (part 3)](https://developer.chrome.com/blog/inside-browser-part3) (2018)
+
+[How to create high-performance CSS animations](https://web.dev/articles/animations-guide) (최종 수정 2020-10-06)
+
+> "Browsers can usually make good decisions about which items should be placed on a new layer, but you can manually force layer creation with the will-change property."
+>
+> "Because layer creation can cause other performance issues, we don't recommend using it early in your optimization process."
+
+[CSS Will Change Module Level 1](https://www.w3.org/TR/css-will-change-1/)
+
+> "setting up the element in a fresh layer is a relatively expensive operation, which can delay the start of a transform animation by a noticeable fraction of a second."
+>
+> "might avoid doing that when there are too many elements declaring that, to avoid exhausting GPU memory."
+>
+> "If any non-initial value of a property would create a stacking context on the element, specifying that property in will-change must create a stacking context on the element."
+>
+> "will-change should usually be flipped on and off via scripting before and after the change occurs"
+
+[will-change](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/will-change)
+
+> "will-change is intended to be used as a last resort to try to deal with existing performance problems."
+>
+> "Excessive use of will-change will result in excessive memory use and will cause more complex rendering to occur as the browser attempts to prepare for the possible change."
+>
+> "It may cause the browser to keep the optimization in memory for much longer than it is needed."
+
+> "every layer you create requires memory and management, and that's not free."
+>
+> "on devices with limited memory the impact on performance can far outweigh any benefit of creating a layer."
+> — [Stick to Compositor-Only Properties](https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count) (최종 수정 2015-03-20)
+
+**본문 범위**
+
+- 메인 스레드를 건너뛸 수 있는 조건은 레이아웃·페인트가 필요 없는 변경이고, 요소가 자기 레이어에 있어야 한다. 그리고 값을 JS가 프레임마다 쓰면 그 JS와 스타일 계산은 메인 스레드에서 돈다(V9).
+- 모든 조건을 다 적은 목록이 아니다. 조건은 "대표적으로"로 쓴다.
+- 레이어를 어떻게 나눌지는 보통 브라우저가 잘 고른다. `will-change`로 강제할 수 있지만 최적화 초기에 권하지 않는다.
+- 레이어는 메모리와 관리 비용이 든다. 메모리가 적은 기기에서는 손해가 이득보다 클 수 있다(2015년 문서이므로 이렇게 "클 수 있다"로 쓴다).
+- 레이어가 지나치게 많으면 작은 영역을 다시 래스터하는 쪽보다 느릴 수 있다(2018).
+- `will-change`는 최후 수단이다. 많이 쓰면 메모리를 많이 쓴다. 브라우저는 요소가 많으면 승격을 안 할 수도 있다.
+- CSS에 늘 켜 두면 최적화가 필요 이상 오래 메모리에 남을 수 있다. 표준은 바뀌기 전후에 스크립트로 켜고 끄라고 적는다.
+- `will-change: opacity`처럼 쌓임 맥락을 만드는 속성을 적으면 값이 초기값이어도 쌓임 맥락이 생긴다.
+- 표준이 레이어를 정의하는 것은 아니다. 표준의 "layer"는 예시 문장이다.
+
+**쓰지 않는다**: "컴포지터에서만", "항상", "GPU에서 돌아서 공짜". 레이어 개수의 임계값. 2015년 문서의 "4-5ms".
+
+---
+
+## V31 · 입력이 메인 스레드에 닿는 길, 스크롤, INP의 세 구간 — **확인됨**
+
+[Optimize Interaction to Next Paint](https://web.dev/articles/optimize-inp) (최종 수정 2025-09-02)
+
+> "The input delay, which starts when the user initiates an interaction with the page, and ends when the event callbacks for the interaction begin to run."
+>
+> "The processing duration, which consists of the time it takes for event callbacks to run to completion."
+>
+> "The presentation delay, which is the time it takes for the browser to present the next frame which contains the visual result of the interaction."
+>
+> "However, when DOMs get very large, rendering work tends to scale with increasing DOM size."
+
+[Interaction to Next Paint](https://web.dev/articles/inp) (최종 수정 2025-09-02)
+
+> "An input delay occurs until event handlers start running, possibly caused by factors such as long tasks on the main thread."
+>
+> "the processing duration of INP includes all event handler callbacks within that frame."
+
+> "When an input is received by the operating system, it must be passed to the browser before the interaction starts."
+>
+> "Some portion of the input delay is unavoidable: it always takes some amount of time for the operating system to recognize an input event and pass it to the browser."
+>
+> "However, that portion of the input delay is often not even noticeable, and there are other things that happen on the page itself that can make input delays long enough to cause problems."
+> — [Optimize input delay](https://web.dev/articles/optimize-input-delay) (최종 수정 2023-05-09)
+
+> "High input delay: the interaction was delayed by other main thread work and may not have been the direct cause of slow INP."
+>
+> "High processing duration: the interaction event handlers was the direct cause of the slow INP."
+>
+> "High presentation delay: there was a rendering delay to display the result of the interaction after the event handler code ran."
+> — [INP breakdown](https://developer.chrome.com/docs/performance/insights/inp-breakdown) (최종 수정 2025-10-08)
+
+[Inside look at modern web browser (part 4)](https://developer.chrome.com/blog/inside-browser-part4) (2018)
+
+> "If no input event listeners are attached to the page, Compositor thread can create a new composite frame completely independent of the main thread."
+>
+> "If input event comes from outside of this region, then the compositor thread carries on compositing new frame without waiting for the main thread."
+>
+> "This hints to the browser that you still want to listen to the event in the main thread, but compositor can go ahead and composite new frame as well."
+
+> "The Compositor thread processes input events, performs scrolling and animations of web content, computes optimal layerization of web content, and coordinates image decodes, paint worklets and raster tasks."
+>
+> "This is how scrolling and animation can be fast; even if a main thread rendering update is happening, scroll and animation can run in parallel."
+> — [RenderingNG architecture](https://developer.chrome.com/docs/chromium/renderingng-architecture) (최종 수정 2021-07-26)
+
+**본문 범위**
+
+- 입력은 운영체제를 거쳐 브라우저로 온다. 입력 지연의 일부는 피할 수 없다.
+- INP의 상호작용은 입력 지연, 처리 시간, 표시 지연으로 나뉘고 위 정의를 쓴다.
+- 입력 지연이 크면 다른 메인 스레드 작업에 밀린 것이고, 처리 시간이 크면 그 상호작용의 핸들러가 직접 원인이고, 표시 지연이 크면 핸들러 뒤의 렌더링이 늦은 것이다.
+- Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있어서 메인 스레드가 바빠도 진행될 수 있다. 입력 이벤트 핸들러가 걸린 영역은 메인 스레드를 기다릴 수 있고, `passive: true`는 그 대기를 없앤다.
+- D7의 측정값은 입력 지연 쪽이다. INP 전체가 아니다.
+
+**쓰지 않는다**: "Non-Fast Scrollable Region"을 현행 용어로 쓰는 것(2018). "스크롤은 메인 스레드와 무관하다"는 단정.
+
+---
+
+## V32 · 강제 동기 레이아웃과 레이아웃 스래싱 — **확인됨**
+
+[Avoid large, complex layouts and layout thrashing](https://web.dev/articles/avoid-large-complex-layouts-and-layout-thrashing) (최종 수정 2025-05-07)
+
+> "The first thing to keep in mind is that as the JavaScript runs all the old layout values from the previous frame are known and available for you to query."
+>
+> "This is called forced synchronous layout (or sometimes forced reflow)."
+>
+> "While the previous example uses the offsetHeight property, there are many properties to be aware of that can trigger forced synchronous layout."
+>
+> "Because of this, you should always batch your style reads and do them first (where the browser can use the previous frame's layout values) and then do any writes:"
+>
+> "Running the style calculations and layout synchronously and earlier than the browser would like are potential bottlenecks, and not something you will typically want to do."
+>
+> "There's a way to make forced synchronous layouts even worse: do lots of them in quick succession."
+>
+> "the browser has to account for the fact that styles have changed since offsetWidth was last requested (in the previous iteration), and so it must apply the style changes, and run layout."
+>
+> "Forced synchronous layouts can also be identified in the field using the Long Animation Frame API script attribution using the forcedStyleAndLayoutDuration property."
+
+[Forced reflow](https://developer.chrome.com/docs/performance/insights/forced-reflow) (최종 수정 2025-10-08)
+
+> "A forced reflow occurs when JavaScript queries geometric properties (such as offsetWidth) after styles have been invalidated by a change to the DOM state."
+>
+> "This forces the browser to immediately do a layout, which interrupts script execution and results in poor performance."
+>
+> "Multiple forced reflows in quick succession is called "layout thrashing"."
+>
+> "Have no forced reflows that take longer than 30 milliseconds."
+
+[What forces layout / reflow](https://gist.github.com/paulirish/5d52fb081b3570c81e3a) — web.dev 위 글이 링크하는 목록이다. Chrome 팀원의 gist이고 표준이나 공식 문서가 아니다. 항목에 Chromium 소스 링크가 달려 있다.
+
+> "Generally, all APIs that synchronously provide layout metrics will trigger forced reflow / layout."
+
+같은 목록의 항목: `offsetWidth`·`offsetHeight`·`offsetTop`, `clientWidth`, `getClientRects()`, `getBoundingClientRect()`, `scrollTop`, `scrollHeight`, `innerText`, `focus()`, `getComputedStyle()`(조건부).
+
+**본문 범위**
+
+- 스크립트가 도는 동안 앞 프레임의 레이아웃 값은 그대로 읽을 수 있다. 값을 바꾼 뒤 기하 속성을 읽으면 브라우저가 그 자리에서 스타일과 레이아웃을 돌린다.
+- 이것이 강제 동기 레이아웃이고, 짧은 간격으로 되풀이되면 레이아웃 스래싱이다.
+- 고치는 법은 읽기를 먼저 모으고 쓰기를 그 뒤에 하는 것이다.
+- 읽기 자체가 비싼 것이 아니다. 바꾼 뒤의 읽기다.
+- 속성 목록은 "Chrome 기준 비공식 목록"이라고 밝히고 일부만 든다. `getComputedStyle`은 조건부다.
+- Chrome의 Forced reflow 인사이트는 30ms를 넘는 강제 리플로우가 없어야 통과한다. 이 값은 그 인사이트의 기준이다.
+- 필드에서는 LoAF의 `forcedStyleAndLayoutDuration`으로 볼 수 있다(LoAF는 Chromium 계열, V5).
+
+**쓰지 않는다**: 그 목록을 표준처럼 쓰는 것. 30ms를 일반 임계값처럼 쓰는 것. 스래싱이 몇 배 느리다는 일반 수치.
+
+---
+
+## V33 · 이미지 디코딩과 메모리 — **확인됨**
+
+> "As an aside, regardless of the image format used to transfer the data from the server to the client, when the image is decoded by the browser, each pixel always occupies 4 bytes of memory."
+>
+> "This can be an important constraint for large images and devices which do not have a lot of available memory"
+> — [Choose the correct level of compression](https://web.dev/articles/compress-images) (최종 수정 2018-08-30)
+
+> "Compositor thread helpers coordinate Viz raster tasks, and execute image decode tasks, paint worklets and fallback raster."
+> — [RenderingNG architecture](https://developer.chrome.com/docs/chromium/renderingng-architecture) (최종 수정 2021-07-26)
+
+> "The effects of decoding and decode may only be noticeable on very large, high-resolution images."
+> — [Image performance](https://web.dev/learn/performance/image-performance) (최종 수정 2023-11-01)
+
+**본문 범위**
+
+- 전송 형식과 상관없이 디코딩된 이미지는 픽셀당 4바이트로 계산한다고 web.dev가 적는다(2018년 글이므로 날짜를 쓰고 "로 계산하면"으로 쓴다).
+- 계산: 1000×1000은 4,000,000바이트, 약 4MB. 3000×2000은 24,000,000바이트, 약 24MB. 파일 크기가 아니라 픽셀 수가 정한다.
+- 큰 이미지와 메모리가 적은 기기에서 제약이 될 수 있다.
+- Chrome에서 이미지 디코딩은 컴포지터 도우미 스레드의 일이다(2021).
+
+**쓰지 않는다**: 브라우저가 디코딩 결과를 언제까지 유지하는지. 메모리가 몇 MB면 탭이 죽는다는 수치. 표시 크기로 줄여 디코딩하는지 여부(확인하지 않았다).
+
+---
+
+## V34 · 큰 DOM의 비용 — **확인됨**
+
+[How large DOM sizes affect interactivity](https://web.dev/articles/dom-size-and-interactivity) (최종 수정 2023-05-09)
+
+> "According to Lighthouse, a page's DOM size is excessive when it exceeds 1,400 nodes."
+>
+> "Lighthouse will begin to throw warnings when a page's DOM exceeds 800 nodes."
+>
+> "When interactions modify the DOM, either through element insertion or deletion, or by modifying DOM contents and styles, the work necessary to render that update can result in very costly layout, styling, compositing, and paint work."
+
+[Optimize Interaction to Next Paint](https://web.dev/articles/optimize-inp) (최종 수정 2025-09-02)
+
+> "The relationship between rendering work and DOM size isn't a linear one, but large DOMs do require more work to render than small DOMs."
+>
+> "During the initial page render, where a large DOM requires a lot of work to render the page's initial state."
+>
+> "In response to a user interaction, where a large DOM can cause rendering updates to be very expensive, and therefore increase the time it takes for the browser to present the next frame."
+
+[Optimize DOM size](https://developer.chrome.com/docs/performance/insights/dom-size) (최종 수정 2025-10-08)
+
+> "This insight only fails if there is a large layout or style recalculation exceeding a duration of 40ms."
+>
+> "A large layout update involves over 100 layout objects (which are roughly elements)."
+>
+> "A large style recalculation affects more than 300 elements."
+
+**본문 범위**
+
+- 큰 DOM은 첫 렌더링과 상호작용 뒤의 렌더링 양쪽에서 일을 늘린다. 관계는 선형이 아니다.
+- 상호작용 뒤의 비용은 INP의 표시 지연으로 나타난다.
+- Lighthouse의 800·1,400은 2023년 web.dev 문서의 값이다. Chrome의 DOM size 인사이트는 노드 수만이 아니라 40ms를 넘는 큰 레이아웃·스타일 재계산이 있을 때 실패한다. 두 기준을 함께 쓴다.
+- `document.querySelectorAll('*').length`로 요소 수를 볼 수 있다.
+  ([How large DOM sizes affect interactivity](https://web.dev/articles/dom-size-and-interactivity)가 드는 코드다. 노드 전체가 아니라 HTML 요소만 센다.)
+
+**쓰지 않는다**: "1,400개를 넘으면 느리다"는 단정. 현행 Lighthouse 값이라는 단정(버전을 확인하지 않았다).
+
+---
+
+## V35 · `content-visibility`의 동작과 대가 — **확인됨**
+
+V11에 더한다.
+
+[CSS Containment Module Level 2](https://www.w3.org/TR/css-contain-2/)
+
+> "When an element skips its contents, the user agent must change the used value of the contain property so as to turn on layout containment, style containment, paint containment, and size containment."
+>
+> "The user agent should additionally avoid as much layout/rendering work as possible for skipped contents"
+
+[content-visibility: the new CSS property that boosts your rendering performance](https://web.dev/articles/content-visibility) (최종 수정 2025-09-23)
+
+> "If the element is off-screen (and not otherwise relevant to the user—relevant elements would be the ones that have focus or selection in their subtree), it also gains size containment (and it stops painting and hit-testing its contents)."
+>
+> "The browser styles and lays out all of the contents of the page, without considering if the content is visible to the user."
+>
+> "As the element approaches the viewport, the browser no longer adds the size containment and starts painting and hit-testing the element's content."
+>
+> "The browser is only able to skip rendering work if you are also careful not to call any DOM API that forces some of rendering to occur on one of the skipped subtrees."
+>
+> "This might not be ideal, since the size of the scrollbar will shift, being reliant on each story having a non-zero height."
+>
+> "contain-intrinsic-size acts as a placeholder size in lieu of rendered content."
+>
+> "The auto keyword for contain-intrinsic-size causes the browser will remember the last-rendered size, if any, and use that instead of the developer-provided placeholder size."
+
+> "Since styles for off-screen content are not rendered, elements intentionally hidden with display: none or visibility: hidden will still appear in the accessibility tree."
+> — [content-visibility](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/content-visibility)
+
+**본문 범위**
+
+- 화면 밖 요소는 크기 격리가 더해지고 내용의 렌더링을 건너뛴다. 뷰포트에 가까워지면 다시 그린다.
+- 크기 격리 때문에 건너뛴 요소는 내용만큼의 높이를 갖지 않아 스크롤바가 흔들릴 수 있다. `contain-intrinsic-size`가 자리 크기를 주고, `auto`는 마지막으로 그려진 크기를 기억한다.
+- 건너뛴 서브트리에 렌더링을 강제하는 DOM API를 부르면 절약이 사라진다. 10장의 읽기가 여기에 해당한다.
+- `display: none`으로 숨긴 요소가 화면 밖 구간에서는 접근성 트리에 나타날 수 있다. `aria-hidden="true"`로 막는다.
+
+**쓰지 않는다**: V11의 제외 항목(Baseline 연도, 7x). 효과 수치.
+
+---
+
+## V36 · 백그라운드 탭의 타이머와 rAF — **확인됨**
+
+> "If nestingLevel is greater than 5, and timeout is less than 4, then set timeout to 4."
+> — [HTML Standard 8.6 Timers](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html)
+
+[Window: setTimeout()](https://developer.mozilla.org/en-US/docs/Web/API/Window/setTimeout)
+
+> "Firefox Desktop has a minimum timeout of 1 second for inactive tabs."
+>
+> "Firefox for Android has a minimum timeout of 15 minutes for inactive tabs and may unload them entirely."
+>
+> "Timers in this state are checked once per second, which may be batched together with other timers that have similar timeouts."
+>
+> "Timers in this state are checked once per minute, which may be batched together with other timers that have similar timeouts."
+
+[Heavy throttling of chained JS timers beginning in Chrome 88](https://developer.chrome.com/blog/timer-throttling-in-chrome-88) (최종 수정 2021-01-18)
+
+> "The page has been hidden for more than 5 minutes."
+>
+> "The chain count is 5 or greater."
+>
+> "The page has been silent for at least 30 seconds."
+>
+> "WebRTC is not in use."
+>
+> "In this case, the browser will check timers in this group once per minute."
+>
+> "requestAnimationFrame is much better at scheduling animation work than JavaScript timers."
+
+> "Most browsers stop sending requestAnimationFrame() callbacks to background tabs or hidden <iframe>s in order to improve performance and battery life."
+>
+> "Timers such as setTimeout() are throttled in background/inactive tabs to help improve performance."
+>
+> "The Page Visibility API provides events you can watch for to know when a document becomes visible or hidden, as well as features to look at the current visibility state of the page."
+> — [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)
+
+**본문 범위**
+
+- 표준은 타이머 중첩이 깊어지면 4ms 미만의 지연을 4ms로 올린다. 보이는 페이지의 일이다.
+- 숨은 탭의 타이머는 늦춰지고 rAF는 대부분의 브라우저가 보내지 않는다.
+- Chrome(88부터): 숨은 페이지의 타이머는 초당 1회 검사되고, 5분 넘게 숨어 있고 연쇄가 5회 이상이고 30초 넘게 소리가 없고 WebRTC를 쓰지 않으면 분당 1회 검사된다. MDN도 같은 내용을 적는다.
+- Firefox: 데스크톱은 비활성 탭 최소 1초, Android는 15분이고 탭을 내릴 수 있다.
+- 그래서 틱 횟수를 세는 코드는 시간이 어긋날 수 있다(이 줄은 위 사실에서 읽은 것이다).
+
+**쓰지 않는다**: Safari의 값(확인하지 않았다). MDN Page Visibility의 예산 수치.
+
+---
+
+## V37 · 기기 CPU의 격차 — **확인됨**
+
+> "Due to differences in CPU, GPU, and thermal throttling, there are huge disparities between the performance of high-end and low-end phones."
+>
+> "On mobile, it takes 3–4× longer for a median phone (Moto G4) to execute Reddit's JavaScript compared to a high-end device (Pixel 3), and over 6× as long on a low-end device (the <$100 Alcatel 1X):"
+> — [The cost of JavaScript in 2019](https://v8.dev/blog/cost-of-javascript-2019) (2019-06-25)
+
+[Lighthouse throttling](https://raw.githubusercontent.com/GoogleChrome/lighthouse/main/docs/throttling.md)의 표: 고사양 데스크톱 기준 `cpuSlowdownMultiplier`는 중급 모바일 4x(2-10), 저사양 모바일 10x(5-20)이다. 예시 기기가 Moto G4, Galaxy J2로 낡았다.
+
+[Throttling](https://developer.chrome.com/docs/devtools/settings/throttling)
+
+> "Calibrate CPU throttling presets to approximate the typical performance of low- and mid-tier mobile devices."
+
+**본문 범위**
+
+- 고사양과 저사양 휴대폰의 성능 차이가 크다. V8 팀의 2019년 예: 한 사이트의 JS 실행에 중간급 폰은 고사양의 3~4배, 저사양은 6배 넘게 걸렸다. 연도와 "한 사이트의 예"를 함께 쓴다.
+- 개발 기기의 측정값을 사용자 기기의 값으로 읽으면 안 된다.
+- DevTools는 CPU 스로틀 프리셋을 자기 기기에 맞춰 보정할 수 있다.
+
+**쓰지 않는다**: 이 배수를 현행 일반값으로 쓰는 것. Lighthouse 표의 배수를 기기 격차의 측정값으로 쓰는 것.
+
+---
+
+## V38 · 8~11장의 DevTools 표시 — **확인됨**
+
+[Discover issues with rendering performance](https://developer.chrome.com/docs/devtools/rendering/performance) (최종 수정 2022-04-13)
+
+> "With this option switched on, Chrome flashes the screen green whenever repainting happens."
+>
+> "Use Layer Borders to view an overlay of layer borders and tiles on top of the page."
+>
+> "Observe layer borders in orange and olive and tiles in cyan."
+
+[Layers panel](https://developer.chrome.com/docs/devtools/layers)
+
+> "Click a layer to view more information in the Details pane."
+
+같은 문서의 Details 항목: Size, Compositing Reasons, Memory estimate, Paint count.
+
+[Performance features reference](https://developer.chrome.com/docs/devtools/performance/reference) (최종 수정 2025-04-03)
+
+> "Dropped frame (red with a dense solid-line pattern)."
+>
+> "Partially presented frame (yellow with a sparse wide dash-line pattern)."
+>
+> "For example, in case the work of the main thread of the renderer process (canvas animation) is late but the compositor thread (scrolling) is in time."
+>
+> "Hover over the interaction to see a tooltip with input delay, processing time, and presentation delay."
+
+Forced reflow, INP breakdown, DOM size 인사이트는 V31·V32·V34의 문서다.
+
+**본문 범위**
+
+- 위 인용의 탭·체크박스·표시 이름. UI 문자열은 영어 원문 그대로 쓴다.
+- Rendering 탭의 Paint flashing(초록), Layer Borders. Layers 패널의 Compositing Reasons, Memory estimate. Performance의 Frames, Interactions 트랙.
+
+**쓰지 않는다**: 단축키. V12와 같이 화면 배치까지 단정하지 않는다.
+
+---
+
 ## D1 모델 가정 대조 (V14~V24 기준, 2026-11-05)
 
 Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
@@ -1287,16 +1888,13 @@ Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
 
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 
-설계 5절의 장 내용 중 V1~V25가 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
+설계 5절의 장 내용 중 V1~V38이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
 
 | 장 | 항목 |
 |---|---|
 | 2 | TTFB의 정의와 구성 |
 | 3 | `preconnect`·`dns-prefetch`의 동작 (지원 버전은 BCD로 조회만 했다) |
 | 4 | gzip·Brotli, `Cache-Control`, ETag 재검증 |
-| 9 | 이벤트 루프, 태스크, 마이크로태스크, 렌더링 기회 |
-| 10 | 강제 동기 레이아웃을 유발하는 속성 |
-| 11 | 이미지 디코딩 메모리, 백그라운드 탭 타이머 제약 |
 | 12 | `defer`, `async`, `type=module`의 실행 시점 |
 | 14 | `IntersectionObserver` |
 | 15 | `document.write`, 파사드, 격리의 범위 |

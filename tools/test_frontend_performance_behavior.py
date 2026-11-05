@@ -1219,3 +1219,273 @@ def test_code_samples_are_highlighted(page, lang):
     assert page.evaluate("""l => [...document.querySelectorAll('pre > code.language-' + l)]
         .every(c => c.querySelector('.token'))""", lang)
     assert page.locator('pre > code.language-' + lang).count() >= 1
+
+
+# --- D6 · 파이프라인 점등 -----------------------------------------------------
+
+PIPE_STATE = "document.querySelector('#pipeDemo').dataset"
+
+
+def show_demo(pg, sel):
+    pg.evaluate("document.querySelector(%r).scrollIntoView({block: 'center', behavior: 'instant'})" % sel)
+
+
+def lit_stages(pg):
+    return pg.evaluate("""[...document.querySelectorAll('#pipeStages [data-stage]')]
+        .filter(el => el.dataset.on === '1').map(el => el.dataset.stage)""")
+
+
+@pytest.mark.parametrize('prop,stages', [
+    ('top', ['style', 'layout', 'paint', 'composite']),
+    ('background-color', ['style', 'paint', 'composite']),
+    ('transform', ['style', 'composite']),
+    ('opacity', ['style', 'composite']),
+])
+def test_pipeline_stages(page, prop, stages):
+    assert page.evaluate('p => Pipeline.stagesFor(p)', prop) == stages
+
+
+def test_pipeline_unknown_property_has_no_path(page):
+    assert page.evaluate("Pipeline.stagesFor('no-such-prop')") == []
+
+
+def test_pipeline_summary_reads_intervals(page):
+    got = page.evaluate('Pipeline.summarize([10, 20, 30])')
+    assert got == {'frames': 3, 'avg': 20, 'max': 30}
+    assert page.evaluate('Pipeline.summarize([])') == {'frames': 0, 'avg': 0, 'max': 0}
+
+
+def test_d6_does_not_run_on_its_own(browser):
+    pg = browser()
+    show_demo(pg, '#pipeDemo')
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(PIPE_STATE + '.running') == 'false'
+
+
+def test_d6_lights_the_stages_of_the_chosen_property(browser):
+    pg = browser()
+    show_demo(pg, '#pipeDemo')
+    for prop, want in [('top', ['style', 'layout', 'paint', 'composite']),
+                       ('transform', ['style', 'composite'])]:
+        pg.click('#pipeProps [data-prop="%s"]' % prop)
+        assert lit_stages(pg) == want
+
+
+def test_d6_run_moves_the_box_and_reports_measured_frames(browser):
+    pg = browser()
+    show_demo(pg, '#pipeDemo')
+    pg.click('#pipeProps [data-prop="top"]')
+    pg.click('#pipeRun')
+    assert pg.evaluate(PIPE_STATE + '.running') == 'true'
+    assert pg.evaluate("document.querySelector('#pipeRun').disabled")
+    pg.wait_for_timeout(200)
+    assert pg.evaluate("document.querySelector('#pipeBox').style.top") != ''
+    pg.wait_for_function(PIPE_STATE + ".running === 'false'", timeout=4000)
+    row = pg.evaluate("document.querySelector('#pipeOut [data-prop=\"top\"]').dataset")
+    assert int(row['frames']) > 0
+    assert float(row['max']) > 0
+
+
+def test_d6_transform_keeps_the_layer_only_while_running(browser):
+    pg = browser()
+    show_demo(pg, '#pipeDemo')
+    pg.click('#pipeProps [data-prop="transform"]')
+    assert pg.evaluate("document.querySelector('#pipeBox').style.willChange") == ''
+    pg.click('#pipeRun')
+    assert pg.evaluate("document.querySelector('#pipeBox').style.willChange") == 'transform'
+    pg.wait_for_function(PIPE_STATE + ".running === 'false'", timeout=4000)
+    assert pg.evaluate("document.querySelector('#pipeBox').style.willChange") == ''
+
+
+def test_d6_stops_offscreen(browser):
+    pg = browser()
+    show_demo(pg, '#pipeDemo')
+    pg.click('#pipeRun')
+    assert pg.evaluate(PIPE_STATE + '.running') == 'true'
+    pg.evaluate("document.querySelector('#recap').scrollIntoView({behavior: 'instant'})")
+    pg.wait_for_function(PIPE_STATE + ".running === 'false'", timeout=1000)
+
+
+def test_d6_reduced_motion_steps_instead_of_running(browser):
+    pg = browser(reduced_motion=True)
+    show_demo(pg, '#pipeDemo')
+    assert not pg.locator('#pipeRun').is_visible()
+    pg.click('#pipeProps [data-prop="transform"]')
+    before = pg.evaluate("document.querySelector('#pipeBox').style.transform")
+    pg.click('#pipeStep')
+    assert pg.evaluate("document.querySelector('#pipeBox').style.transform") != before
+    assert pg.evaluate(PIPE_STATE + '.running') == 'false'
+
+
+# --- D7 · 메인 스레드 점유 ----------------------------------------------------
+
+def test_busy_max_is_one_second(page):
+    assert page.evaluate('Busy.MAX_MS') == 1000
+
+
+def test_busy_is_capped(browser):
+    pg = browser()
+    got = pg.evaluate('Busy.run(5000)')
+    assert got['started'] is True
+    assert got['ms'] <= 1000
+    assert got['elapsed'] < 1200
+
+
+@pytest.mark.parametrize('bad', ['-5', 'NaN', '"x"', 'undefined'])
+def test_busy_rejects_bad_durations(browser, bad):
+    assert browser().evaluate('Busy.run(%s).ms' % bad) == 0
+
+
+def test_busy_does_not_reenter(browser):
+    pg = browser()
+    got = pg.evaluate("""() => new Promise(done => {
+        const first = Busy.request(50, r => done({ first, second, third, r }));
+        const second = Busy.request(50);
+        const third = Busy.run(50);
+    })""")
+    assert got['first']['started'] is True
+    assert got['second']['started'] is False
+    assert got['third']['started'] is False
+    assert got['r']['started'] is True
+    assert pg.evaluate('Busy.run(10).started') is True
+
+
+def test_busy_button_mashing_blocks_once(browser):
+    pg = browser()
+    show_demo(pg, '#busyDemo')
+    pg.click('#busyPick [data-ms="300"]')
+    box = pg.locator('#busyStart').bounding_box()
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    for _ in range(4):
+        pg.mouse.click(x, y)
+    pg.wait_for_function("document.querySelector('#busyDemo').dataset.runs !== '0'"
+                         " && document.querySelector('#busyDemo').dataset.state === 'idle'", timeout=3000)
+    pg.wait_for_timeout(500)
+    assert pg.evaluate("document.querySelector('#busyDemo').dataset.runs") == '1'
+
+
+def test_click_waits_for_busy(browser):
+    pg = browser()
+    show_demo(pg, '#busyDemo')
+    pg.click('#busyPick [data-ms="1000"]')
+    box = pg.locator('#busyPing').bounding_box()
+    pg.click('#busyStart')
+    # 대기는 페이지 밖에서 한다. 점유 중에는 페이지 안의 폴링도 돌지 못한다.
+    pg.wait_for_timeout(150)
+    pg.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    pg.wait_for_function("document.querySelector('#busyOut [data-k=\"ping\"]').dataset.ms", timeout=3000)
+    delay = float(pg.evaluate("document.querySelector('#busyOut [data-k=\"ping\"]').dataset.ms"))
+    assert 400 < delay <= 1100
+
+
+def test_click_is_quick_when_nothing_blocks(browser):
+    pg = browser()
+    show_demo(pg, '#busyDemo')
+    pg.click('#busyPing')
+    pg.wait_for_function("document.querySelector('#busyOut [data-k=\"ping\"]').dataset.ms", timeout=1000)
+    assert float(pg.evaluate("document.querySelector('#busyOut [data-k=\"ping\"]').dataset.ms")) < 200
+
+
+def test_queued_timer_reports_the_wait(browser):
+    pg = browser()
+    show_demo(pg, '#busyDemo')
+    pg.click('#busyPick [data-ms="300"]')
+    pg.click('#busyStart')
+    pg.wait_for_function("document.querySelector('#busyOut [data-k=\"timer\"]').dataset.ms", timeout=3000)
+    assert float(pg.evaluate("document.querySelector('#busyOut [data-k=\"timer\"]').dataset.ms")) >= 250
+
+
+def test_busy_does_not_start_on_its_own(browser):
+    pg = browser()
+    show_demo(pg, '#busyDemo')
+    pg.wait_for_timeout(300)
+    assert pg.evaluate("document.querySelector('#busyDemo').dataset.runs") == '0'
+
+
+def test_busy_scroll_box_has_no_listeners_in_the_way(src):
+    assert "busyScroll').addEventListener" not in src
+    assert "scrollBox.addEventListener" not in src
+
+
+# --- D8 · 스래싱 측정 ---------------------------------------------------------
+
+def test_thrash_counts_forced_layouts(browser):
+    pg = browser()
+    inter = pg.evaluate("Thrash.run('interleaved', 50)")
+    batch = pg.evaluate("Thrash.run('batched', 50)")
+    assert inter['forcedLayouts'] == 50
+    assert batch['forcedLayouts'] <= 1
+    assert inter['ms'] >= 0 and batch['ms'] >= 0
+
+
+def test_thrash_counts_match_real_layouts(chromium, tmp_path):
+    """표시하는 횟수가 코드의 계산일 뿐이면 안 된다. 브라우저 트레이스의 Layout 이벤트와 맞춰 본다."""
+    ctx = chromium.new_context()
+    pg = ctx.new_page()
+    pg.goto(DOC)
+    pg.wait_for_timeout(300)
+    got, reported = {}, {}
+    for mode in ['interleaved', 'batched']:
+        path = str(tmp_path / (mode + '.json'))
+        chromium.start_tracing(page=pg, path=path, categories=['devtools.timeline'])
+        reported[mode] = pg.evaluate("m => Thrash.run(m, 40).forcedLayouts", mode)
+        chromium.stop_tracing()
+        with open(path, encoding='utf-8') as fh:
+            events = json.load(fh)['traceEvents']
+        got[mode] = sum(1 for e in events if e.get('name') == 'Layout')
+    ctx.close()
+    # 기록 구간에는 측정 전 정리용 계산과 일반 프레임의 레이아웃이 한두 번 섞일 수 있다.
+    assert reported == {'interleaved': 40, 'batched': 1}
+    assert 40 <= got['interleaved'] <= 43, got
+    assert 1 <= got['batched'] <= 3, got
+
+
+def test_thrash_stops_at_the_time_cap(browser):
+    pg = browser()
+    got = pg.evaluate("""() => {
+        const real = performance.now.bind(performance);
+        let fake = real();
+        performance.now = () => (fake += 400);
+        const r = Thrash.run('interleaved', 500);
+        performance.now = real;
+        return r;
+    }""")
+    assert got['done'] < 500
+    assert got['capped'] is True
+
+
+def test_thrash_clamps_the_count(browser):
+    pg = browser()
+    assert pg.evaluate("Thrash.run('batched', 999999).done") <= pg.evaluate('Thrash.MAX_COUNT')
+
+
+def test_d8_buttons_report_measured_rows(browser):
+    pg = browser()
+    show_demo(pg, '#thrashDemo')
+    pg.click('#thrashPick [data-count="100"]')
+    pg.click('#thrashInterleaved')
+    pg.click('#thrashBatched')
+    rows = pg.evaluate("""[...document.querySelectorAll('#thrashOut [data-mode]')]
+        .map(el => ({ mode: el.dataset.mode, forced: el.dataset.forced, ms: el.dataset.ms }))""")
+    assert {r['mode'] for r in rows} == {'interleaved', 'batched'}
+    by = {r['mode']: r for r in rows}
+    assert by['interleaved']['forced'] == '100'
+    assert int(by['batched']['forced']) <= 1
+    assert float(by['interleaved']['ms']) >= 0
+
+
+def test_d8_does_not_run_on_its_own(browser):
+    pg = browser()
+    show_demo(pg, '#thrashDemo')
+    pg.wait_for_timeout(200)
+    assert pg.evaluate("document.querySelectorAll('#thrashOut [data-ms]').length") == 0
+
+
+@pytest.mark.parametrize('sel', ['#pipeDemo', '#busyDemo', '#thrashDemo'])
+def test_measured_demos_fit_360(browser, sel):
+    pg = browser(width=360, height=740)
+    over = pg.evaluate("""s => [...document.querySelectorAll(s + ', ' + s + ' *')]
+        .filter(el => !el.closest('.tw') || el.classList.contains('tw'))
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+        .map(el => el.tagName + '.' + el.className)""", sel)
+    assert over == []
