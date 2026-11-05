@@ -358,6 +358,19 @@ def test_each_fix_moves_its_metric(page, fix, metric):
     assert simulate(page, fixes=[fix])['marks'][metric] < base(page)['marks'][metric]
 
 
+def test_preconnect_saves_exactly_the_three_connection_round_trips(page):
+    assert (base(page)['marks']['lcp'] - simulate(page, fixes=['preconnect'])['marks']['lcp']
+            == 3 * page.evaluate('LoadModel.DEFAULTS.rttMs'))
+
+
+def test_first_request_on_a_new_connection_pays_its_round_trip(page):
+    spans = {s['id']: s for s in base(page)['spans']}
+    assert spans['thumbs']['start'] == spans['imgConnect']['end']
+    # 서드파티와 같은 규칙이다. 연결 뒤 요청 1왕복을 지나야 바이트가 온다.
+    assert spans['thirdTag']['end'] - spans['thirdTag']['start'] > 100
+    assert spans['thumbs']['end'] - spans['thumbs']['start'] == 100 + transfer(page, 120000)['ms']
+
+
 def test_early_flush_moves_fcp(page):
     fixed = simulate(page, fixes=['earlyFlush'])['marks']
     assert fixed['fcp'] < base(page)['marks']['fcp']
@@ -393,37 +406,86 @@ def test_all_fixes_beat_each_single_fix(page):
         assert everything['lcp'] <= single['lcp']
 
 
-def test_no_single_fix_makes_a_metric_worse(page):
+def test_no_single_fix_delays_a_mark_at_default_net(page):
+    """기본 조건에서만 성립한다. 다른 조건의 예외는 아래 test_trade_offs_are_on_screen 이 본다."""
     start = base(page)['marks']
     for fix in FIX_IDS:
         after = simulate(page, fixes=[fix])['marks']
         assert [k for k in after if after[k] > start[k]] == [], fix
 
 
-WORSE = """([ids, keys]) => {
+def test_only_font_swap_raises_cls(page):
+    start = base(page)['cls']
+    assert [f for f in FIX_IDS if simulate(page, fixes=[f])['cls'] > start] == ['fontSwap']
+
+
+# 한 번 켤 때 나빠지는 전이를 전부 모은다. 값은 [켜기 전 개선, 켠 개선, 지표, 전, 후, 켠 뒤 가정].
+WORSE = """([ids, nets]) => {
     const out = [];
-    for(let mask = 0; mask < (1 << ids.length); mask++){
-        const fixes = ids.filter((_, i) => mask & (1 << i));
-        const before = LoadModel.simulate({fixes}).marks;
-        ids.forEach((id, i) => {
-            if(mask & (1 << i)) return;
-            const after = LoadModel.simulate({fixes: [...fixes, id]}).marks;
-            keys.forEach(k => { if(after[k] > before[k]) out.push([fixes, id, k, before[k], after[k]]); });
-        });
-    }
+    const read = r => ({...r.marks, cls: r.cls});
+    nets.forEach(net => {
+        for(let mask = 0; mask < (1 << ids.length); mask++){
+            const fixes = ids.filter((_, i) => mask & (1 << i));
+            const before = read(LoadModel.simulate({net, fixes}));
+            ids.forEach((id, i) => {
+                if(mask & (1 << i)) return;
+                const r = LoadModel.simulate({net, fixes: [...fixes, id]});
+                const after = read(r);
+                Object.keys(after).forEach(k => {
+                    if(after[k] > before[k]) out.push([fixes, id, k, before[k], after[k], r.assumptions]);
+                });
+            });
+        }
+    });
     return out;
 }"""
 
+# Sim 은 장 사이에 공유된다. 7장 D5 와 15장 D10 의 토글은 한 상태 위에서 섞인다.
+SHARED_TOGGLES = ['criticalCss', 'fontSwap', 'deferJs', 'deferThirdParty', 'reserveSlots']
+NET_GRID = [{'rttMs': r, 'mbps': m, 'cpuX': c, 'serverMs': v}
+            for r in (10, 100, 400) for m in (1, 10, 100) for c in (1, 4, 6) for v in (0, 200, 1000)]
+# 표시에서 지표를 부르는 말
+METRIC_WORD = {'fcp': '첫 픽셀', 'lcp': 'LCP', 'firstInput': '첫 입력', 'cls': 'CLS'}
+TRADE_OFF_LINE = {'deferJs': 'defer:', 'criticalCss': 'Critical CSS:', 'fontSwap': 'font-display: swap:'}
 
-@pytest.mark.parametrize('ids,keys', [
-    # 7장 D5. 첫 입력은 뺀다. 앱 JS 는 defer 하면 서드파티를 기다리는 동안 돌 수 없어서,
-    # Critical CSS 와 함께 켜면 첫 입력이 조금 늦어진다. 모델의 오류가 아니라 defer 의 동작이다.
-    (['criticalCss', 'fontSwap', 'deferJs'], ['fcp', 'lcp']),
-    # 15장 D10
-    (['deferThirdParty', 'reserveSlots'], ['fcp', 'lcp', 'firstInput']),
+
+@pytest.mark.parametrize('nets', [[{}], NET_GRID], ids=['default-net', 'net-grid'])
+def test_trade_offs_are_on_screen(page, nets):
+    """토글을 어떤 순서로 켜도, 지표가 나빠지면 그 개선의 가정 줄이 그 지표를 말하고 있어야 한다."""
+    worse = page.evaluate(WORSE, [SHARED_TOGGLES, nets])
+    assert worse, '예외가 없다면 이 검사는 아무것도 보지 않는다'
+    unexplained = []
+    for fixes, fix, key, before, after, assumptions in worse:
+        line = [a for a in assumptions if a.startswith(TRADE_OFF_LINE.get(fix, '없음'))]
+        if not line or METRIC_WORD[key] not in line[0]:
+            unexplained.append((fixes, fix, key, before, after))
+    assert unexplained == []
+
+
+def test_default_net_exceptions_are_exactly_the_known_ones(page):
+    worse = page.evaluate(WORSE, [SHARED_TOGGLES, [{}]])
+    assert {(w[1], w[2]) for w in worse} == {
+        ('deferJs', 'firstInput'), ('criticalCss', 'fcp'), ('criticalCss', 'lcp'),
+        ('fontSwap', 'cls')}
+
+
+@pytest.mark.parametrize('fixes,fix,metric,before,after', [
+    (['criticalCss'], 'deferJs', 'firstInput', 2264, 2312),
+    (['splitJs'], 'deferJs', 'firstInput', 1672, 1832),
+    (['deferJs', 'deferThirdParty'], 'criticalCss', 'fcp', 1248, 1284),
 ])
-def test_chapter_toggles_never_hurt_the_metric_they_teach(page, ids, keys):
-    assert page.evaluate(WORSE, [ids, keys]) == []
+def test_reported_trade_offs_hold(page, fixes, fix, metric, before, after):
+    """본문을 쓰는 태스크가 이 수치를 인용한다. 모델이 바뀌면 여기서 먼저 안다."""
+    assert simulate(page, fixes=fixes)['marks'][metric] == before
+    assert simulate(page, fixes=fixes + [fix])['marks'][metric] == after
+
+
+def test_every_combination_stays_near_its_neighbours(page):
+    """12개 전체 조합은 페인트가 태스크 경계로 밀려 예외가 더 있다. 그 사실은 상시 가정 줄이 말하고
+    여기서는 폭만 묶는다."""
+    worse = page.evaluate(WORSE.replace(', r.assumptions', ''), [FIX_IDS, [{}]])
+    assert max(w[4] - w[3] for w in worse if w[2] != 'cls') <= 160
+    assert '늦어지는 경우' in ' '.join(base(page)['assumptions'])
 
 
 def test_turning_fixes_on_in_order_keeps_paint_moving_forward(page):
@@ -479,6 +541,42 @@ def test_assumptions_state_conditions_and_every_resource(page):
     for res in page.evaluate('Object.values(LoadModel.RESOURCES)'):
         assert '%s %gKB' % (res['label'], res['bytes'] / 1000) in text
     assert '한 번' in text
+
+
+@pytest.mark.parametrize('needle', [
+    '첫 페인트는 폰트를 기다립니다', '폰트는 레이아웃 뒤에 요청', 'lazy 이미지는 레이아웃 뒤에 요청',
+    '디코드 15ms', '페인트 5ms', '광고 서버 400ms', '초기값의 4배',
+])
+def test_assumptions_state_what_decides_the_numbers(page, needle):
+    assert needle in ' '.join(base(page)['assumptions'])
+
+
+def test_base_marks_can_be_rebuilt_from_the_assumptions(page):
+    """가정 줄만으로 기준 FCP 와 배너 시점을 다시 계산할 수 있어야 한다."""
+    r = base(page)
+    spans = {s['id']: s for s in r['spans']}
+    cpu = 4
+    # 폰트 도착이 초기화 태스크(4개로 나뉨) 안에 떨어지면 그 태스크 끝에서 페인트한다.
+    init, step = spans['init'], (spans['init']['end'] - spans['init']['start']) // 4
+    boundary = next(init['start'] + step * i for i in range(1, 5)
+                    if init['start'] + step * i > spans['font']['end'])
+    assert r['marks']['fcp'] == boundary + 5 * cpu
+    assert spans['adServer']['end'] == spans['tagRun']['end'] + 100 + 400
+    assert spans['banner']['end'] == spans['adServer']['end'] + transfer(page, 40000, warm=True)['ms']
+    assert r['marks']['lcp'] == spans['lcpImage']['end'] + (15 + 5) * cpu
+
+
+@pytest.mark.parametrize('fix,words', [
+    ('deferJs', ['첫 픽셀', '첫 입력', 'LCP']),
+    ('criticalCss', ['첫 픽셀', 'LCP', '첫 입력']),
+    ('fontSwap', ['첫 픽셀', 'CLS', '0.03']),
+    ('deferThirdParty', ['배너']),
+])
+def test_conditional_lines_state_the_trade_off(page, fix, words):
+    lines = simulate(page, fixes=[fix])['assumptions']
+    extra = [a for a in lines if a not in base(page)['assumptions']]
+    assert len(extra) == 1
+    assert [w for w in words if w not in extra[0]] == []
 
 
 def test_assumptions_follow_the_net(page):
