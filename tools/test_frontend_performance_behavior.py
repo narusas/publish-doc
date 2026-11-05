@@ -15,8 +15,10 @@
 고치는 법: python3 -m playwright install chromium
 사용법: python3 -m pytest tools/test_frontend_performance_behavior.py -v
 """
+import html
 import json
 import os
+import re
 
 import pytest
 
@@ -383,9 +385,18 @@ def test_every_fix_changes_the_result(page):
     assert [f for f in FIX_IDS if keys(simulate(page, fixes=[f])) == keys(start)] == []
 
 
-def test_reserving_slots_removes_cls(page):
-    assert base(page)['cls'] > 0.1
-    assert simulate(page, fixes=['reserveSlots'])['cls'] == 0
+def test_reserving_slots_removes_banner_and_image_shift(page):
+    assert base(page)['cls'] == 0.21
+    assert simulate(page, fixes=['reserveSlots'])['cls'] == 0.03
+
+
+def test_font_replacement_shift_is_there_with_or_without_swap(page):
+    """사실 노트 V21: FOIT 와 FOUT 는 CLS 에 같은 영향을 준다. swap 이 이동을 새로 만들지 않는다."""
+    assert simulate(page, fixes=['fontSwap'])['cls'] == base(page)['cls']
+
+
+def test_all_fixes_leave_the_font_shift(page):
+    assert simulate(page, fixes=FIX_IDS)['cls'] == 0.03
 
 
 def test_font_swap_moves_fcp_not_cls_to_zero(page):
@@ -414,9 +425,9 @@ def test_no_single_fix_delays_a_mark_at_default_net(page):
         assert [k for k in after if after[k] > start[k]] == [], fix
 
 
-def test_only_font_swap_raises_cls(page):
+def test_no_fix_raises_cls(page):
     start = base(page)['cls']
-    assert [f for f in FIX_IDS if simulate(page, fixes=[f])['cls'] > start] == ['fontSwap']
+    assert [f for f in FIX_IDS if simulate(page, fixes=[f])['cls'] > start] == []
 
 
 # 한 번 켤 때 나빠지는 전이를 전부 모은다. 값은 [켜기 전 개선, 켠 개선, 지표, 전, 후, 켠 뒤 가정].
@@ -465,8 +476,7 @@ def test_trade_offs_are_on_screen(page, nets):
 def test_default_net_exceptions_are_exactly_the_known_ones(page):
     worse = page.evaluate(WORSE, [SHARED_TOGGLES, [{}]])
     assert {(w[1], w[2]) for w in worse} == {
-        ('deferJs', 'firstInput'), ('criticalCss', 'fcp'), ('criticalCss', 'lcp'),
-        ('fontSwap', 'cls')}
+        ('deferJs', 'firstInput'), ('criticalCss', 'fcp'), ('criticalCss', 'lcp')}
 
 
 @pytest.mark.parametrize('fixes,fix,metric,before,after', [
@@ -549,6 +559,33 @@ def test_assumptions_state_conditions_and_every_resource(page):
 ])
 def test_assumptions_state_what_decides_the_numbers(page, needle):
     assert needle in ' '.join(base(page)['assumptions'])
+
+
+@pytest.mark.parametrize('line,needles', [
+    # 사실 노트의 'D1 모델 가정 대조'에서 단순화로 판정한 것들
+    ('페인트:', ['block 기간', '3초', '렌더 트리 뒤']),
+    ('파싱:', ['단순화', '도착하는 대로']),
+    ('이미지:', ['단순화', '스캐너']),
+    ('연결:', ['단순화', '캐시', 'TLS']),
+    ('모델 CLS:', ['폰트 교체 0.03', 'swap 여부']),
+])
+def test_assumptions_mark_simplifications(page, line, needles):
+    found = [a for a in base(page)['assumptions'] if a.startswith(line)]
+    assert len(found) == 1
+    assert [n for n in needles if n not in found[0]] == []
+
+
+def test_critical_css_line_states_the_font_face_condition(page):
+    """V21: 나머지 CSS가 폰트 발견을 막지 않으려면 @font-face 가 인라인에 있어야 한다."""
+    extra = simulate(page, fixes=['criticalCss'])['tradeOffs']
+    assert len(extra) == 1 and '@font-face' in extra[0]
+
+
+def test_trade_offs_are_the_lines_of_fixes_that_are_on(page):
+    assert base(page)['tradeOffs'] == []
+    both = simulate(page, fixes=['deferJs', 'fontSwap'])
+    assert len(both['tradeOffs']) == 2
+    assert all(line in both['assumptions'] for line in both['tradeOffs'])
 
 
 def test_base_marks_can_be_rebuilt_from_the_assumptions(page):
@@ -742,16 +779,63 @@ def test_model_note_survives_mount(browser):
     assert note.count() == 1
     assert note.is_visible()
     assert '모델값' in note.inner_text()
-    items = pg.evaluate("[...document.querySelectorAll('#heroSim .model-note li')].map(l => l.textContent)")
+    assert '실측이 아니라 가정으로 계산한 값' in note.inner_text()
+    items = pg.evaluate("[...document.querySelectorAll('#heroSim .model-note details li')].map(l => l.textContent)")
     assert items == pg.evaluate('LoadModel.simulate({}).assumptions')
-    assert pg.locator('#heroSim .model-note li').first.is_visible()
+
+
+def test_assumption_details_fold_and_open(browser):
+    """사용자 결정: 표시와 한 문장은 늘 보이고, 가정 목록은 접어 둔다."""
+    pg = browser()
+    show_hero(pg)
+    item = pg.locator('#heroSim .model-note details li').first
+    assert pg.evaluate("document.querySelector('#heroSim .model-note details').open") is False
+    assert not item.is_visible()
+    pg.click('#heroSim .model-note summary')
+    assert item.is_visible()
+
+
+def test_trade_off_lines_stay_out_of_the_fold(browser):
+    """조건부 트레이드오프는 해당할 때 보여야 한다. 접힌 목록에 숨기면 안 된다."""
+    pg = browser()
+    pg.evaluate(MOUNT, {'fixes': ['deferJs']})
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; "
+                "document.querySelector('#probe').scrollIntoView()")
+    visible = pg.locator('#probe .model-note > ul')
+    assert not visible.is_visible()
+    pg.click('#probe [data-fix="deferJs"]')
+    assert visible.is_visible()
+    lines = pg.evaluate("[...document.querySelectorAll('#probe .model-note > ul li')].map(l => l.textContent)")
+    assert lines == pg.evaluate("LoadModel.simulate({fixes: ['deferJs']}).tradeOffs")
+    assert lines[0].startswith('defer:')
+    folded = pg.evaluate("[...document.querySelectorAll('#probe .model-note details li')].map(l => l.textContent)")
+    assert not set(lines) & set(folded)
+    pg.click('#probe [data-fix="deferJs"]')
+    assert not visible.is_visible()
+
+
+def test_remount_leaves_one_note_body(browser):
+    pg = browser()
+    pg.evaluate("LoadView.mount(document.querySelector('#heroSim'), {frozen: 'base'})")
+    assert pg.locator('#heroSim .model-note details').count() == 1
+    assert pg.locator('#heroSim .model-note > ul').count() == 1
+
+
+def test_toggle_keeps_the_playhead_where_the_reader_put_it(browser):
+    pg = browser(reduced_motion=True)
+    pg.evaluate(MOUNT, {'fixes': ['deferJs']})
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; "
+                "document.querySelector('#probe').scrollIntoView()")
+    pg.click('#probe [data-step][data-mark="ttfb"]')
+    pg.click('#probe [data-fix="deferJs"]')
+    assert pg.evaluate("document.querySelector('#probe .lv-scrub').value") == '600'
 
 
 def test_mount_adds_a_model_note_when_the_markup_has_none(browser):
     pg = browser()
     pg.evaluate(MOUNT, {'fixes': ['deferJs']})
     assert '모델값' in pg.locator('#probe .model-note').inner_text()
-    assert pg.locator('#probe .model-note li').count() >= 4
+    assert pg.locator('#probe .model-note details li').count() >= 4
 
 
 def test_timeline_draws_every_span(browser):
@@ -927,3 +1011,211 @@ def test_timeline_fits_360(browser):
             .map(el => el.getBoundingClientRect());
         return b.every(r => r.width >= 40) && new Set(b.map(r => Math.round(r.top))).size === 1;
     }""")
+
+
+# --- D4 · 파서와 스캐너 -------------------------------------------------------
+
+SCAN_STATE = "document.querySelector('#scanDemo').dataset"
+
+
+def steps(page):
+    return page.evaluate('Scanner.STEPS')
+
+
+def found_by(page, i):
+    return page.evaluate('i => Scanner.discoveredBy(i)', i)
+
+
+def res_line(page, rid):
+    return page.evaluate('id => Scanner.RESOURCES.find(r => r.id === id).line', rid)
+
+
+def show_scan(pg):
+    pg.evaluate("""document.documentElement.style.scrollBehavior = 'auto';
+                   document.querySelector('#scanDemo').scrollIntoView({block: 'center'})""")
+
+
+def test_scanner_steps_have_the_declared_shape(page):
+    all_steps = steps(page)
+    assert len(all_steps) >= 8
+    assert all({'line', 'parser', 'discovered'} <= set(s) for s in all_steps)
+    assert all(isinstance(s['discovered'], list) for s in all_steps)
+    assert all(s['line'] >= s['parser'] for s in all_steps)
+    assert all(s['note'] for s in all_steps)
+
+
+def test_scanner_lines_only_move_forward(page):
+    all_steps = steps(page)
+    for a, b in zip(all_steps, all_steps[1:]):
+        assert b['line'] >= a['line'] and b['parser'] >= a['parser']
+
+
+def test_scanner_finds_html_image_before_parser_reaches_it(page):
+    i = next(n for n in range(len(steps(page))) if 'hero' in found_by(page, n))
+    assert steps(page)[i]['parser'] < res_line(page, 'hero')
+
+
+def test_scanner_reads_on_while_the_parser_stands_still(page):
+    stopped = [s for s in steps(page) if s['blocked']]
+    assert len({s['parser'] for s in stopped}) == 1
+    assert len({s['line'] for s in stopped}) >= 3
+
+
+def test_scanner_never_finds_js_created_image(page):
+    last = len(steps(page)) - 1
+    assert 'js-image' not in found_by(page, last)
+    assert 'hero' in found_by(page, last)
+    # 요청 자체는 일어난다. 스크립트가 돈 뒤다.
+    assert 'js-image' in steps(page)[last]['late']
+
+
+def test_scanner_never_finds_css_background(page):
+    all_steps = steps(page)
+    assert all('css-bg' not in found_by(page, n) for n in range(len(all_steps)))
+    late = next(n for n, s in enumerate(all_steps) if 'css-bg' in s['late'])
+    ready = next(n for n, s in enumerate(all_steps) if s['cssReady'])
+    assert ready <= late
+
+
+def test_discovered_by_accumulates_and_clamps(page):
+    last = len(steps(page)) - 1
+    assert found_by(page, -1) == found_by(page, 0)
+    assert found_by(page, last + 5) == found_by(page, last)
+    for n in range(last):
+        assert set(found_by(page, n)) <= set(found_by(page, n + 1))
+
+
+def test_d4_steps_forward_and_back(browser):
+    pg = browser()
+    show_scan(pg)
+    assert pg.evaluate(SCAN_STATE + '.step') == '0'
+    pg.click('#scanNext')
+    pg.click('#scanNext')
+    assert pg.evaluate(SCAN_STATE + '.step') == '2'
+    assert pg.locator('#scanCode [data-who="parser"]').count() == 1
+    assert pg.locator('#scanCode [data-who="scanner"]').count() == 1
+    pg.click('#scanPrev')
+    assert pg.evaluate(SCAN_STATE + '.step') == '1'
+    assert pg.errors == []
+
+
+def test_d4_shows_each_resource_state(browser):
+    pg = browser()
+    show_scan(pg)
+    last = len(pg.evaluate('Scanner.STEPS')) - 1
+    for _ in range(last):
+        pg.click('#scanNext')
+    state = pg.evaluate("""Object.fromEntries([...document.querySelectorAll('#scanRes li')]
+        .map(l => [l.dataset.id, l.dataset.state]))""")
+    assert state['hero'] == 'scanner'
+    assert state['css-bg'] == 'late'
+    assert state['js-image'] == 'late'
+    assert pg.locator('#scanNext').is_disabled()
+
+
+def test_d4_reduced_motion_has_no_play_button(browser):
+    pg = browser(reduced_motion=True)
+    show_scan(pg)
+    assert not pg.locator('#scanPlay').is_visible()
+    pg.click('#scanNext')
+    assert pg.evaluate(SCAN_STATE + '.running') == 'false'
+    assert pg.evaluate(SCAN_STATE + '.step') == '1'
+
+
+def test_d4_play_runs_and_stops_offscreen(browser):
+    pg = browser()
+    show_scan(pg)
+    assert pg.evaluate(SCAN_STATE + '.running') == 'false'
+    pg.click('#scanPlay')
+    assert pg.evaluate(SCAN_STATE + '.running') == 'true'
+    pg.evaluate("document.querySelector('#recap').scrollIntoView()")
+    pg.wait_for_function(SCAN_STATE + ".running === 'false'", timeout=1500)
+    held = pg.evaluate(SCAN_STATE + '.step')
+    pg.wait_for_timeout(1300)
+    assert pg.evaluate(SCAN_STATE + '.step') == held
+
+
+def test_d4_fits_360(browser):
+    pg = browser(width=360, height=740)
+    over = pg.evaluate("""() => [...document.querySelectorAll('#scanDemo, #scanDemo *')]
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+        .map(el => el.tagName + '.' + el.className)""")
+    assert over == []
+
+
+# --- D5 · 렌더 블로킹 토글 ----------------------------------------------------
+
+D5_FIXES = ['criticalCss', 'fontSwap', 'deferJs']
+
+
+def test_d5_shows_only_its_three_toggles(browser):
+    pg = browser()
+    assert pg.evaluate("[...document.querySelectorAll('#blockDemo [data-fix]')].map(b => b.dataset.fix)") == D5_FIXES
+    assert pg.locator('#blockDemo [data-net]').count() == 0
+
+
+def test_d5_toggle_updates_shared_sim(browser):
+    pg = browser()
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; "
+                "document.querySelector('#blockDemo').scrollIntoView()")
+    before = mark_text(pg, '#blockDemo', 'fcp')
+    pg.click('#blockDemo [data-fix="criticalCss"]')
+    assert 'criticalCss' in pg.evaluate('Sim.get().fixes')
+    assert mark_text(pg, '#blockDemo', 'fcp') != before
+    pg.reload()
+    assert pg.get_attribute('#blockDemo [data-fix="criticalCss"]', 'aria-pressed') == 'true'
+
+
+def test_d5_shows_a_change_made_elsewhere(browser):
+    pg = browser()
+    pg.evaluate("Sim.setFix('deferJs', true)")
+    assert pg.get_attribute('#blockDemo [data-fix="deferJs"]', 'aria-pressed') == 'true'
+
+
+def test_d5_keeps_the_model_label(browser):
+    pg = browser()
+    pg.evaluate("document.documentElement.style.scrollBehavior = 'auto'; "
+                "document.querySelector('#blockDemo').scrollIntoView()")
+    note = pg.locator('#blockDemo .model-note')
+    assert note.count() == 1 and note.is_visible()
+    assert '실측이 아니라 가정으로 계산한 값' in note.inner_text()
+
+
+def chapter_text(src, sid):
+    start = src.index('id="%s"' % sid)
+    body = src[start:src.index('</section>', start)]
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', body)).split())
+
+
+@pytest.mark.parametrize('fixes,mark,expected', [
+    ([], 'fcp', 2108),
+    (['criticalCss'], 'fcp', 2044),
+    (['deferJs'], 'fcp', 1652),
+    (['criticalCss', 'deferJs'], 'fcp', 1652),
+    (D5_FIXES, 'fcp', 1552),
+    ([], 'firstInput', 2328),
+    (['deferJs'], 'firstInput', 2312),
+    (['criticalCss'], 'firstInput', 2264),
+    (['criticalCss', 'deferJs'], 'firstInput', 2312),
+    ([], 'lcp', 3049),
+    (['deferJs'], 'lcp', 2633),
+])
+def test_chapter_7_prose_numbers_match_the_model(page, src, fixes, mark, expected):
+    """7장은 이 값을 인용한다. 모델이 바뀌면 여기서 먼저 안다."""
+    assert simulate(page, fixes=fixes)['marks'][mark] == expected
+    assert '%dms' % expected in chapter_text(src, 'firstpaint')
+
+
+def test_chapter_7_quotes_the_css_arrival(page, src):
+    spans = {s['id']: s for s in base(page)['spans']}
+    assert spans['css']['end'] == 817
+    assert '817ms' in chapter_text(src, 'firstpaint')
+
+
+# --- Prism --------------------------------------------------------------------
+
+@pytest.mark.parametrize('lang', ['markup', 'css', 'javascript'])
+def test_code_samples_are_highlighted(page, lang):
+    assert page.evaluate("""l => [...document.querySelectorAll('pre > code.language-' + l)]
+        .every(c => c.querySelector('.token'))""", lang)
+    assert page.locator('pre > code.language-' + lang).count() >= 1

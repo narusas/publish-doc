@@ -198,6 +198,43 @@ def test_triage_chapter_meets_the_chapter_contract(sections):
     assert body.count('class="oneline"') == 1
 
 
+@pytest.mark.parametrize('cid', ['parser', 'cssom', 'firstpaint'])
+def test_browser_chapters_meet_the_chapter_contract(sections, cid):
+    body = sections[cid]
+    assert 'class="term"' in body
+    assert 'class="quiz"' in body
+    assert 'class="devtools"' in body
+    assert '<ol>' in div_body(body, body.index('class="devtools"'))
+    assert body.count('class="oneline"') == 1
+    assert '집필 중' not in body
+
+
+@pytest.mark.parametrize('cid,link', [('cssom', '#parser'), ('firstpaint', '#cssom')])
+def test_chapters_link_their_browser_premise(sections, cid, link):
+    head = re.search(r'<p class="prereq">(.*?)</p>', sections[cid], re.S)
+    assert head and 'href="%s"' % link in head.group(1)
+
+
+def test_chapter_7_heading_is_a_problem(sections):
+    assert '첫 픽셀까지의 경로' not in H2.search(sections['firstpaint']).group(1)
+
+
+def test_chapter_7_does_not_oversell_defer(sections):
+    prose = text_of(without_quizzes(sections['firstpaint']))
+    assert '첫 입력' in prose and '늦' in prose
+    assert '0.03' in prose
+
+
+def test_d4_and_d5_are_in_their_chapters(sections):
+    assert 'id="scanDemo"' in sections['parser']
+    assert 'id="blockDemo"' in sections['firstpaint']
+    assert 'data-model="1"' in sections['firstpaint']
+
+
+def test_hero_note_says_the_folded_sentence(sections):
+    assert '실측이 아니라 가정으로 계산한 값' in sections['intro']
+
+
 def test_progress_key_is_this_documents(src):
     assert 'feperf:' in src
     assert 'defprog:' not in src

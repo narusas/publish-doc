@@ -5,6 +5,7 @@
 
 검증일: 2026-11-05 · 판정: 확인됨 8, 수정됨 3 (V3, V6, V8), 제외 0
 추가 항목: V12·V13 (Hero·1장 집필 때 추가, 2026-11-05, 둘 다 확인됨)
+추가 항목: V14~V25 (5~7장 집필 때 추가, 2026-11-05, 확인됨 10, 수정됨 2 (V16, V21)). 모델 가정 대조는 V25 뒤의 절에 있다.
 
 ## 읽는 법
 
@@ -696,17 +697,543 @@ BCD: Chrome 85, Edge 85, Firefox 125, Safari 18. MDN은 "Baseline 2024", [web.de
 
 ---
 
+## V14 · 브라우저의 프로세스와 스레드 분담 — **확인됨**
+
+출처는 Chrome 팀의 2018년 연재 한 편이고 Chrome 구조만 설명한다.
+
+> "There is no standard specification on how one might build a web browser. One browser's approach may
+> be completely different from another."
+>
+> "Controls "chrome" part of the application including address bar, bookmarks, back and forward buttons.
+> Also handles the invisible, privileged parts of a web browser such as network requests and file access."
+> (Browser 프로세스)
+>
+> "Controls anything inside of the tab where a website is displayed." (Renderer 프로세스)
+>
+> "Handles GPU tasks in isolation from other processes." (GPU 프로세스)
+>
+> "With Site Isolation enabled on desktop by default since Chrome 67, each cross-site iframe in a tab
+> gets a separate renderer process."
+> — [Inside look at modern web browser (part 1)](https://developer.chrome.com/blog/inside-browser-part1)
+
+> "The browser process has threads like the UI thread which draws buttons and input fields of the
+> browser, the network thread which deals with network stack to receive data from the internet,"
+> — [part 2](https://developer.chrome.com/blog/inside-browser-part2)
+
+> "In a renderer process, the main thread handles most of the code you send to the user."
+>
+> "Compositor and raster threads are also run inside of a renderer processes to render"
+>
+> "The renderer process's core job is to turn HTML, CSS, and JavaScript into a web page that the user"
+>
+> "The main thread parses CSS and determines the computed style for each DOM node."
+>
+> "At this paint step, the main thread walks the layout tree to create paint records."
+> — [part 3](https://developer.chrome.com/blog/inside-browser-part3)
+
+**본문 범위**
+
+- Chrome 기준이라고 밝히고 쓴다. 다른 브라우저는 구조가 다를 수 있다.
+- 브라우저 프로세스는 주소창과 네트워크 요청을, 렌더러 프로세스는 탭 안의 페이지를, GPU 프로세스는 GPU 작업을 맡는다.
+- 네트워크 요청은 브라우저 프로세스의 네트워크 스레드가 맡는다.
+- 렌더러 프로세스 안에 메인 스레드, 컴포지터 스레드, 래스터 스레드, 워커 스레드가 있다. 우리가 보낸 코드 대부분은 메인 스레드가 처리한다. HTML 파싱(V15), 스타일 계산, 페인트 기록도 메인 스레드의 일이다.
+
+**쓰지 않는다**: "탭 하나에 프로세스 하나"라는 단정(사이트 격리로 달라졌다). Plugin 프로세스와 Flash.
+
+---
+
+## V15 · 바이트에서 DOM까지, 점진적 파싱 — **확인됨**
+
+> "Bytes → characters → tokens → nodes → object model."
+> — [Constructing the Object Model](https://web.dev/articles/critical-rendering-path/constructing-the-object-model) (최종 수정 2014-03-31)
+
+> "DOM construction is incremental. The HTML response turns into tokens which turns into nodes which turn
+> into the DOM Tree."
+> — [Critical rendering path](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path)
+
+> "Once the browser receives the first chunk of data, it can begin parsing the information received."
+> — [How browsers work](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work)
+
+> "When the renderer process receives a commit message for a navigation and starts to receive HTML
+> data, the main thread begins to parse the text string (HTML) and turn it into a Document
+> Object Model (DOM)."
+>
+> "When the HTML parser finds a <script> tag, it pauses the parsing of the HTML document and has to
+> load, parse, and execute the JavaScript code."
+> — [Inside look at modern web browser (part 3)](https://developer.chrome.com/blog/inside-browser-part3)
+
+**본문 범위**
+
+- 바이트 → 문자 → 토큰 → 노드 → DOM.
+- 파서는 첫 조각을 받으면 시작하고 DOM은 점진적으로 만들어진다. HTML을 다 받을 때까지 기다리지 않는다.
+- 파싱은 메인 스레드에서 돈다.
+- 파서가 `async`·`defer` 없는 `<script>`를 만나면 멈추고, 받아서 실행한 뒤에 이어 간다.
+
+**쓰지 않는다**: web.dev 예시의 "~5ms".
+
+---
+
+## V16 · 프리로드 스캐너의 동작과 한계 — **수정됨**
+
+V2가 스캐너의 기본 지침을 다룬다. 여기서는 정의와 한계를 더한다. "CSS가 파서를 막는가"에서 출처끼리 어긋나 본문은 표준을 따른다.
+
+> "User agents may implement an optimization, as described in this section, to speculatively fetch
+> resources that are declared in the HTML markup while the HTML parser is waiting for a
+> pending parsing-blocking script to be fetched and executed, or during normal parsing,
+> at the time an element is created for a token."
+>
+> "The state of the normal HTML parser and the document itself must not be affected."
+>
+> "Which kinds of resources to speculatively fetch is implementation-defined, but user agents must not
+> speculatively fetch resources that would not be fetched with the normal HTML parser, under the assumption
+> that the script that is blocking the HTML parser does nothing."
+> — [HTML Standard 13.2.8 Speculative HTML parsing](https://html.spec.whatwg.org/multipage/parsing.html#speculative-html-parsing)
+
+> "A preload scanner's role is speculative, meaning that it examines raw markup in order to find resources
+> to opportunistically fetch before the primary HTML parser would otherwise discover them."
+>
+> "the preload scanner discovers the <img> element even while rendering and document parsing is blocked."
+>
+> "Because the preload scanner doesn't read the data-src attribute in the same way that it would an src
+> (or srcset) attribute, the image reference isn't discovered earlier."
+>
+> "Like HTML, browsers process CSS into its own object model, known as the CSSOM. If external resources are
+> discovered as the CSSOM is constructed, those resources are requested at the time of discovery, and not by
+> the preload scanner."
+>
+> "The preload scanner can't discover the script during the render blocking phase, because it's injected on
+> the client."
+> — [Don't fight the browser preload scanner](https://web.dev/articles/preload-scanner) (최종 수정 2022-05-13)
+
+> "If there are things like <img> or <link> in the HTML document, preload scanner peeks at tokens
+> generated by HTML parser and sends requests to the network thread in the browser process."
+> — [Inside look at modern web browser (part 3)](https://developer.chrome.com/blog/inside-browser-part3)
+
+**출처 충돌 1: CSS가 파서를 막는가**
+
+| 출처 | 내용 |
+|---|---|
+| web.dev 위 글 | "CSS files block both rendering and parsing" |
+| MDN How browsers work | "Parsing can continue when a CSS file is encountered" |
+| HTML Standard | 스타일시트가 막는 것은 스크립트다. 파서는 스크립트를 실행할 차례에 "has a style sheet that is blocking scripts"면 기다린다 (V18) |
+
+표준에는 스타일시트 자체가 토크나이저를 멈추는 단계가 없다. 본문은 "CSS는 스크립트 실행을 막고, 그 스크립트를 기다리느라 파서가 멈춘다"로 쓴다.
+
+**출처 충돌 2: 스캐너가 웹폰트를 찾는가**: MDN How browsers work는 스캐너가 "CSS, JavaScript, and web fonts"를 요청한다고 적는다. 그러나 스캐너는 마크업만 읽고(V2), 폰트는 렌더 트리 뒤에 요청된다(V21). `<link rel="preload">`로 적은 경우만 마크업에서 찾을 수 있다. 본문은 MDN의 이 문장을 쓰지 않는다.
+
+**본문 범위**
+
+- 스캐너는 파서가 스크립트를 기다리는 동안, 또는 평소 파싱 중에 마크업을 앞서 읽어 리소스를 미리 요청한다. 표준은 이 최적화를 허용하고 세부를 구현에 맡긴다.
+- 스캐너는 문서와 파서의 상태를 바꾸지 않는다. DOM을 만들지 않는다.
+- 스캐너가 보지 못하는 것: CSS 안의 배경 이미지, JS가 나중에 넣는 요소, `data-src`처럼 `src`·`srcset`이 아닌 속성.
+- 일반 파서가 요청하지 않을 리소스는 미리 요청하면 안 된다. `loading=lazy` 이미지는 일반 파서도 곧바로 요청하지 않으므로(V23) 스캐너가 주소를 읽어도 먼저 받지 않는다.
+
+**쓰지 않는다**: "CSS가 파서를 멈춘다"는 단정. 스캐너가 어떤 리소스를 어떤 순서로 찾는지의 세부(구현이 정한다).
+
+---
+
+## V17 · CSSOM과 CSS의 렌더 차단 — **확인됨**
+
+> "By default, CSS is treated as a render blocking resource."
+>
+> "The browser blocks rendering until it has both the DOM and the CSSOM."
+>
+> "Finally, note that "render blocking" only refers to whether the browser has to hold the initial
+> rendering of the page on that resource. In either case, the browser still downloads the CSS asset, albeit
+> with a lower priority for non-blocking resources."
+> — [Render-blocking CSS](https://web.dev/articles/critical-rendering-path/render-blocking-css) (최종 수정 2014-03-31)
+
+> "While the DOM construction is incremental, CSSOM is not. CSS is render blocking: the browser blocks page
+> rendering until it receives and processes all the CSS. CSS is render blocking because rules can be
+> overwritten, so the content can't be rendered until the CSSOM is complete."
+> — [Critical rendering path](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path)
+
+> "They are independent data structures."
+> — [How browsers work](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work)
+
+표준의 틀 ([3.1.6 Render-blocking mechanism](https://html.spec.whatwg.org/multipage/dom.html#render-blocking-mechanism)):
+
+> "A Document document allows adding render-blocking elements
+> if document's content type is
+> "text/html" and the body element of document is null."
+>
+> "The current high resolution time given document's relevant
+> global object has not exceeded an implementation-defined timeout value."
+
+> "A link element of this type is implicitly potentially render-blocking"
+> — [HTML Standard: link type stylesheet](https://html.spec.whatwg.org/multipage/links.html#link-type-stylesheet)
+
+**본문 범위**
+
+- CSS는 기본이 렌더 차단이다. 뒤의 규칙이 앞의 규칙을 덮을 수 있어서 CSSOM은 점진적으로 쓸 수 없다.
+- DOM과 CSSOM은 서로 독립인 자료 구조다.
+- `media`가 현재 환경과 맞지 않는 스타일시트는 첫 렌더링을 막지 않는다. 내려받기는 낮은 우선순위로 그대로 한다.
+- 표준은 파서가 만든 `<link rel="stylesheet">`를 렌더 차단 요소로 정한다. 렌더 차단 요소는 `body`가 아직 없을 때만 더할 수 있고, 차단에는 구현이 정하는 시간 제한이 있다.
+
+**쓰지 않는다**: 차단 시간 제한의 값. `body` 안 스타일시트의 브라우저별 동작(확인하지 않았다).
+
+---
+
+## V18 · CSS가 스크립트 실행을 막는 이유 — **확인됨**
+
+> "A Document document has a style sheet that is blocking
+> scripts if the following steps return true:"
+>
+> "If the parser's Document has a style sheet that is blocking
+> scripts or the script's ready to be
+> parser-executed is false:"
+> — [HTML Standard](https://html.spec.whatwg.org/multipage/parsing.html) (스크립트 종료 태그 처리), [4.2.6 style](https://html.spec.whatwg.org/multipage/semantics.html#the-style-element)
+
+표준이 든 이유:
+
+> "if a style sheet sets the color of an element to green, but a script
+> that inspects the resulting style is executed before the sheet is loaded, the script will find
+> that the element is black"
+> — [HTML Standard](https://html.spec.whatwg.org/multipage/semantics.html#the-style-element)
+
+> "What if the browser hasn't finished downloading and building the CSSOM when we want to run our script?
+> The answer is not very good for performance: the browser delays script execution and DOM construction
+> until it has finished downloading and constructing the CSSOM."
+>
+> "JavaScript execution pauses until the CSSOM is ready."
+> — [Adding interactivity with JavaScript](https://web.dev/articles/critical-rendering-path/adding-interactivity-with-javascript) (최종 수정 2013-12-31)
+
+**본문 범위**
+
+- 스크립트는 스타일을 읽을 수 있다. CSS가 오기 전에 돌면 틀린 값을 읽는다. 그래서 파서가 만든 스타일시트가 로드 중이면 스크립트 실행이 기다린다.
+- 스크립트가 기다리는 동안 파서도 기다린다. CSS 하나가 `DOM 구성`까지 늦출 수 있는 경로다.
+- 이 대기는 문서 순서상 스크립트 앞의 스타일시트에 해당한다. 표준의 집합은 파서가 그 시점까지 만든 요소로 채워진다.
+
+---
+
+## V19 · 렌더 트리, 레이아웃, 페인트, FOUC — **확인됨**
+
+> "The CSSOM and DOM trees are combined into a render tree, which is then used
+> to compute the layout of each visible element and serves as an input to the
+> paint process that renders the pixels to screen."
+>
+> "Some nodes are not visible (for example, script tags, meta tags, and so on), and are omitted since they
+> are not reflected in the rendered output."
+>
+> "Up to this point we've calculated which nodes should be visible and their computed styles, but we have
+> not calculated their exact position and size within the viewport of the device—that's the "layout" stage,
+> also known as "reflow.""
+> — [Render-tree construction, layout, and paint](https://web.dev/articles/critical-rendering-path/render-tree-construction) (최종 수정 2014-03-31)
+
+> "If there's a display: none; set on an element, neither it, nor any of its descendants, are in the render tree."
+> — [Critical rendering path](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Critical_rendering_path)
+
+같은 web.dev 글은 `visibility: hidden`은 레이아웃의 공간을 차지하고 `display: none`은 렌더 트리에서 빠진다고 구분한다.
+
+> "In the case of CSS files, rendering is blocked in order to prevent a flash of unstyled content (FOUC),
+> which is when an unstyled version of a page can be seen briefly before styles are applied to it."
+> — [Don't fight the browser preload scanner](https://web.dev/articles/preload-scanner)
+
+**본문 범위**
+
+- 렌더 트리는 DOM과 CSSOM을 합친 것이고 보이는 노드만 담는다. `script`, `meta`, `display: none`의 요소와 그 자손은 빠진다. `visibility: hidden`은 자리를 차지한다.
+- 레이아웃(리플로우)은 위치와 크기를 계산한다. 그 뒤 페인트가 픽셀로 바꾼다.
+- FOUC는 스타일이 적용되기 전의 페이지가 잠깐 보이는 현상이고, CSS의 렌더 차단은 이것을 막으려는 것이다.
+
+---
+
+## V20 · Critical CSS — **확인됨**
+
+> "Key term: Critical CSS is a technique that extracts the CSS for above-the-fold content in order to render
+> content to the user as fast as possible."
+>
+> "Inlining extracted styles in the <head> of the HTML document eliminates the need to make an additional
+> request to fetch these styles. The remainder of the CSS can be loaded asynchronously."
+>
+> "Keep in mind that if you inline a large amount of CSS, it delays the transmission of the rest of the HTML
+> document. If everything is prioritized then nothing is. Inlining also has some downsides in that it prevents
+> the browser from caching the CSS for reuse on subsequent page loads, so it's best to use it sparingly."
+>
+> "There is no universally defined pixel height of what is considered above the fold content since there is a
+> myriad of devices and screen sizes."
+> — [Extract critical CSS](https://web.dev/articles/extract-critical-css) (최종 수정 2019-05-29)
+
+> "link rel="preload" as="style" requests the style sheet asynchronously."
+>
+> "The reference to the style sheet inside the noscript element provides a
+> fallback for browsers that don't execute JavaScript."
+> — [Defer non-critical CSS](https://web.dev/articles/defer-non-critical-css) (최종 수정 2019-02-17)
+
+두 번째 글의 패턴은 `<link rel="preload" href="styles.css" as="style" onload="this.onload=null;this.rel='stylesheet'">`와 `<noscript>`의 조합이다.
+
+**본문 범위**
+
+- Critical CSS는 첫 화면에 필요한 CSS를 뽑아 `head`에 인라인하고 나머지를 비동기로 받는 기법이다.
+- 대가: 인라인이 크면 나머지 HTML 전송이 늦어지고, 인라인한 CSS는 다음 방문에 재사용되는 캐시가 되지 못한다.
+- "첫 화면"의 픽셀 높이는 정해져 있지 않다. 기기마다 다르다.
+
+**쓰지 않는다**: 그 글의 "14 KB 안에 넣어라"를 조건 없이 쓰는 것(V7 제약). 도구 이름과 사용법. 글의 "0.2s", "20%" 수치.
+
+---
+
+## V21 · 웹폰트의 요청 시점, `font-display`, FOIT·FOUT, 폰트 교체의 CLS — **수정됨**
+
+단서의 "`swap`을 쓰면 폰트 교체로 CLS가 생긴다"는 절반이다. 안 보이는 글자를 쓰는 기본 동작도 같은 이동을 낸다.
+
+**요청 시점** — [Optimize WebFont loading and rendering](https://web.dev/articles/optimize-webfont-loading) (최종 수정 2019-08-16)
+
+> "The browser must construct the render tree,
+> which is dependent on the DOM and CSSOM trees,
+> before it knows which font resources it needs to render the text."
+>
+> "Font requests are dispatched after the render tree indicates which font variants are needed to
+> render the specified text on the page."
+>
+> "The browser performs layout and paints content to the screen."
+>
+> "If the font is not yet available, the browser may not render any text pixels."
+>
+> "The "race" between the first paint of page content,
+> which can be done shortly after the render tree is built,
+> and the request for the font resource is what creates the "blank text problem"
+> where the browser might render page layout but omits any text."
+
+[Best practices for fonts](https://web.dev/articles/font-best-practices) (최종 수정 2022-10-04)
+
+> "Even if only some of the CSS is inlined, the browser still must wait for
+> all the CSS to be loaded, before it can discover if fonts are needed."
+>
+> "Most sites would strongly benefit from inlining font declarations and other
+> critical styling in the <head> of the main document rather than including them
+> in an external stylesheet."
+>
+> "By default, Chromium-based
+> and Firefox browsers block text rendering for up to 3 seconds if the associated
+> web font has not loaded. Safari blocks text rendering indefinitely."
+
+앞의 "wait for all the CSS"는 나머지 CSS가 렌더 차단으로 남아 있는 경우로 읽는다. 같은 글이 바로 뒤에서 나머지 CSS를 "in a non-render blocking fashion"으로 보내야 한다고 적는다.
+
+**`font-display`** — [CSS Fonts Module Level 4](https://www.w3.org/TR/css-fonts-4/)
+
+> "any element attempting to use it must instead
+> render with an invisible fallback font face."
+>
+> "The font display policy is user-agent-defined."
+>
+> "Note: Many browsers have a default policy similar to that specified by block."
+>
+> "Gives the font face a short block period
+> (3s is recommended in most cases)
+> and an infinite swap period."
+>
+> "Gives the font face an extremely small block period
+> (100ms or less is recommended in most cases)
+> and an infinite swap period."
+
+| 값 | block 기간 | swap 기간 |
+|---|---|---|
+| `block` | 짧게, 권장 3초 | 무한 |
+| `swap` | 아주 짧게, 권장 100ms 이하 | 무한 |
+| `fallback` | 아주 짧게, 권장 100ms 이하 | 짧게, 권장 3초 |
+| `optional` | 아주 짧게 | 없음 |
+
+표의 앞 세 줄은 위 명세의 값이고, `optional`은 [MDN font-display](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@font-face/font-display)의 "Gives the font face an extremely small block period and no swap period."다.
+
+**FOIT·FOUT와 CLS**
+
+> "The fallback font is swapped with the web font, incurring a Flash of Unstyled Text (FOUT)."
+>
+> ""Invisible" text is displayed using the fallback font until a web font is available and the text is made
+> visible (FOIT—flash of invisible text)."
+>
+> "Both approaches can cause layout shifts. Even if the text is invisible, it's still laid out using the
+> fallback font, so when the web font loads, the text block and the surrounding content shift in the same way
+> as for the visible font."
+>
+> "font-display: optional can avoid a re-layout as the web font is only used if it is available by the time
+> of initial layout."
+>
+> "Load critical web fonts as early as possible using <link rel=preload>. A preloaded font will have a higher
+> chance to meet the first paint, in which case there's no layout shifting."
+> — [Optimize Cumulative Layout Shift](https://web.dev/articles/optimize-cls) (최종 수정 2025-02-07)
+
+> "Temporarily showing a system font will replace a FOIT with a flash of unstyled text (FOUT). This improves
+> FCP&LCP by rendering content sooner,
+> but FOIT and FOUT will both have the same impact on CLS when the custom font replaces the temporary system font."
+> — [Ensure text remains visible during webfont load](https://developer.chrome.com/docs/lighthouse/performance/font-display) (최종 수정 2024-04-02)
+
+**본문 범위**
+
+- 폰트는 렌더 트리가 그 글꼴이 필요하다고 알려 준 뒤에 요청된다. 그래서 다른 핵심 리소스보다 늦는다. `<link rel="preload">`는 이 대기를 건너뛴다.
+- 폰트가 없으면 브라우저는 레이아웃을 그리고 글자만 뺄 수 있다.
+- 기본 정책은 브라우저가 정한다. 많은 브라우저가 `block`과 비슷하고, web.dev는 Chromium 계열과 Firefox가 최대 3초 막는다고 적는다(2022).
+- `swap`은 글자를 곧바로 대체 글꼴로 그리고 폰트가 오면 바꾼다. FCP와 LCP가 앞당겨질 수 있다.
+- FOIT와 FOUT는 CLS에 같은 영향을 준다. 안 보이는 글자도 대체 글꼴로 배치되어 있기 때문이다. `swap`이 CLS를 새로 만드는 것이 아니다.
+- 이동을 줄이는 방법은 `font-display: optional`, 폰트 preload, 대체 글꼴과 크기 맞추기다.
+
+**쓰지 않는다**: "`swap`을 켜면 CLS가 늘어난다". Safari의 현행 동작(2022년 문장이고 교차 확인하지 않았다). `size-adjust` 등 재정의 속성의 지원 버전.
+
+---
+
+## V22 · FCP의 정의와 안 보이는 글자 — **확인됨**
+
+> "First Contentful Paint (FCP) measures the time from when the user first navigated to the page to when any
+> part of the page's content is rendered on the screen. For this metric, "content" refers to text, images
+> (including background images), <svg> elements, or non-white <canvas> elements."
+>
+> "Good FCP values are 1.8 seconds or less. Poor values are greater than 3.0 seconds"
+> — [First Contentful Paint](https://web.dev/articles/fcp) (최종 수정 2023-12-06)
+
+> "If text will not be painted due to the font face being in its font block period, then return."
+>
+> "First paint entry contains a DOMHighResTimeStamp reporting the time when the user agent first rendered
+> after navigation. This excludes the default background paint, but includes non-default background paint and
+> the enclosing box of a paintable iframe."
+> — [Paint Timing](https://w3c.github.io/paint-timing/) (Editor's Draft)
+
+**본문 범위**
+
+- FCP는 글자, 이미지, `svg`, 흰색이 아닌 `canvas`가 처음 그려진 시점이다. 좋음은 1.8초 이하, 나쁨은 3초 초과다.
+- 폰트 block 기간의 글자는 FCP에 들어가지 않는다. 배경색만 그려진 첫 페인트와 FCP는 다른 시점일 수 있다.
+
+**쓰지 않는다**: FCP를 Core Web Vitals라고 쓰는 것. V1의 세 지표에 없다.
+
+---
+
+## V23 · `loading=lazy` 이미지의 요청 시점 — **확인됨**
+
+> "If the will lazy load element steps given the img return true:"
+>
+> "Start intersection-observing a lazy loading element for"
+> — [HTML Standard: updating the image data](https://html.spec.whatwg.org/multipage/images.html)
+
+> "For img, audio, video, and iframe elements that
+> will lazy load, these steps are run from the
+> lazy load intersection observer's callback"
+> — [HTML Standard 2.5.7 Lazy loading attributes](https://html.spec.whatwg.org/multipage/urls-and-fetching.html#lazy-loading-attributes)
+
+> "lazy: Defer loading of the resource until it reaches a
+> calculated distance from the viewport."
+>
+> "All images that are immediately viewable without scrolling load normally."
+> — [Browser-level image lazy loading](https://web.dev/articles/browser-level-image-lazy-loading) (최종 수정 2024-08-13)
+
+**본문 범위**
+
+- `loading=lazy` 이미지는 교차 관찰자의 콜백이 올 때까지 요청을 미룬다. 뷰포트와의 거리를 알아야 하므로 레이아웃 뒤다.
+
+**쓰지 않는다**: web.dev의 거리 임계값(1250px, 2500px). 2020년의 Chrome 값이고 현행을 확인하지 않았다.
+
+---
+
+## V24 · 연결 왕복 수 — **확인됨**
+
+D1의 "DNS, TCP, TLS 각 1왕복"을 대조한다. 왕복 수는 고정값이 아니다.
+
+> "After this initial request, the IP address will likely be cached."
+>
+> "DNS lookups usually only need to be done once per hostname for a page load."
+>
+> "TCP's three-way handshake is often referred to as "SYN-SYN-ACK""
+>
+> "This requires five more round trips to the server before sending the content request."
+> — [How browsers work](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/How_browsers_work)
+
+> "A zero round-trip time (0-RTT) mode was added, saving a round trip
+> at connection setup for some application data, at the cost of
+> certain security properties."
+>
+> "Protection against replay for ordinary TLS 1.3 1-RTT data is"
+> — [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446.txt)
+
+> "The handshake is structured to permit the exchange of
+> application data as soon as possible."
+> — [RFC 9000](https://www.rfc-editor.org/rfc/rfc9000.txt)
+
+MDN의 "five more"는 TLS 버전을 밝히지 않았고 TLS 1.3의 1-RTT 핸드셰이크와 맞지 않는다. 숫자로 인용하지 않는다.
+
+**본문 범위**
+
+- DNS는 캐시되면 왕복이 없고, 호스트마다 따로 한다.
+- TLS 1.3의 일반 핸드셰이크는 1-RTT다. 왕복 수는 버전과 재개 여부에 따라 다르다.
+- D1의 "각 1왕복"은 단순화다.
+
+**쓰지 않는다**: MDN의 "eight round trips". TLS 1.2의 왕복 수(RFC 5246에 그 표현이 없다).
+
+---
+
+## V25 · 5~7장의 DevTools 표시 — **확인됨**
+
+[Network features reference](https://developer.chrome.com/docs/devtools/network/reference) (최종 수정 2024-07-16)
+
+> "Initiator. The following objects or processes can initiate requests:"
+>
+> "Parser. Chrome's HTML parser."
+>
+> "Script. A JavaScript function. In this case, the Network panel provides a link to the corresponding line in
+> the source file."
+>
+> "Priority. The priority of the request."
+>
+> "To emulate how a first-time user experiences your site, check the Disable cache checkbox."
+
+[Performance features reference](https://developer.chrome.com/docs/devtools/performance/reference) (최종 수정 2025-04-03)
+
+> "Render-blocking requests are marked with a red triangle in the upper right corner."
+>
+> "Whether the request is Render-blocking or not."
+>
+> "When you click a request, the Network track draws an arrow from its initiator to the request."
+
+Performance Insights (최종 수정 2025-10-08)
+
+> "This insight highlights requests that prevented the first paint of the page."
+> — [Render-blocking requests](https://developer.chrome.com/docs/performance/insights/render-blocking)
+
+> "Consider setting font-display to swap or optional to ensure text is consistently visible."
+> — [Font display](https://developer.chrome.com/docs/performance/insights/font-display)
+
+> "Ensure the image is discoverable from the main document (either because it is directly in the HTML, or the
+> image is preloaded)."
+> — [LCP request discovery](https://developer.chrome.com/docs/performance/insights/lcp-discovery)
+
+> "The Coverage panel lets you record your page and view a report of the total used and unused bytes of CSS and
+> Javascript resources, and track the code in the Sources panel."
+>
+> "The Unused Bytes column is the number of bytes that weren't used."
+> — [Coverage](https://developer.chrome.com/docs/devtools/coverage) (최종 수정 2026-04-13)
+
+**본문 범위**
+
+- 위 인용의 패널·열·표시 이름. UI 문자열은 영어 원문 그대로 쓴다.
+- Network의 Initiator 열로 요청을 시작한 주체를 본다. Parser, Script 등이 있다. 프리로드 스캐너를 따로 구분해 표시한다는 근거는 찾지 못했다.
+
+**쓰지 않는다**: "Initiator가 Parser면 스캐너가 찾은 것이다" 같은 구분. 단축키.
+
+---
+
+## D1 모델 가정 대조 (V14~V24 기준, 2026-11-05)
+
+Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
+
+| 가정 | 출처 | 판정 | 처리 |
+|---|---|---|---|
+| 첫 페인트는 폰트를 기다린다 | V21·V22 | FCP로는 맞다. block 기간의 글자는 FCP에 안 든다. 첫 페인트(FP)와 3초 제한은 단순화 | 값 유지. 화면 가정에 단순화로 표시 |
+| 폰트는 레이아웃 뒤에 요청 | V21 | 출처는 "렌더 트리 뒤, 레이아웃 앞". 모델은 둘을 한 시점으로 둔다 | 값 유지. 단순화로 표시 |
+| Critical CSS를 켜면 폰트가 나머지 CSS를 기다리지 않는다 | V21 | `@font-face`가 인라인에 들어 있어야 성립 | 값 유지. 조건을 화면 줄에 표시 |
+| lazy 이미지는 레이아웃 뒤에 요청 | V23 | 맞다 | 값 유지 |
+| DNS·TCP·TLS 각 1왕복 | V24 | 단순화 | 값 유지. 단순화로 표시 |
+| HTML을 다 받은 뒤 파싱, 파싱이 끝난 뒤 레이아웃 | V15·V17 | 단순화. 실제는 점진적이고 그리기도 파싱 끝을 기다리지 않을 수 있다 | 값 유지. 단순화로 표시 |
+| lazy를 뺀 LCP 이미지는 문서가 다 온 시점에 요청 | V16 | 단순화. 스캐너는 그보다 빨리 찾을 수 있다 | 값 유지. 단순화로 표시 |
+| 동기 스크립트는 앞선 CSS를 기다린다 | V18 | 맞다 | 값 유지 |
+| 폰트 교체 이동은 `swap`을 켤 때만 생긴다 | V21 | **틀렸다.** 두 1차 출처가 FOIT와 FOUT의 CLS 영향이 같다고 적는다 | **모델 수정.** 폰트 이동 0.03을 늘 더한다. 기준 CLS 0.18 → 0.21, 자리 예약 0 → 0.03, 전체 개선 0.03 유지. LCP와 다른 시점 값은 그대로 |
+
+---
+
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 
-설계 5절의 장 내용 중 V1~V13이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
+설계 5절의 장 내용 중 V1~V25가 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
 
 | 장 | 항목 |
 |---|---|
 | 2 | TTFB의 정의와 구성 |
 | 3 | `preconnect`·`dns-prefetch`의 동작 (지원 버전은 BCD로 조회만 했다) |
 | 4 | gzip·Brotli, `Cache-Control`, ETag 재검증 |
-| 5 | 브라우저·렌더러·GPU 프로세스 분담, 점진적 파싱 |
-| 6·7 | CSS의 렌더 차단과 스크립트 실행 차단, FOUC, FOIT·FOUT, `font-display` |
 | 9 | 이벤트 루프, 태스크, 마이크로태스크, 렌더링 기회 |
 | 10 | 강제 동기 레이아웃을 유발하는 속성 |
 | 11 | 이미지 디코딩 메모리, 백그라운드 탭 타이머 제약 |
