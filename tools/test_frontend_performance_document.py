@@ -597,6 +597,163 @@ def test_glossary_has_the_part_4_terms(src, term):
     assert '"%s":' % term in src
 
 
+PART5 = ['imgsize', 'imgformat', 'lcpimage', 'layoutshift']
+
+
+@pytest.mark.parametrize('cid', PART5)
+def test_part_5_chapters_meet_the_chapter_contract(sections, cid):
+    body = sections[cid]
+    assert 'class="term"' in body
+    assert 'class="quiz"' in body
+    assert 'class="devtools"' in body
+    assert '<ol>' in div_body(body, body.index('class="devtools"'))
+    assert body.count('class="oneline"') == 1
+    assert '집필 중' not in body
+
+
+@pytest.mark.parametrize('cid,link', [('imgsize', '#limits'), ('imgformat', '#limits'), ('imgformat', '#cache'),
+                                      ('lcpimage', '#parser'), ('lcpimage', '#mainthread'),
+                                      ('layoutshift', '#pipeline'), ('layoutshift', '#firstpaint')])
+def test_part_5_chapters_link_their_browser_premise(sections, cid, link):
+    head = re.search(r'<p class="prereq">(.*?)</p>', sections[cid], re.S)
+    assert head and 'href="%s"' % link in head.group(1)
+
+
+@pytest.mark.parametrize('cid', PART5)
+def test_part_5_stays_in_the_formal_register(sections, cid):
+    prose = text_of(re.sub(r'<pre\b.*?</pre>', ' ', sections[cid], flags=re.S))
+    slips = re.findall(r'\S*(?:해요|에요|예요|네요|거든요|는데요|고요|세요|군요|죠)[.?!]', prose)
+    assert slips == []
+
+
+@pytest.mark.parametrize('cid', PART5)
+def test_part_5_has_no_end_of_chapter_pointer(sections, cid):
+    body = without_quizzes(sections[cid])
+    tail = text_of(body[body.index('class="oneline"'):])
+    assert '다음 장' not in tail and '다음은' not in tail
+    for later in ('imgformat', 'lcpimage', 'layoutshift', 'spa'):
+        assert 'href="#%s"' % later not in body[body.index('class="oneline"'):]
+
+
+def section_of(src, cid):
+    start = src.index('<section id="%s"' % cid)
+    return src[start:src.index('</section>', start)]
+
+
+def test_no_jxl_or_avif_percentages(src):
+    """V3·V4·V72: 포맷의 지원율과 절감 비율을 백분율로 쓰지 않는다."""
+    assert not re.search(r'\d\s*%', text_of(section_of(src, 'imgformat')))
+    for line in text_of(src[:src.index('<script')]).splitlines():
+        if re.search(r'JPEG XL|AVIF|WebP', line):
+            assert not re.search(r'\d\s*%', line), line
+    assert '지원율' not in src
+
+
+@pytest.mark.parametrize('claim', ['Edge 15', 'Edge는 15', '주요 브라우저 모두 JPEG XL'])
+def test_chapter_17_keeps_the_jpeg_xl_verdict(sections, claim):
+    assert claim not in text_of(sections['imgformat'])
+
+
+def test_chapter_17_states_the_jpeg_xl_scope(sections):
+    prose = text_of(sections['imgformat'])
+    for word in ('155', '158', 'Safari', '17', 'caniuse', '정지 이미지', '점진 표시'):
+        assert word in prose
+
+
+def test_chapter_17_keeps_the_image_cdn_a_concept(sections, src):
+    body = sections['imgformat']
+    prose = text_of(body)
+    assert src.count('Akamai') <= 1
+    for word in ('캐시 키', 'Vary', '품질', '변환', 'Accept'):
+        assert word in prose
+    assert not re.search(r'[?&](?:w|width|imwidth|fm|format|q|quality|auto)=', html.unescape(body))
+
+
+def test_chapter_17_does_not_repeat_the_stale_accept_sentence(sections):
+    assert 'HTML 요청에만' not in text_of(sections['imgformat'])
+
+
+def test_chapter_18_names_the_four_parts(sections):
+    prose = text_of(sections['lcpimage'])
+    for word in ('Time to first byte', 'Resource load delay', 'Resource load duration', 'Element render delay'):
+        assert word in prose
+
+
+def test_chapter_18_separates_discovery_from_priority(sections):
+    prose = text_of(sections['lcpimage'])
+    assert 'fetchpriority' in prose and 'preload' in prose and 'loading="lazy"' in prose
+    assert 'decoding' in prose and '힌트' in prose
+    assert '캐러셀' in prose and '배경 이미지' in prose
+    assert '한두 장' in prose
+
+
+def test_chapter_19_does_not_call_the_font_shift_certain(sections):
+    prose = text_of(sections['layoutshift'])
+    assert '첫 페인트에 맞춰' in prose and '이동이 없' in prose
+    assert 'href="#firstpaint"' in sections['layoutshift']
+
+
+def test_chapter_19_states_the_cls_rules(sections):
+    prose = text_of(sections['layoutshift'])
+    for word in ('영향 비율', '거리 비율', '1초', '5초', 'aspect-ratio', '스켈레톤', 'hadRecentInput'):
+        assert word in prose
+
+
+@pytest.mark.parametrize('cid', PART5)
+def test_part_5_model_numbers_carry_the_label(sections, cid):
+    """모델이 정한 시각을 쓰는 문단은 표시나 #heroSim 링크를 함께 둔다."""
+    offenders = []
+    body = re.sub(r'<div class="demo".*?(?=<h3|<div class="devtools")', ' ', without_quizzes(sections[cid]), flags=re.S)
+    for block in re.findall(r'<(?:p|table)\b.*?</(?:p|table)>', body, flags=re.S):
+        if re.search(r'\b(?:3049|2809|2801|2850|2695|2953|2048)ms', block):
+            if '모델값' not in block and '#heroSim' not in block:
+                offenders.append(text_of(block)[:60])
+    assert offenders == []
+
+
+def test_part_5_says_the_phrase_once_per_chapter_with_numbers(sections):
+    for cid in PART5:
+        body = sections[cid]
+        assert '실측이 아니라 가정으로 계산한 값' in body or 'href="#heroSim"' in body
+
+
+def test_d12_is_a_labelled_model_demo_in_chapter_19(sections):
+    body = sections['layoutshift']
+    tag = re.search(r'<div[^>]*id="shiftDemo"[^>]*>', body)
+    assert tag and 'data-model="1"' in tag.group(0)
+    assert 'class="model-note"' in div_body(body, tag.end())
+
+
+def test_d11_is_not_a_model_demo(sections):
+    tag = re.search(r'<div[^>]*id="srcsetDemo"[^>]*>', sections['imgsize'])
+    assert tag and 'data-model' not in tag.group(0)
+
+
+@pytest.mark.parametrize('cid,labels', [
+    ('imgsize', ['Rendered size', 'Intrinsic size', 'Current source', 'devicePixelRatio', 'Improve image delivery']),
+    ('imgformat', ['Type', 'Headers', 'Vary', 'Accept', 'Improve image delivery']),
+    ('lcpimage', ['LCP breakdown', 'LCP request discovery', 'Priority', 'Resource load delay', 'Element render delay']),
+    ('layoutshift', ['Layout shift regions', 'Layout shifts', 'Layout shift culprits', 'Worst cluster']),
+])
+def test_part_5_devtools_blocks_name_the_labels(sections, cid, labels):
+    block = text_of(div_body(sections[cid], sections[cid].index('class="devtools"')))
+    for label in labels:
+        assert label in block
+
+
+@pytest.mark.parametrize('wrong', ['Layout Shift Regions', 'Layout Shift Culprits', 'Highlight ads', 'LCP by phase',
+                                   'Image delivery의', 'Rendered Size', 'Intrinsic Size'])
+def test_part_5_uses_the_current_ui_strings(sections, wrong):
+    for cid in PART5:
+        assert wrong not in sections[cid]
+
+
+@pytest.mark.parametrize('term', ['DPR', 'CSS 픽셀', 'srcset', 'sizes', '이미지 CDN', '콘텐츠 협상', 'Vary', '캐시 키',
+                                  '세션 윈도우', '스켈레톤', '불안정 요소'])
+def test_glossary_has_the_part_5_terms(src, term):
+    assert '"%s":' % term in src
+
+
 def test_progress_key_is_this_documents(src):
     assert 'feperf:' in src
     assert 'defprog:' not in src

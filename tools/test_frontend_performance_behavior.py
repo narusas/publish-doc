@@ -1995,3 +1995,306 @@ def test_scheduler_yield_has_fallback_text(src):
     assert 'globalThis.scheduler?.yield' in code
     assert 'setTimeout(resolve, 0)' in code
     assert 'Safari' in chapter_text(src, 'jscost')
+
+
+# --- D11 · srcset 선택기 ------------------------------------------------------
+
+CANDS = [{'name': 'a.jpg', 'w': 400}, {'name': 'b.jpg', 'w': 800}, {'name': 'c.jpg', 'w': 1200}]
+
+
+def srcset_pick(page, slot, dpr, candidates=CANDS):
+    return page.evaluate('a => Srcset.pick(a)', {'candidates': candidates, 'slotPx': slot, 'dpr': dpr})
+
+
+def test_srcset_picks_smallest_that_covers(page):
+    r = srcset_pick(page, 400, 2)
+    assert r == {'name': 'b.jpg', 'w': 800, 'neededPx': 800}
+    assert srcset_pick(page, 401, 2)['name'] == 'c.jpg'
+
+
+def test_srcset_ignores_candidate_order(page):
+    assert srcset_pick(page, 400, 2, list(reversed(CANDS)))['name'] == 'b.jpg'
+
+
+def test_srcset_falls_back_to_largest(page):
+    r = srcset_pick(page, 1000, 3)
+    assert r == {'name': 'c.jpg', 'w': 1200, 'neededPx': 3000}
+
+
+def test_srcset_matches_the_web_dev_example(page):
+    """V68: 320 CSS 픽셀 × DPR 3 = 960, 1000w 를 고른다."""
+    cands = [{'name': 'i500', 'w': 500}, {'name': 'i1000', 'w': 1000}, {'name': 'i1500', 'w': 1500}]
+    assert srcset_pick(page, 320, 3, cands)['name'] == 'i1000'
+
+
+@pytest.mark.parametrize('sizes,viewport,slot', [('full', 360, 360), ('half', 1000, 500),
+                                                 ('list', 1000, 400), ('list', 767, 767), ('list', 768, 400)])
+def test_srcset_slot_follows_the_first_matching_size(page, sizes, viewport, slot):
+    assert page.evaluate('a => Srcset.slotPx(a)', {'sizes': sizes, 'viewport': viewport}) == slot
+
+
+def show_d11(pg):
+    pg.evaluate("document.querySelector('#srcsetDemo').scrollIntoView()")
+
+
+def test_d11_changes_with_dpr_and_sizes(browser):
+    pg = browser()
+    show_d11(pg)
+    pg.click('#srcsetDemo [data-sizes="list"]')
+    pg.click('#srcsetDemo [data-dpr="1"]')
+    assert pg.get_attribute('#srcsetOut', 'data-pick') == 'hero-400.jpg'
+    pg.click('#srcsetDemo [data-dpr="2"]')
+    assert pg.get_attribute('#srcsetOut', 'data-pick') == 'hero-800.jpg'
+    pg.click('#srcsetDemo [data-sizes="full"]')
+    assert pg.get_attribute('#srcsetOut', 'data-needed') != '800'
+    assert pg.errors == []
+
+
+def test_d11_slider_moves_the_viewport(browser):
+    pg = browser()
+    show_d11(pg)
+    pg.click('#srcsetDemo [data-sizes="full"]')
+    pg.click('#srcsetDemo [data-dpr="1"]')
+    pg.evaluate("""() => { const r = document.querySelector('#srcsetView');
+        r.value = 500; r.dispatchEvent(new Event('input', {bubbles: true})); }""")
+    assert pg.get_attribute('#srcsetOut', 'data-needed') == '500'
+    assert pg.get_attribute('#srcsetOut', 'data-pick') == 'hero-800.jpg'
+
+
+def test_d11_says_real_browsers_can_differ(src):
+    start = src.index('id="srcsetDemo"')
+    assert '실제 브라우저의 결과는 다를 수 있습니다' in src[start:src.index('</section>', start)]
+
+
+def test_d11_shows_the_decoded_size_from_the_four_byte_rule(browser):
+    pg = browser()
+    show_d11(pg)
+    pg.click('#srcsetDemo [data-sizes="list"]')
+    pg.click('#srcsetDemo [data-dpr="2"]')
+    text = pg.locator('#srcsetOut').inner_text()
+    assert '800×600' in text and '1.9MB' in text
+
+
+def test_d11_fits_a_phone(browser):
+    pg = browser(width=360, height=740)
+    show_d11(pg)
+    over = pg.evaluate("""() => [...document.querySelectorAll('#srcsetDemo, #srcsetDemo *')]
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+        .map(el => el.tagName + '.' + el.className)""")
+    assert over == []
+
+
+# --- CLS 계산 -----------------------------------------------------------------
+
+def shift_score(page, impact, distance):
+    return page.evaluate('a => Cls.shiftScore(a)', {'impact': impact, 'distance': distance})
+
+
+def session(page, shifts):
+    return page.evaluate('s => Cls.session(s)', [{'t': t, 'score': v} for t, v in shifts])
+
+
+def test_shift_score_is_impact_times_distance(page):
+    assert shift_score(page, 0.75, 0.25) == pytest.approx(0.1875)
+    assert shift_score(page, 0.5, 0.14) == pytest.approx(0.07)
+
+
+def test_cls_window_splits_after_one_second_gap(page):
+    assert session(page, [(0, 0.1), (999, 0.1)]) == pytest.approx(0.2)
+    assert session(page, [(0, 0.1), (1000, 0.1)]) == pytest.approx(0.1)
+
+
+def test_cls_window_caps_at_five_seconds(page):
+    shifts = [(t, 0.1) for t in range(0, 7200, 900)]            # 0, 900, ... 6300
+    assert session(page, shifts) == pytest.approx(0.6)          # 0~4500 이 여섯 개, 뒤가 둘
+    assert session(page, [(0, 0.1), (900, 0.1), (1800, 0.1), (2700, 0.1), (3600, 0.1), (4500, 0.1),
+                          (4999, 0.1)]) == pytest.approx(0.7)
+    assert session(page, [(0, 0.1), (900, 0.1), (1800, 0.1), (2700, 0.1), (3600, 0.1), (4500, 0.1),
+                          (5000, 0.1)]) == pytest.approx(0.6)
+
+
+def test_cls_takes_largest_window(page):
+    assert session(page, [(0, 0.05), (2000, 0.1), (2500, 0.1), (9000, 0.15)]) == pytest.approx(0.2)
+
+
+def test_cls_session_sorts_and_handles_nothing(page):
+    assert session(page, []) == 0
+    assert session(page, [(500, 0.1), (0, 0.1)]) == pytest.approx(0.2)
+
+
+def shifts_of(page, **opts):
+    return page.evaluate('o => Cls.shifts(o)', opts)
+
+
+def test_d12_geometry_reproduces_the_load_model_shifts(page):
+    """영향 × 거리가 LoadModel 의 값과 어긋나면 두 시뮬레이터가 다른 말을 한다."""
+    expected = page.evaluate('LoadModel.SHIFT')
+    got = {s['id']: s['score'] for s in shifts_of(page, reserved=False, deferred=False)}
+    assert got.keys() == expected.keys()
+    for key, value in expected.items():
+        assert got[key] == pytest.approx(value)
+
+
+def test_d12_base_session_equals_the_model_cls(page):
+    shifts = shifts_of(page, reserved=False, deferred=False)
+    assert page.evaluate('s => Cls.session(s)', shifts) == pytest.approx(model(page, [])['cls'])
+    assert page.evaluate('s => Cls.windows(s).length', shifts) == 1
+
+
+def test_d12_reserved_session_equals_the_model_cls(page):
+    shifts = shifts_of(page, reserved=True, deferred=False)
+    assert [s['id'] for s in shifts] == ['font']
+    assert page.evaluate('s => Cls.session(s)', shifts) == pytest.approx(model(page, ['reserveSlots'])['cls'])
+
+
+def test_d12_font_shift_is_never_before_the_first_paint(page):
+    for deferred, fixes in ((False, []), (True, ['deferThirdParty'])):
+        font = next(s for s in shifts_of(page, reserved=False, deferred=deferred) if s['id'] == 'font')
+        assert font['t'] >= model(page, fixes)['marks']['fcp']
+
+
+def test_d12_times_are_the_load_model_output(page):
+    r = model(page, [])
+    by_id = {s['id']: s['t'] for s in shifts_of(page, reserved=False, deferred=False)}
+    assert by_id['banner'] == span_of(r, 'banner')['end']
+    assert by_id['images'] == span_of(r, 'thumbs')['end']
+
+
+def test_d12_deferred_banner_splits_the_window(page):
+    """V80: 이동을 벌리면 윈도우가 갈라진다. D1 의 단순 합은 그대로다."""
+    shifts = shifts_of(page, reserved=False, deferred=True)
+    assert page.evaluate('s => Cls.windows(s).length', shifts) == 2
+    assert page.evaluate('s => Cls.session(s)', shifts) == pytest.approx(0.12)
+    assert model(page, ['deferThirdParty'])['cls'] == 0.21
+
+
+def show_d12(pg):
+    pg.evaluate("document.querySelector('#shiftDemo').scrollIntoView()")
+
+
+def test_d12_steps_through_the_shifts_without_growing(browser):
+    pg = browser(reduced_motion=True)
+    show_d12(pg)
+    before = pg.evaluate("document.querySelector('#shiftDemo').getBoundingClientRect().height")
+    for _ in range(3):
+        pg.click('#shiftNext')
+    assert pg.evaluate("document.querySelector('#shiftDemo').getBoundingClientRect().height") == before
+    assert 'img' in pg.get_attribute('#shiftView', 'data-s')
+    assert 'banner' in pg.get_attribute('#shiftView', 'data-s')
+    assert pg.errors == []
+
+
+def test_d12_reserved_view_keeps_the_button_in_place(browser):
+    pg = browser(reduced_motion=True)
+    show_d12(pg)
+    pg.click('#shiftReserve')
+    top = lambda: pg.evaluate("document.querySelector('.ls-cta').getBoundingClientRect().top")
+    first = top()
+    assert pg.is_disabled('#shiftNext') is False
+    pg.click('#shiftNext')
+    assert top() != first       # 남는 것은 폰트 교체 이동이다
+    assert '0.03' in pg.locator('#shiftTotal').inner_text()
+
+
+def test_d12_shows_both_the_session_value_and_the_plain_sum(browser):
+    pg = browser()
+    show_d12(pg)
+    text = pg.locator('#shiftTotal').inner_text()
+    assert '0.21' in text
+    pg.click('#shiftDefer')
+    text = pg.locator('#shiftTotal').inner_text()
+    assert '0.12' in text and '0.21' in text
+
+
+def test_d12_note_stays_visible_and_folds_assumptions(browser):
+    pg = browser()
+    show_d12(pg)
+    note = pg.locator('#shiftDemo .model-note')
+    assert '실측이 아니라 가정으로 계산한 값' in note.inner_text()
+    assert pg.locator('#shiftDemo .model-note details').count() == 1
+    assert pg.locator('#shiftDemo .model-note details[open]').count() == 0
+
+
+def test_d12_hides_play_with_reduced_motion(browser):
+    pg = browser(reduced_motion=True)
+    show_d12(pg)
+    assert not pg.locator('#shiftPlay').is_visible()
+
+
+def test_d12_stops_offscreen(browser):
+    pg = browser()
+    show_d12(pg)
+    pg.click('#shiftPlay')
+    assert pg.get_attribute('#shiftDemo', 'data-running') == 'true'
+    pg.evaluate("window.scrollTo(0, 0)")
+    pg.wait_for_function("document.querySelector('#shiftDemo').dataset.running === 'false'")
+
+
+def test_d12_fits_a_phone(browser):
+    pg = browser(width=360, height=740)
+    show_d12(pg)
+    over = pg.evaluate("""() => [...document.querySelectorAll('#shiftDemo, #shiftDemo *')]
+        .filter(el => el.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+        .map(el => el.tagName + '.' + el.className)""")
+    assert over == []
+
+
+# --- 16~19장의 수치는 모델 출력이다 -------------------------------------------
+
+def test_chapter_16_numbers_are_the_model_output(page, src):
+    text = chapter_text(src, 'imgsize')
+    assert '%dms' % model(page, [])['marks']['lcp'] in text
+    assert '%dms' % model(page, ['responsiveImg'])['marks']['lcp'] in text
+    assert '%dms' % model(page, ['deferThirdParty'])['marks']['lcp'] in text
+    line = next(t for t in model(page, ['responsiveImg'])['tradeOffs'] if t.startswith('이미지'))
+    assert re.search(r'\d+KB', line).group(0) in text
+
+
+def test_chapter_17_numbers_are_the_model_output(page, src):
+    text = chapter_text(src, 'imgformat')
+    for fixes in (['modernFormat'], ['responsiveImg', 'modernFormat']):
+        r = model(page, fixes)
+        assert '%dms' % r['marks']['lcp'] in text
+        line = next(t for t in r['tradeOffs'] if t.startswith('이미지'))
+        assert re.search(r'\d+KB', line).group(0) in text
+
+
+def lcp_parts(result):
+    image = span_of(result, 'lcpImage')
+    ttfb, lcp = result['marks']['ttfb'], result['marks']['lcp']
+    return [ttfb, image['start'] - ttfb, image['end'] - image['start'], lcp - image['end']]
+
+
+@pytest.mark.parametrize('fixes', [[], ['responsiveImg', 'modernFormat'], ['noLazyLcp'],
+                                   ['noLazyLcp', 'responsiveImg', 'modernFormat']])
+def test_chapter_18_breakdown_adds_up_to_the_model_lcp(page, src, fixes):
+    r = model(page, fixes)
+    parts = lcp_parts(r)
+    assert sum(parts) == r['marks']['lcp']
+    text = chapter_text(src, 'lcpimage')
+    for value in parts + [r['marks']['lcp']]:
+        assert '%dms' % value in text
+
+
+def test_chapter_18_smaller_image_moves_time_into_render_delay(page):
+    """V74: 한 구간을 줄여도 다른 구간으로 옮겨 갈 뿐일 수 있다."""
+    a = model(page, ['noLazyLcp'])
+    b = model(page, ['noLazyLcp', 'responsiveImg', 'modernFormat'])
+    assert a['marks']['lcp'] == b['marks']['lcp']
+    assert lcp_parts(b)[2] < lcp_parts(a)[2] and lcp_parts(b)[3] > lcp_parts(a)[3]
+
+
+def test_chapter_18_priority_numbers_are_the_model_output(page, src):
+    text = chapter_text(src, 'lcpimage')
+    assert '%dms' % model(page, ['lcpPriority'])['marks']['lcp'] in text
+    assert model(page, ['noLazyLcp', 'lcpPriority'])['marks'] == model(page, ['noLazyLcp'])['marks']
+
+
+def test_chapter_19_numbers_are_the_model_output(page, src):
+    text = chapter_text(src, 'layoutshift')
+    assert '%.2f' % model(page, [])['cls'] in text
+    assert '%.2f' % model(page, ['reserveSlots'])['cls'] in text
+    for s in shifts_of(page, reserved=False, deferred=False):
+        assert '%dms' % s['t'] in text
+    assert '0.12' in text and '0.1875' in text
+

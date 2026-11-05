@@ -9,6 +9,7 @@
 추가 항목: V26~V38 (8~11장 집필 때 추가, 2026-11-05, 확인됨 12, 수정됨 1 (V29)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
 추가 항목: V39~V50 (2~4장 집필 때 추가, 2026-11-05, 전부 확인됨). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
 추가 항목: V51~V67 (12~15장 집필 때 추가, 2026-11-05, 확인됨 15, 수정됨 2 (V53, V58)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다. 동작과 화면 표시 일부는 Chromium 156에서 직접 확인했다.
+추가 항목: V68~V81 (16~19장 집필 때 추가, 2026-11-05, 확인됨 12, 수정됨 2 (V71, V75)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다. 동작과 화면 표시 일부는 Chromium 156에서 직접 확인했다.
 
 ## 읽는 법
 
@@ -3050,6 +3051,551 @@ web.dev는 `setTimeout` 중첩의 최소 지연을 5ms로 적고, 11장(V36)은 
 
 ---
 
+## V68 · `srcset`·`sizes`·DPR의 선택 규칙 — **확인됨**
+
+**표준**: [HTML Standard: Images](https://html.spec.whatwg.org/multipage/images.html) (2026-11-05 내려받음)
+
+> "In an implementation-defined manner, choose one image source from sourceSet."
+
+> "It can then choose any of the given resources depending on the user's screen's pixel density, zoom level, and possibly other factors such as the user's network conditions."
+
+> "In new user agents, the src attribute is ignored when the srcset attribute uses w descriptors."
+
+> "replace the width descriptor with a pixel density descriptor with a value of the width descriptor value divided by source size"
+
+> "The zoom level and the screen pixel density (the previous point) can both affect the number of physical screen pixels per CSS pixel."
+
+`sizes` 파싱은 조건이 맞는 첫 항목의 크기를 돌려주고, 없으면 "Return 100vw."로 끝난다.
+
+**DPR**: [Window.devicePixelRatio](https://developer.mozilla.org/en-US/docs/Web/API/Window/devicePixelRatio) (2026-08-21)
+
+> "returns the ratio of the resolution in physical pixels to the resolution in CSS pixels for the current display device."
+
+> "Page zooming affects the value of devicePixelRatio."
+
+**`sizes`**: [img](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img) (2026-09-11), [Responsive images](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images) (2025-11-06)
+
+> "If the sizes attribute is not provided, it has a default value of 100vw (the viewport width)."
+
+> "The browser ignores everything after the first matching condition, so be careful how you order the media conditions."
+
+> "However, you cannot use a percentage as the slot width."
+
+> "When the browser starts to load a page, it starts to download (preload) any images before the main parser has started to load and interpret the page's CSS and JavaScript."
+
+> "For Chrome, you may also want to disable cache to prevent it from picking already downloaded images."
+
+**예**: [Image performance](https://web.dev/learn/performance/image-performance) (2023-11-01)
+
+> "the image is displayed at 320 CSS pixels x 3 DPR = 960 device pixels."
+
+MDN 튜토리얼의 "the first image that is bigger than the chosen slot size"는 DPR을 뺀 단순한 설명이고, 표준의 규칙이 아니다.
+
+**직접 확인 (Chromium 156.0.8078.4, 헤드리스, 2026-11-05)**: `currentSrc`를 읽었다. 캐시는 `no-store`다.
+
+| 후보 (`sizes`) | 조건 | 고른 후보 |
+|---|---|---|
+| 400w, 750w, 1200w (`400px`) | DPR 1 | 400w |
+| 같음 | DPR 1.5 | 750w |
+| 같음 | DPR 2 | 1200w (750w는 필요한 800px에 모자란다) |
+| 400w, 800w, 1200w (`400px`) | DPR 2 | 800w |
+| 같음 | DPR 3 | 1200w |
+| 400w, 700w, 1600w (`100vw`) | 폭 360, DPR 2 | 1600w |
+| 300w, 500w (`400px`) | DPR 2 | 500w (덮는 후보가 없어 가장 큰 후보) |
+
+이 조합에서는 "필요한 폭을 덮는 후보 중 가장 작은 것, 없으면 가장 큰 것"과 일치했다. 이 일치는 관찰이지 보장이 아니다.
+
+**본문 범위**
+
+- 필요한 이미지 폭은 슬롯의 CSS 폭 × DPR로 계산한다. 예: 400 × 2 = 800.
+- DPR은 물리 픽셀과 CSS 픽셀의 비율이고, 페이지 확대에 따라 바뀐다.
+- `w` 서술자는 이미지의 폭이고, 브라우저는 그 값을 `sizes`로 나눠 밀도를 얻는다. `w`를 쓰면 `src`는 후보가 아니다. `src`는 옛 브라우저를 위한 값이다.
+- `sizes`는 조건이 맞는 첫 항목을 쓴다. 없으면 100vw로 본다. 퍼센트는 쓸 수 없다.
+- 브라우저는 CSS를 읽기 전에 이미지를 받기 시작하므로 슬롯 폭을 HTML로 알려 주는 것이다. (읽은 결론: `sizes`가 실제 슬롯과 다르면 그 값대로 고른다. "그럴 수 있다"로 쓴다.)
+- 후보를 고르는 방법은 표준이 구현에 맡겼고 네트워크 상태 같은 다른 요인을 볼 수 있다. D11의 규칙은 단순화다.
+- Chromium 156에서 위 조합을 돌린 결과는 D11과 같았다. 조건을 함께 쓴다.
+
+**쓰지 않는다**: 브라우저가 언제나 덮는 후보를 고른다는 문장. 캐시된 큰 후보를 어떻게 쓰는지의 규칙. `sizes="auto"`의 지원 버전.
+
+---
+
+## V69 · `picture`의 선택과 폴백 — **확인됨**
+
+[HTML Standard: Images](https://html.spec.whatwg.org/multipage/images.html)
+
+> "In this example, the user agent will choose the first source that has a type attribute with a supported MIME type."
+
+> "The user agent will choose the first source element for which the media query in the media attribute matches, and then choose an appropriate URL from its srcset attribute."
+
+[picture](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/picture) (2026-10-01)
+
+> "If the user agent does not support the given type, the <source> element is skipped."
+
+> "It provides a fallback in case none of the offered <source> elements are able to provide a usable image."
+
+[Image performance](https://web.dev/learn/performance/image-performance) (2023-11-01)
+
+> "On the other hand, if there are many variations, each variant requires another cache entry."
+
+> "Apart from this, the size of your HTML document grows with each variation."
+
+**본문 범위**
+
+- `source`는 적힌 순서대로 보고, 지원하는 `type`이나 맞는 `media`의 첫 항목을 쓴다. 맞는 것이 없으면 `img`가 쓰인다. 그래서 `img`는 빼면 안 된다(MDN은 폴백이라 적고, `picture` 안의 `img`는 표준의 내용 모델이다).
+- 후보를 늘리면 HTML이 커지고 캐시 항목도 늘어난다.
+
+---
+
+## V70 · 픽셀 수와 파일 크기 — **확인됨**
+
+[Responsive images](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images) (2025-11-06)
+
+> "The 800px picture is 128KB on disk, whereas the 480px version is only 63KB"
+
+> "The 640px image is 93KB, whereas the 320px image is only 39KB."
+
+[Improve image delivery](https://developer.chrome.com/docs/performance/insights/image-delivery) (2025-10-08)
+
+> "Ideally, your page should never serve images that are larger than the version that's rendered on the user's screen."
+
+**본문 범위**
+
+- 폭이 두 배면 픽셀은 네 배다. 산수다.
+- MDN 예의 같은 사진은 320px에서 640px로 폭이 두 배일 때 39KB에서 93KB였다. 파일 크기는 픽셀 수에 비례한다고 쓰지 않는다. 한 사진의 예로 쓴다.
+- 디코딩 메모리는 V33의 계산을 쓴다. 1600×1200은 7,680,000바이트, 약 7.7MB. 800×600은 1,920,000바이트, 약 1.9MB.
+
+**쓰지 않는다**: 폭을 줄일 때의 일반적인 절감 비율.
+
+---
+
+## V71 · `Accept` 협상, `Vary`, 캐시 키 — **수정됨**
+
+단서의 "`Accept`를 보고 포맷을 고른다"는 맞지만, web.dev의 한 문장은 현행 브라우저와 어긋난다. 아래 충돌을 본다.
+
+[RFC 9111 HTTP Caching](https://www.rfc-editor.org/rfc/rfc9111.txt) (2022)
+
+> "The "cache key" is the information a cache uses to choose a response and is composed from, at a minimum, the request method and target URI used to retrieve the stored response"
+
+> "Caches differentiate these responses by incorporating some of the original request's header fields into the cache key as well, using information in the Vary response header field"
+
+> "the cache MUST NOT use that stored response without revalidation unless all the presented request header fields nominated by that Vary field value match those fields in the original request"
+
+> "A stored response with a Vary header field value containing a member "*" always fails to match."
+
+[RFC 9110 HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.txt) (2022)
+
+> "In other words, Vary expands the cache key required to match a new request to the stored cache entry."
+
+> "An origin server SHOULD generate a Vary header field on a cacheable response when it wishes that response to be selectively reused for subsequent requests."
+
+> "A user agent cannot rely on proactive negotiation preferences being consistently honored"
+
+[Content delivery networks](https://web.dev/articles/content-delivery-networks) (2023-12-05)
+
+> "The Vary response header informs caches that the server response corresponding to a particular URL can vary depending on the headers set on the request"
+
+> "Although the Vary header can be a useful tool, inappropriate usage hurts CHR."
+
+같은 글은 헤더를 정규화하지 않으면 `Accept-Language: en-US`와 `en-US,en;q=0.9`가 두 항목이 된다고 적는다.
+
+[Image performance](https://web.dev/learn/performance/image-performance) (2023-11-01)
+
+> "If you choose to serve resources based on the value of this header, specify it in an additional Vary response header so that shared caches (such as content delivery networks (CDNs)) can account for different responses for the same URL."
+
+**출처 충돌**: 같은 글은 "The Accept request header usually only communicates what image types are supported in requests for HTML resources."라고 적는다. MDN의 [기본 Accept 값 목록](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Content_negotiation/List_of_default_Accept_values)(2026-10-08)은 이미지 요청의 값으로 `image/avif,image/jxl,image/webp,…`(Firefox), `image/avif,image/webp,image/apng,image/*,*/*;q=0.8`(Chrome·Edge)을 적는다. 그리고 Chromium 156의 `<img>` 요청을 서버에서 받아 보니 `image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8`이었다. 이미지 요청에도 온다. web.dev의 문장은 쓰지 않는다.
+
+위 값의 `image/jxl`은 Chromium 156의 관찰이고 V3의 "쓰지 않는다"를 뒤집지 않는다. 안정판 Chrome의 값을 확인한 것이 아니므로 본문에는 Chrome이 JPEG XL을 `Accept`로 알린다고 쓰지 않는다.
+
+**읽은 결론**
+
+- 브라우저마다 `Accept` 문자열이 달라서, `Vary: Accept`를 그대로 두면 포맷 수가 아니라 문자열 수만큼 캐시 항목이 갈릴 수 있다. RFC 9111은 값 비교를 말하고, web.dev는 `Accept-Language`의 같은 문제를 적는다. 본문은 "갈릴 수 있습니다"로 쓴다.
+- `Vary`를 빼면 앞선 브라우저가 받은 포맷을 다른 브라우저가 받을 수 있다. RFC의 "MUST NOT"의 뒤집음이다.
+
+**본문 범위**
+
+- 캐시 키의 최소는 메서드와 URI다. `Vary`는 거기에 요청 헤더를 더한다.
+- `Accept`로 포맷을 고르면 같은 URL에 다른 응답이 생기므로 `Vary: Accept`를 보낸다.
+- `Vary: *`는 어떤 요청과도 맞지 않는다.
+- `Vary`를 잘못 쓰면 캐시 적중률이 내려가고, 헤더를 정규화하면 도움이 된다.
+- 브라우저의 `Accept`는 이미지 요청에도 포맷을 담는다. 서버가 그대로 따를 의무는 없다.
+
+**쓰지 않는다**: 특정 CDN의 `Vary` 지원 범위. 2023년 글의 "not widely supported by CDNs"는 제품별 현황을 확인하지 않았다. Chrome이 `image/jxl`을 보낸다는 문장.
+
+---
+
+## V72 · 이미지 포맷의 성질 — **확인됨**
+
+[Image file type and format guide](https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types) (2026-10-08)
+
+> "Good choice for lossy compression of still images (currently the most popular)."
+
+> "For raster images, prefer WebP or AVIF, which generally provide better compression than PNG, JPEG, and GIF."
+
+> "You should also consider JPEG XL for large, high-resolution raster images."
+
+> "It supports lossy and lossless compression, progressive decoding, high bit depths, wide color gamuts, high dynamic range (HDR), transparency, and animation."
+
+> "JPEG XL can also losslessly transcode existing JPEG images, allowing the original JPEG file to be reconstructed."
+
+> "When using JPEG XL, provide an alternative format such as AVIF, WebP, or JPEG with the <picture> element."
+
+[Image performance](https://web.dev/learn/performance/image-performance) (2023-11-01)
+
+> "WebP also supports alpha channel transparency even when using lossy compression—a feature the JPEG codec doesn't offer."
+
+> "Lossy compression can be applied to JPEG, WebP, and AVIF images."
+
+> "images which contain high-contrast colored text atop a flat color are prone to artifacts"
+
+> "Different images can give different results"
+
+**본문 범위**
+
+| 포맷 | 쓸 수 있는 문장 |
+|---|---|
+| JPEG | 손실 압축 사진에 널리 쓴다. 투명을 지원하지 않는다 |
+| WebP | 손실·무손실, 손실에서도 알파 지원. 현행 주요 브라우저 지원(V4) |
+| AVIF | 손실·무손실, 알파, 애니메이션. 점진 표시 안 됨(V4). 현행 주요 브라우저 지원(V4) |
+| JPEG XL | 손실·무손실, 점진 디코딩, 투명, 애니메이션. 기존 JPEG를 무손실로 바꿀 수 있다. 지원은 V3의 문장만 |
+
+- 손실 압축은 평평한 색 위의 고대비 글자에 잡티가 생기기 쉽다. 그래서 압축 결과를 눈으로 확인한다.
+- WebP·AVIF는 대체로 PNG·JPEG·GIF보다 압축이 좋다고 MDN이 적는다. 숫자는 쓰지 않는다.
+
+**쓰지 않는다**: 같은 가이드의 "around 50%", "median 50% vs. 30%", web.dev 이미지 CDN 글의 "40–80%". 포맷 간 우열의 수치. JPEG XL의 Edge 버전(V3).
+
+---
+
+## V73 · 이미지 CDN의 개념 — **확인됨**
+
+[Use image CDNs to optimize images](https://web.dev/articles/image-cdns) (2019-08-14)
+
+> "Image CDNs specialize in transforming, optimizing, and delivering images."
+
+> "For images loaded from an image CDN, an image URL indicates not only which image to load, but also parameters like size, format, and quality."
+
+> "Image CDNs are different from build-time image optimization scripts in that they create new versions of images as they're needed."
+
+> "For web performance, the most important image transformations are size, pixel density, format, and compression."
+
+> "Images served from CDNs can come from a cross-origin server, which can increase your site's connection setup time."
+
+같은 글은 자동 판단의 재료로 Client Hints, `Save-Data`, `User-Agent`, Network Information API를 든다.
+
+[Optimize LCP](https://web.dev/articles/optimize-lcp) (2025-03-31)
+
+> "While preconnecting to the origin can mitigate some of this cost, the best option is to serve images from the same origin as your HTML document."
+
+[Image performance](https://web.dev/learn/performance/image-performance) (2023-11-01)
+
+> "Server costs can increase and may degrade performance if the variant's cache entry has expired, and the image needs to be fetched again from the origin server."
+
+[Content delivery networks](https://web.dev/articles/content-delivery-networks) (2023-12-05)
+
+> "Cache hit ratio is defined as the number of cache hits divided by the number of total requests during a given time interval."
+
+**읽은 결론**: 변환본을 필요할 때 만든다면 캐시에 없는 첫 요청은 원본 가져오기와 변환을 기다릴 수 있다. 그 시간은 제품과 설정에 달렸고, 첫 요청에 어떤 응답을 주는지도 제품마다 다를 수 있다. 수치와 제품 동작은 확인하지 않았다. 본문은 "기다릴 수 있습니다"로 쓴다.
+
+**본문 범위**
+
+- 이미지 CDN은 원본에서 크기·밀도·포맷·압축이 다른 변환본을 만들어 내주는 서비스다. 변환본은 URL이나 요청 신호로 정해진다.
+- 빌드 때 미리 만들지 않고 필요할 때 만든다.
+- 변환본 하나가 캐시 항목 하나다. 변환 조합이 늘면 항목이 늘고 적중률이 내려갈 수 있다(V69, V71).
+- 다른 출처에 두면 연결 비용이 있다. preconnect로 일부 줄일 수 있고, 같은 출처로 프록시하는 쪽이 낫다고 web.dev가 적는다.
+
+**쓰지 않는다**: 제품의 설정과 URL 문법. web.dev의 "40–80%". 품질 숫자의 권장값.
+
+Akamai는 설계가 허용한 예시 이름이다. 제품 페이지는 내려받기가 막혔고(403, 2026-11-05) 제품의 동작은 확인하지 않았다. 본문은 이름을 한 번만 쓰고 동작을 말하지 않는다.
+
+---
+
+## V74 · LCP의 네 구간 — **확인됨**
+
+[Optimize LCP](https://web.dev/articles/optimize-lcp) (2025-03-31)
+
+> "Every single page can have its LCP value broken down into these four subparts. There is no overlap or gap between them."
+
+> "The time between TTFB and when the browser starts loading the LCP resource."
+
+> "The time between when the LCP resource finishes loading and the LCP element rendering fully."
+
+> "In some cases, an optimization applied to one part won't improve LCP, it will just shift the time saved to another part."
+
+> "Of the four subparts, two have the word "delay" in their names. That is a clue that you want to get these times as close to zero as possible."
+
+> "A good rule of thumb is that your LCP resource should start loading at the same time as the first resource loaded by that page."
+
+> "Our research shows that the load duration portion of LCP tends not to be a significant bottleneck for most sites."
+
+> "All browsers today render images on the main thread, which means anything that blocks the main thread can also lead to unnecessary element render delay."
+
+같은 글은 렌더 지연의 원인으로 스타일시트나 동기 스크립트의 차단, 요소가 아직 DOM에 없는 경우, A/B 테스트 코드가 가리는 경우, 긴 태스크를 든다.
+
+**본문 범위**
+
+- 네 구간과 정의. 겹침도 틈도 없이 LCP로 합쳐진다.
+- 한 구간을 줄여도 시간이 다른 구간으로 옮겨 가기만 할 수 있다.
+- 지연이라는 이름의 두 구간은 0에 가깝게 하는 것이 목표다.
+- 첫 리소스와 같은 때 LCP 리소스가 출발하는 것이 기준이다.
+- web.dev의 표(~40%, <10%)는 쓰지 않아도 된다. 쓸 때는 "지침"이라고 적는다. 이 문서는 쓰지 않는다.
+
+---
+
+## V75 · 발견과 우선순위 보충 (V2), CSS 배경 이미지 — **수정됨**
+
+[Fetch Priority](https://web.dev/articles/fetch-priority) (2023-11-14)
+
+> "Images inside the viewport typically start at a Low priority. After the layout is complete, Chrome discovers that they're in the viewport and boosts their priority."
+
+> "Preload lets the browser discover a resource early, but it still fetches the resource with the default priority."
+
+[Optimize LCP](https://web.dev/articles/optimize-lcp) (2025-03-31)
+
+> "The LCP element requires a CSS background image, but that image is preloaded using <link rel="preload"> in the HTML markup (or using a Link header)."
+
+> "In cases where the resource is only referenced from an external CSS or JavaScript file, the LCP resource should be preloaded with a high fetch priority"
+
+> "Using lazy loading means that the resource won't be loaded until after layout confirms the image is in the viewport and so may begin loading later than it otherwise would."
+
+> "Even without lazy loading, images are not initially loaded with the highest priority by browsers as they are not render-blocking resources."
+
+[Preload responsive images](https://web.dev/articles/preload-responsive-images) (2026-07-10)과 [link](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/link)
+
+> "For rel="preload" and as="image" only, the imagesrcset attribute has similar syntax and semantics as the srcset attribute"
+
+> "This initiates a request using the same resource selection logic that srcset and sizes use."
+
+> "However, unlike <picture> it won't stop at the first supported type."
+
+> "For images this is low by default so the browser can prioritise render-blocking content over images."
+
+`image-set()`은 CSS 안의 해상도 후보다.
+
+> "The image-set() CSS functional notation is a method of letting the browser pick the most appropriate CSS image from a given set, primarily for high pixel density screens."
+> — [image-set()](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/image/image-set)
+
+**직접 확인 (Chromium 156, CDP `initialPriority`와 `resourceChangedPriority`)**
+
+| 리소스 | 처음 | 레이아웃 뒤 |
+|---|---|---|
+| 첫 화면 `<img>` | Medium | High |
+| `fetchpriority="high"` | High | 그대로 |
+| `fetchpriority="low"` | Low | 그대로 |
+| `loading="lazy"` | Low | 레이아웃 뒤에 요청 |
+| `preload as=image` | Low | 그대로 |
+| 같은 preload에 `fetchpriority="high"` | High | 그대로 |
+| 첫 화면의 CSS 배경 | Low | High |
+
+web.dev의 "typically start at a Low"와 달리 이 빌드의 첫 `<img>`는 Medium으로 시작했다. 올라가는 방향은 같다. 수치가 아니라 "처음에는 높지 않고 레이아웃 뒤에 오른다"로 쓴다.
+
+**본문 범위**
+
+- 이미지는 대개 낮은 쪽에서 시작하고, 레이아웃으로 뷰포트 안임이 드러나면 올라간다. Chromium 156에서 관찰한 값은 위 표다.
+- `preload`만 쓰면 기본 우선순위다. 위 표에서 Low다. 그래서 `fetchpriority="high"`를 함께 쓴다.
+- CSS 배경 이미지는 스타일시트를 받고 나서 발견된다. LCP라면 preload한다.
+- 반응형 이미지의 preload에는 `imagesrcset`·`imagesizes`가 있다.
+- `imagesrcset`은 `srcset`과 같은 선택 규칙을 쓴다. (읽은 결론: 값이 `img`와 어긋나면 쓰지 않을 파일을 먼저 받을 수 있다. "있습니다"로 쓴다.)
+- 포맷별 preload를 여러 줄 쓰면 지원하는 형식을 전부 받는다.
+
+**쓰지 않는다**: 우선순위가 절대적이라는 문장. web.dev의 힌트 표현대로 "높여 달라는 힌트"로 쓴다.
+
+---
+
+## V76 · 캐러셀의 숨은 슬라이드와 LCP 후보 — **확인됨**
+
+[Best practices for carousels](https://web.dev/articles/carousel-best-practices) (2021-01-26)
+
+> "Using JavaScript to initiate the loading of carousel content is probably the single biggest performance mistake to avoid when using carousels."
+
+> "Thus, any slide in an autoplaying carousel has the potential to be the final LCP element—whereas in a static carousel only the first slide would be a potential LCP candidate."
+
+> "New candidates for the LCP element are no longer considered once the user interacts (taps, scrolls, or keypresses) with the page."
+
+[Optimize LCP](https://web.dev/articles/optimize-lcp) (2025-03-31)
+
+> "You can also lower the priority of images that might be early in the document response but aren't visible due to styling, such as images in carousel slides that aren't visible at startup"
+
+[Largest Contentful Paint](https://web.dev/articles/lcp) (2025-09-04)
+
+> "Elements with an opacity of 0, that are invisible to the user"
+
+> "This means images that are initially rendered off-screen and then transition on-screen may not be reported."
+
+> "For image elements that have been resized from their intrinsic size, the size that gets reported is either the visible size or the intrinsic size, whichever is smaller."
+
+**직접 확인 (Chromium 156)**: `display: none` 부모 안의 일반 `<img>`는 요청이 나갔다. 같은 곳의 `loading="lazy"` 이미지와 `display: none` 요소의 CSS 배경은 요청이 없었다.
+
+**본문 범위**
+
+- 캐러셀의 첫 슬라이드는 HTML에 있는 평범한 `<img>`로 둔다. JS로 만들지 않는다.
+- 숨은 슬라이드의 이미지는 `fetchpriority="low"`로 낮출 수 있다.
+- `display: none`으로 숨겨도 일반 `<img>`는 요청될 수 있다. Chromium 156에서 그랬다. `loading="lazy"`는 그때 요청되지 않았다. (읽은 결론: 숨은 슬라이드에 lazy를 쓰면 슬라이드가 보일 때 요청되므로 그 슬라이드가 늦게 나올 수 있다. 완화해서 쓴다.)
+- 자동 재생 캐러셀은 사용자가 입력하기 전까지 어느 슬라이드든 LCP가 될 수 있다(2021년 글).
+- `opacity: 0`인 요소는 LCP 후보가 아니다.
+
+---
+
+## V77 · `decoding` — **확인됨**
+
+[HTML Standard: Images](https://html.spec.whatwg.org/multipage/images.html)
+
+> "Image decoding is said to be synchronous if it prevents presentation of other content until it is finished."
+
+> "Indicates no preference in decoding mode (the default)."
+
+[img](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/img) (2026-09-11)
+
+> "In practice, async means that the next paint does not wait for the image to decode."
+
+> "It is often difficult to perceive any noticeable effect when using decoding on static <img> elements."
+
+> "Using different decoding types can result in more noticeable differences when dynamically inserting <img> elements into the DOM via JavaScript"
+
+[Image performance](https://web.dev/learn/performance/image-performance) (2023-11-01)은 V33의 인용대로 효과가 아주 큰 고해상도 이미지에서나 보일 수 있다고 적는다.
+
+**본문 범위**
+
+- `decoding`은 힌트다. 값은 `sync`, `async`, `auto`이고 기본은 `auto`, 곧 선호 없음이다.
+- `sync`는 다른 내용과 함께 표시하고 그만큼 표시가 늦어질 수 있다. `async`는 다음 페인트가 디코딩을 기다리지 않는다.
+- 정적 이미지에서는 차이를 알아보기 어렵고, JS로 넣는 이미지에서 더 드러난다.
+- 값 하나로 LCP가 좋아진다고 쓰지 않는다.
+
+---
+
+## V78 · `width`·`height`와 `aspect-ratio` — **확인됨**
+
+[Optimize CLS](https://web.dev/articles/optimize-cls) (2025-02-07)
+
+> "Always include width and height size attributes on your images and video elements."
+
+> "Alternatively, reserve the required space with CSS aspect-ratio or similar."
+
+> "Because modern browsers set the default aspect ratio of images based on an image's width and height attributes"
+
+> "The auto part of the preceding code is important, because it causes the image dimensions to override the default aspect ratio after the image downloads."
+
+> "Even if the actual aspect ratio is different from the default, it still causes less layout shift than the 0x0 default size of an image with no dimensions provided."
+
+> "To ensure <img> width and height attributes can be set, each image should use the same aspect ratio."
+
+> "Chrome, Firefox, and Safari now support setting width and height on the <source> elements within a given <picture> element"
+
+**직접 확인 (Chromium 156)**: `<img width=300 height=200>`의 계산값은 `aspect-ratio: auto 300 / 200`이었다.
+
+**본문 범위**
+
+- `width`·`height`를 쓰고 CSS로 `width: 100%; height: auto`를 주면, 브라우저가 비율로 높이를 계산해 자리를 잡는다. 픽셀 고정이 아니다.
+- `srcset` 후보는 같은 비율로 만든다. 비율이 다른 `picture`는 `source`에 `width`·`height`를 준다.
+- 실제 비율이 다르면 이미지가 온 뒤 약간의 이동이 남는다.
+
+---
+
+## V79 · 자리 예약, 스켈레톤, 뒤늦은 내용 — **확인됨**
+
+[Optimize CLS](https://web.dev/articles/optimize-cls) (2025-02-07)
+
+> "When placing late-loading content in the content flow, layout shifts can be avoided by reserving the space for them in the initial layout."
+
+> "If you need to display these types of UI affordances, reserve sufficient space in the viewport for it in advance (for example, using a placeholder or skeleton UI) so that when it loads, it does not cause content in the page to surprisingly shift around."
+
+> "Try to avoid collapsing the reserved space by showing a placeholder if, for example, no ad is returned."
+
+> "Removing the space set aside for elements can cause just as much CLS as inserting content."
+
+> "You can instead set the initial size to the smallest size that will be used, and accept some level of shift for larger content."
+
+> "Dynamically injected content closer to the top of the viewport usually causes greater layout shifts than content injected lower in the viewport."
+
+> "Alternatively, ensure the element is not part of the document flow by overlaying the content where this makes sense."
+
+> "If content is likely to take more than 500 milliseconds—for example it requires a network fetch—then reserving the expected space within that 500 millisecond timeframe and taking the impact of any future shift up front ensures any shifts won't be included in the CLS score."
+
+**본문 범위**
+
+- 스켈레톤이나 자리 표시자의 일은 자리를 잡는 것이다. 크기가 다르면 이동이 남을 수 있다(읽은 결론. V64의 작은 광고와 같은 이유).
+- 광고가 안 오면 자리를 접지 않고 자리 표시자를 둔다. 자리를 없애는 것도 이동이다.
+- 위쪽에 끼울수록 이동이 대개 크다. 자리를 잡을 수 없으면 아래쪽에 넣는다.
+- 문서 흐름 밖에 겹쳐 띄우는 방법이 있다.
+- "더 보기" 같은 입력 뒤의 이동은 500ms 안이면 세지 않는다. 네트워크가 끼면 그 안에 자리부터 잡는다.
+
+**쓰지 않는다**: 스켈레톤이 빠르게 느껴지게 한다는 체감 수치.
+
+---
+
+## V80 · CLS 계산 보충 (V10) — **확인됨**
+
+[Cumulative Layout Shift](https://web.dev/articles/cls) (2023-04-12)
+
+> "Layout shifts are defined by the Layout Instability API, which reports layout-shift entries any time an element that is visible within the viewport changes its start position"
+
+> "The impact fraction for a given frame is a combination of the visible areas of all unstable elements for that frame and the previous frame, as a fraction of the total area of the viewport."
+
+> "The distance fraction is the greatest horizontal or vertical distance any unstable element has moved in the frame divided by the viewport's largest dimension (width or height, whichever is greater)."
+
+> "the new items added to the list were not previously in the DOM, so their start positions don't change either."
+
+[Optimize CLS](https://web.dev/articles/optimize-cls) (2025-02-07)
+
+> "CLS is measured throughout the full life of the page and not just during the initial page load that lab tools typically measure."
+
+> "Any content shift during either of these interactions counts as unexpected, even if it happens within 500 milliseconds."
+
+> "Composited animations using translate can't impact other elements, and so don't count toward CLS."
+
+경계값은 [web-vitals `LayoutShiftManager.ts`](https://github.com/GoogleChrome/web-vitals/blob/main/src/lib/LayoutShiftManager.ts)의 조건을 따른다. 앞 이동과 1000ms 미만, 첫 이동과 5000ms 미만이면 같은 윈도우다. 원문은 코드라 인용 대조에서 뺐다.
+
+**읽은 결론**: 세션 윈도우는 이동을 줄이지 않고 묶는 방법만 정한다. 같은 이동을 1초 넘게 벌리면 점수가 윈도우로 갈라져 CLS가 낮아질 수 있다. 사용자가 본 이동의 수는 그대로다. 산수로 나오는 결론이고 본문에서 "지표가 내려간 것"으로 쓴다.
+
+**본문 범위**
+
+- 새로 끼어든 요소 자신은 불안정 요소가 아니고, 밀린 요소가 점수를 만든다.
+- 영향 비율은 불안정 요소가 앞뒤 프레임에서 덮는 뷰포트 면적, 거리 비율은 가장 멀리 간 거리를 뷰포트의 긴 변으로 나눈 값이다.
+- CLS는 페이지 수명 전체로 잰다. 랩 도구는 대개 로드만 본다.
+- 스크롤과 마우스 올림 중의 이동은 500ms 안이어도 예기치 않은 이동으로 센다.
+- `transform`으로 움직인 합성 애니메이션은 세지 않는다.
+- 점수 예 0.75 × 0.25 = 0.1875 (V10).
+
+---
+
+## V81 · 16~19장의 DevTools 표시 — **확인됨**
+
+화면 문자열은 devtools-frontend main에서 읽었고(2026-11-05), "라이브"는 Chromium 156의 `/devtools/inspector.html`을 Playwright로 몰아, 큰 JPEG·`loading=lazy`·크기 없는 이미지·뒤늦은 배너가 있는 시험 페이지에서 직접 본 것이다.
+
+| 위치 | 문자열 | 소스 | 라이브 |
+|---|---|---|---|
+| Elements에서 `src` 링크에 마우스 | `Rendered size`, `Intrinsic size`, `File size`, `Current source`, `Rendered aspect ratio`, `Intrinsic aspect ratio` | ImagePreview.ts | 예. 값 `600 × 400 px`, `2400 × 1600 px`, `3.1 MB` |
+| Network 표 머리 메뉴 | `Priority` | NetworkLogViewColumns.ts | 예. 값 `Highest`, `High` |
+| Network `Type` 열 | `jpeg` 꼴 | | 예 |
+| Insights | `LCP breakdown`, 표의 `Time to first byte`, `Resource load delay`, `Resource load duration`, `Element render delay` | LCPBreakdown.ts | 예 |
+| Insights | `LCP request discovery`, 항목 `fetchpriority=high should be applied`, `Request is discoverable in initial document`, `LCP resources shouldn’t use loading=lazy` | LCPDiscovery.ts | 예 |
+| Insights | `Improve image delivery`, `Optimize file size`, `Est savings` | ImageDelivery.ts | 예 |
+| Insights | `Layout shift culprits`, `Worst cluster`, `Top layout shift culprits`, `Unsized image element` | CLSCulprits.ts | 예 |
+| Insights 소스 문구 | `Web font`, `Injected iframe`, `Animation` | CLSCulprits.ts | 아니요. 시험 페이지에서 나오지 않았다 |
+| Performance 트랙 | `Layout shifts` | | 예 |
+| Network 요청 상세 | `Headers` 탭의 `Response headers`, 값 줄의 `content-type`, `vary` 등 | NetworkItemView.ts | 예. 시험 서버의 응답은 소문자로 보였다 |
+| Insights `Worst cluster` 링크 | Summary 탭의 `Layout shift cluster`, `Start time`, 이동별 링크 | CLSCulprits.ts | 예. 링크를 누르면 묶음이 골라진다 |
+| Network `Type` 열 | 확장자 없는 주소를 `image/webp`로 응답하니 `webp` | | 예. 응답의 형식을 따른다 |
+
+> "This image file is larger than it needs to be ({PH1}) for its displayed dimensions ({PH2}). Use responsive images to reduce the image download size."
+
+위 줄은 소스의 설명 문자열이다. 라이브에서 항목을 펼쳐 보지는 않았다.
+
+시험 페이지의 뒤늦은 배너는 `Top layout shift culprits`에 이름이 나오지 않았고 `Unsized image element`만 나왔다. 문서의 말대로 범인 추정은 "best guess"다.
+
+> "The insight may offer a best guess for the cause of the observed layout shifts."
+> — [Layout shift culprits](https://developer.chrome.com/docs/performance/insights/cls-culprit) (2025-10-08)
+
+**본문 범위**
+
+- 위 표의 문자열. 영어 원문 그대로 쓴다.
+- `Layout shift culprits`의 범인은 추정이다. 없다고 원인이 없는 것이 아니다.
+- `Web font`, `Injected iframe`, `Animation`은 "있으면 봅니다"로만 쓴다.
+- 콘솔에서 `devicePixelRatio`와 `$0.currentSrc`를 읽는다(웹 API. 패널 문자열이 아니다).
+- 요청의 `Headers`에서 `accept`, 응답의 `vary`와 `content-type`을 본다(V50).
+
+**쓰지 않는다**: 단축키. 기기 툴바의 DPR 입력 위치. 표시의 색. Summary의 점수 칸(이번 확인에서 패널 폭이 좁아 값 줄을 읽지 못했다).
+
+---
+
 ## D1 모델 가정 대조 (V14~V24 기준, 2026-11-05)
 
 Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
@@ -3066,16 +3612,16 @@ Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
 | 동기 스크립트는 앞선 CSS를 기다린다 | V18 | 맞다 | 값 유지 |
 | 폰트 교체 이동은 `swap`을 켤 때만 생긴다 | V21 | **틀렸다.** 두 1차 출처가 FOIT와 FOUT의 CLS 영향이 같다고 적는다 | **모델 수정.** 폰트 이동 0.03을 늘 더한다. 기준 CLS 0.18 → 0.21, 자리 예약 0 → 0.03, 전체 개선 0.03 유지. LCP와 다른 시점 값은 그대로 |
 | 폰트 교체 0.03은 늘 생긴다 | V21 | 단순화. 폰트가 첫 페인트에 맞춰 오면 이동이 없다. 기준 로드의 폰트는 2044ms, FCP는 2108ms이고, 개선 없는 격자 81조건 중 21건은 `fontSwap`이 FCP를 바꾸지 않는다. 모델은 상자가 폰트보다 먼저 그려졌다고 둔다 | 값 유지. CLS 가정 줄과 7장 본문에 단순화로 표시 |
+| LCP 이미지의 lazy 제거 | V74·V75 | 모델의 `noLazyLcp`는 이미지를 앞 순서로 옮겨 우선순위까지 함께 준다. 실제의 lazy 제거와 `fetchpriority`는 다른 일이다. `lcpPriority`는 `noLazyLcp` 뒤에 더 줄이지 못한다 | 값 유지. 18장 본문에 표시 |
+| 이미지 크기 절반, 포맷 0.6배 | V70·V72 | 가정이다. 폭을 반으로 줄일 때의 일반 비율이나 포맷 절감 수치의 근거가 아니다 | 값 유지. 16·17장에 가정으로 표시 |
+| 모델 CLS는 세 이동의 단순 합 | V10·V80 | 단순화. 기준 로드(폰트 2108ms, 배너 2300ms, 이미지 2562ms)는 한 윈도우라 세션 계산과 같다. 서드파티 지연을 켜면 배너가 4013ms로 가서 윈도우가 갈라지고 세션 계산은 0.12다. D1은 0.21을 그대로 보인다 | 값 유지. D12가 두 값을 나란히 보이고 19장 본문에 적는다. 폰트 이동 시점은 도착(2044ms)이 FCP(2108ms)보다 빨라 D12는 FCP 시점에 둔다 |
 
 ---
 
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 
-설계 5절의 장 내용 중 V1~V67이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
+설계 5절의 장 내용 중 V1~V81이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
 
 | 장 | 항목 |
 |---|---|
-| 16 | `srcset`·`sizes` 선택 규칙 |
-| 17 | `Vary`와 캐시 키 |
-| 18 | `decoding` 속성 |
 | 20 | 하이드레이션, 스트리밍 SSR |
