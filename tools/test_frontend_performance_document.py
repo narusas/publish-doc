@@ -754,6 +754,259 @@ def test_glossary_has_the_part_5_terms(src, term):
     assert '"%s":' % term in src
 
 
+# --- 20·21장, 부록, 용어집, 퀴즈 --------------------------------------------------
+
+NUMBERED = [cid for cid, _ in CHAPTERS if cid not in NO_LEVEL]
+SPEC_TERMS = ['TTFB', 'RTT', '슬로 스타트', '프리로드 스캐너', 'CSSOM', '렌더 트리', '리플로우', '리페인트',
+              '컴포지터', '래스터', '레이어', '이벤트 루프', '태스크', '마이크로태스크', 'Long Task', 'LCP', 'INP',
+              'CLS', 'TBT', '하이드레이션', 'DPR', '이미지 CDN']
+LAST = ['spa', 'recap', 'ap-devtools', 'ap-metrics', 'ap-checklist']
+REGISTER_SLIP = re.compile(r'\S*(?:해요|에요|예요|네요|거든요|는데요|고요|세요|군요|죠)[.?!]')
+
+
+def glossary_keys(src):
+    return set(ct.GLOSSARY_KEY.findall(ct.GLOSSARY_BLOCK.search(src).group(1)))
+
+
+def test_every_chapter_has_a_quiz(sections):
+    assert len(NUMBERED) == 21
+    assert [cid for cid in NUMBERED if 'class="quiz"' not in sections[cid]] == []
+
+
+def test_hero_has_no_quiz(sections):
+    assert 'class="quiz"' not in sections['intro']
+
+
+def test_quiz_count_at_least_22(src):
+    assert len(ct.QUIZ_OPEN.findall(src)) >= 22
+
+
+def test_at_least_twelve_demos(src):
+    assert len(ct.DEMO_TAG.findall(src)) >= 12
+
+
+def test_glossary_covers_spec_terms(src):
+    assert [t for t in SPEC_TERMS if t not in glossary_keys(src)] == []
+
+
+@pytest.mark.parametrize('term', ['CSR', 'SSR', 'SPA', '스트리밍 SSR', '소프트 내비게이션', 'LoAF', 'FCP'])
+def test_glossary_has_the_last_chapter_terms(src, term):
+    assert term in glossary_keys(src)
+
+
+def test_loaf_is_expanded(src, sections):
+    assert 'Long Animation Frames' in src[src.index('"LoAF":'):][:200]
+    assert 'Long Animation Frames' in text_of(sections['ap-metrics'])
+
+
+def test_no_chapter_is_left_unwritten(src):
+    assert '집필 중' not in src
+
+
+@pytest.mark.parametrize('cid', LAST)
+def test_last_sections_stay_in_the_formal_register(sections, cid):
+    prose = text_of(re.sub(r'<pre\b.*?</pre>', ' ', sections[cid], flags=re.S))
+    assert REGISTER_SLIP.findall(prose) == []
+
+
+@pytest.mark.parametrize('cid', ['spa', 'recap'])
+def test_last_chapters_have_no_end_of_chapter_pointer(sections, cid):
+    body = without_quizzes(sections[cid])
+    tail = text_of(body[body.index('class="oneline"'):])
+    assert '다음 장' not in tail and '다음은' not in tail
+    assert sections[cid].count('class="oneline"') == 1
+
+
+@pytest.mark.parametrize('word', ['이 장에서', '이 문서는', '이 문서에서', '앉아 있', '살펴보', '알아보', '지금까지', '마지막으로', '주인공', '값을 치르', '놀랍',
+                                  '극적', '여정', '비로소'])
+def test_last_chapters_avoid_flagged_wording(sections, word):
+    for cid in ('spa', 'recap'):
+        assert word not in text_of(without_quizzes(sections[cid]))
+
+
+def test_spa_chapter_meets_the_chapter_contract(sections):
+    body = sections['spa']
+    assert 'class="term"' in body and 'class="devtools"' in body and 'class="quiz"' in body
+    assert 'class="prereq"' in body
+    assert '<span class="lvl">🔵</span>' in body
+
+
+@pytest.mark.parametrize('link', ['#parser', '#mainthread', '#ttfb'])
+def test_spa_chapter_links_its_premise(sections, link):
+    prereq = re.search(r'<p class="prereq">.*?</p>', sections['spa'], flags=re.S).group(0)
+    assert 'href="%s"' % link in prereq
+
+
+@pytest.mark.parametrize('api', ['useEffect', 'useState', 'ref(', 'reactive(', 'createApp', 'createSSRApp', 'hydrateRoot',
+                                 'renderToString', 'renderToPipeableStream', 'onMounted', 'Suspense', 'getServerSideProps',
+                                 'useFetch', 'use client'])
+def test_spa_chapter_has_no_api_detail(sections, api):
+    assert api not in html.unescape(sections['spa'])
+
+
+def test_spa_chapter_names_next_and_nuxt_without_settings(sections):
+    prose = text_of(sections['spa'])
+    assert 'Next' in prose and 'Nuxt' in prose
+    assert 'next.config' not in prose and 'nuxt.config' not in prose
+
+
+def test_spa_chapter_answers_the_deferred_case(sections):
+    prose = text_of(without_quizzes(sections['spa']))
+    for word in ('CSR', 'SSR', '하이드레이션', '스트리밍'):
+        assert word in prose
+    assert 'API' in prose and '백엔드' in prose and 'fetch&#40;' in sections['spa']
+    assert 'fetch(' not in sections['spa']
+
+
+def test_spa_chapter_keeps_the_v82_v85_limits(sections):
+    prose = text_of(without_quizzes(sections['spa']))
+    assert 'SPA' in prose and '곧 CSR' in prose          # V82: SPA 가 곧 CSR 은 아니다
+    assert '상태 코드' in prose                            # V85: 스트리밍의 대가
+    assert 'TBT' in prose and 'INP' in prose               # V83·V84: 일찍 보여도 일은 줄지 않는다
+    assert 'Chrome 151' in prose and '실험' in prose        # V86
+    for claim in ('2027', '몇 배', '수 분', '몇 분'):
+        assert claim not in prose
+
+
+def test_spa_chapter_says_what_stays_and_what_changes(sections):
+    body = sections['spa']
+    table = next(t for t in re.findall(r'<table\b.*?</table>', body, flags=re.S) if '그대로' in t)
+    for link in ('#cache', '#pipeline', '#mainthread', '#thirdparty', '#imgsize', '#lcpimage', '#layoutshift'):
+        assert 'href="%s"' % link in table
+
+
+def test_spa_chapter_is_short(sections):
+    lengths = [prose_length(sections[c]) for c in ('mainthread', 'jscost', 'lcpimage')]
+    assert prose_length(sections['spa']) < min(lengths)
+
+
+def test_spa_chapter_has_no_model_numbers(sections):
+    prose = text_of(without_quizzes(sections['spa']))
+    assert not re.search(r'\b\d{3,4}ms', prose)
+
+
+def test_spa_devtools_block_names_the_labels(sections):
+    block = text_of(div_body(sections['spa'], sections['spa'].index('class="devtools"')))
+    for label in ('Initiator', 'Waterfall', 'LCP request discovery', 'Request is discoverable in initial document',
+                  'Evaluate script'):
+        assert label in block
+
+
+def test_recap_has_a_quiz_but_no_devtools_block(sections):
+    assert 'class="devtools"' not in sections['recap']
+    assert 'class="quiz"' in sections['recap']
+
+
+def test_recap_heading_is_a_problem(sections):
+    assert re.search(r'<h2>[^<]*[까나]\s*<span class="lvl">🟢</span></h2>', sections['recap'])
+
+
+def test_recap_demo_is_labelled_and_separate_from_hero(sections):
+    tag = re.search(r'<div[^>]*id="recapSim"[^>]*>', sections['recap'])
+    assert tag and 'data-model="1"' in tag.group(0) and 'class="demo"' in tag.group(0)
+    assert 'class="model-note"' in div_body(sections['recap'], tag.end())
+
+
+def test_recap_says_field_data_decides(sections):
+    prose = text_of(without_quizzes(sections['recap']))
+    assert '실측이 아니라 가정으로 계산한 값' in prose
+    assert '실사용 데이터' in prose and '배포' in prose and '75퍼센타일' in prose
+    assert 'href="#heroSim"' in sections['recap'] and 'href="#layoutshift"' in sections['recap']
+
+
+@pytest.mark.parametrize('claim', ['합격했', '좋음 기준을 넘', '좋음입니다', 'CLS가 0', 'CLS는 0', 'CLS를 0', '% 개선', '%가 줄',
+                                   '모두 빨라', '전부 빨라', '보장'])
+def test_recap_does_not_overclaim(sections, claim):
+    assert claim not in text_of(without_quizzes(sections['recap']))
+
+
+def test_recap_model_numbers_carry_the_label(sections):
+    """모델이 정한 시각을 쓰는 문단과 표는 표시나 #heroSim 링크를 함께 둔다."""
+    offenders = []
+    body = re.sub(r'<div[^>]*id="recapSim".*?(?=<h3|<div class="oneline")', ' ', without_quizzes(sections['recap']), flags=re.S)
+    for block in re.findall(r'<(?:p|table|li)\b.*?</(?:p|table|li)>', body, flags=re.S):
+        # 200ms 는 Hero의 서버 로그, 곧 이야기의 값이다.
+        if re.search(r'\b(?!200ms)\d{3,4}ms|\b0\.(?:21|03)\b', text_of(block)):
+            if '모델값' not in block and '#heroSim' not in block:
+                offenders.append(text_of(block)[:60])
+    assert offenders == []
+
+
+def test_recap_closes_on_the_scene_and_the_readers_page(sections):
+    body = without_quizzes(sections['recap'])
+    assert body.count('elapsed=200ms') >= 1
+    close = text_of(PARAGRAPH.findall(body[:body.index('class="oneline"')])[-1])
+    assert '내 ' in close or '자기 ' in close or '여러분' in close
+
+
+def test_appendix_a_covers_four_symptoms(src, sections):
+    body = sections['ap-devtools']
+    labels = re.findall(r"id: '\w+', label: '([^']+)', diagnosis", src)
+    assert len(labels) == 4
+    for label in labels:
+        assert label in text_of(body)
+    assert len(re.findall(r'<table\b', body)) == 4
+    for head in ('패널', '표시', '판단'):
+        assert body.count('<th>%s</th>' % head) == 4
+
+
+@pytest.mark.parametrize('label', [
+    'Waiting for server response', 'Render-blocking requests', 'FCP', 'Live metrics', 'LCP breakdown', 'LCP request discovery',
+    'Resource load delay', 'Element render delay', 'Rendered size', 'Intrinsic size', 'Priority', 'Interactions', 'Long Task',
+    'input delay', 'processing time', 'presentation delay', 'INP breakdown', '3rd parties', 'Evaluate script',
+    'Layout shift regions', 'Layout shifts', 'Layout shift culprits', 'Worst cluster', 'Unsized image element'])
+def test_appendix_a_reuses_the_verified_labels(sections, label):
+    assert label in text_of(sections['ap-devtools'])
+
+
+@pytest.mark.parametrize('wrong', ['Layout Shift Regions', 'Layout Shift Culprits', 'Waiting (TTFB)', 'LCP by phase', 'Highlight ads',
+                                   'Rendered Size', '보라색'])
+def test_appendix_a_avoids_the_stale_labels(sections, wrong):
+    assert wrong not in sections['ap-devtools']
+
+
+def test_appendix_a_links_the_chapters(sections):
+    for cid in ('ttfb', 'lcpimage', 'mainthread', 'layoutshift'):
+        assert 'href="#%s"' % cid in sections['ap-devtools']
+
+
+@pytest.mark.parametrize('metric', ['TTFB', 'FCP', 'LCP', 'INP', 'CLS', 'TBT', 'Long Task', 'LoAF'])
+def test_appendix_b_defines_every_metric(sections, metric):
+    rows = re.findall(r'<tr>.*?</tr>', sections['ap-metrics'], flags=re.S)
+    assert any(text_of(r).startswith(metric) for r in rows)
+
+
+@pytest.mark.parametrize('value', ['0.8초', '1.8초', '3초', '2.5초', '4초', '200ms', '500ms', '0.1', '0.25', '50ms',
+                                   '75퍼센타일', 'Chromium 계열'])
+def test_appendix_b_uses_the_note_values(sections, value):
+    assert value in text_of(sections['ap-metrics'])
+
+
+def test_appendix_b_separates_core_web_vitals(sections):
+    prose = text_of(sections['ap-metrics'])
+    assert 'Core Web Vitals' in prose and '랩' in prose and '필드' in prose
+
+
+def test_appendix_c_follows_the_jsp_order(sections):
+    prose = text_of(sections['ap-checklist'])
+    marks = ['header.jsp', 'head', '본문', 'footer.jsp', '응답 헤더', '배포']
+    places = [prose.index(m) for m in marks]
+    assert places == sorted(places)
+
+
+@pytest.mark.parametrize('word', ['preconnect', 'Critical CSS', 'font-display', 'defer', 'fetchpriority', 'loading="lazy"', 'srcset',
+                                  'sizes', 'width', 'height', 'picture', '자리', 'flush', 'Cache-Control'])
+def test_appendix_c_has_the_html_and_image_items(sections, word):
+    assert word in text_of(sections['ap-checklist'])
+
+
+def test_appendix_c_is_a_checklist_with_chapter_links(sections):
+    body = sections['ap-checklist']
+    assert len(re.findall(r'<ul class="check">', body)) >= 5
+    for cid in ('ttfb', 'connection', 'firstpaint', 'jspdoc', 'lcpimage', 'imgsize', 'layoutshift', 'thirdparty', 'cache'):
+        assert 'href="#%s"' % cid in body
+
+
 def test_progress_key_is_this_documents(src):
     assert 'feperf:' in src
     assert 'defprog:' not in src

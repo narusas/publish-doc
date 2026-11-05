@@ -10,6 +10,7 @@
 추가 항목: V39~V50 (2~4장 집필 때 추가, 2026-11-05, 전부 확인됨). 인용은 페이지 원문을 내려받아 스크립트로 대조했다.
 추가 항목: V51~V67 (12~15장 집필 때 추가, 2026-11-05, 확인됨 15, 수정됨 2 (V53, V58)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다. 동작과 화면 표시 일부는 Chromium 156에서 직접 확인했다.
 추가 항목: V68~V81 (16~19장 집필 때 추가, 2026-11-05, 확인됨 12, 수정됨 2 (V71, V75)). 인용은 페이지 원문을 내려받아 스크립트로 대조했다. 동작과 화면 표시 일부는 Chromium 156에서 직접 확인했다.
+추가 항목: V82~V87 (20·21장과 부록 집필 때 추가, 2026-11-05, 전부 확인됨). 인용은 페이지 원문을 내려받아 스크립트로 대조했다. CSR의 요청 순서는 Chromium 156에서 직접 확인했다.
 
 ## 읽는 법
 
@@ -3596,6 +3597,229 @@ web.dev의 "typically start at a Low"와 달리 이 빌드의 첫 `<img>`는 Med
 
 ---
 
+## V82 · CSR의 요청 순서 — **확인됨**
+
+[Rendering on the web](https://web.dev/articles/rendering-on-the-web) (최종 수정 2026-01-05)
+
+> "Client-side rendering means rendering pages directly in the browser with JavaScript. All logic, data fetching, templating, and routing are handled on the client instead of on the server."
+>
+> "With a little work to keep a tight JavaScript budget and deliver value in as few round-trips as possible, you can get client-side rendering to almost replicate the performance of pure server-side rendering."
+>
+> "The primary downside to client-side rendering is that the amount of JavaScript required tends to grow as an application grows, which can impact a page's INP."
+
+[Client-side rendering (CSR)](https://developer.mozilla.org/en-US/docs/Glossary/CSR), [SPA](https://developer.mozilla.org/en-US/docs/Glossary/SPA) (MDN 용어집)
+
+> "Client-side rendering (CSR) refers to the practice of generating HTML content using JavaScript in the browser."
+>
+> "Note that single-page applications do not require the site to be CSR. Modern frameworks, such as React, Vue, and Svelte, can be used to build SPAs with SSR capabilities."
+>
+> "An SPA (Single-page application) is a web app implementation that loads only a single web document, and then updates the body content of that single document via JavaScript APIs such as Fetch when different content is to be shown."
+
+[Server-Side Rendering (SSR)](https://vuejs.org/guide/scaling-up/ssr.html) (Vue 공식 문서)
+
+> "By default, Vue components produce and manipulate DOM in the browser as output."
+>
+> "Server-rendered markup doesn't need to wait until all JavaScript has been downloaded and executed to be displayed"
+>
+> "data fetching is done on the server-side for the initial visit, which likely has a faster connection to your database than the client."
+
+[Optimize Largest Contentful Paint](https://web.dev/articles/optimize-lcp) (최종 수정 2025-03-31)
+
+> "A large delta between TTFB and FCP could indicate that the browser needs to download a lot of render-blocking assets. It can also be a sign it must complete a lot of work to render any meaningful content—a classic sign of a site that relies heavily on client-side rendering."
+>
+> "The LCP element is an <img> that is dynamically added to the page using JavaScript."
+>
+> "The LCP resource has finished loading, but the LCP element has not yet been added to the DOM (it's waiting for some JavaScript code to load)."
+
+[Client-side rendering of HTML and interactivity](https://web.dev/articles/client-side-rendering-of-html-and-interactivity) (최종 수정 2023-05-09)
+
+> "JavaScript tasks on the client are not automatically chunked up, which may result in long tasks that block the main thread."
+
+직접 확인(Chromium 156.0.8078.4, 로컬 시험 서버, `app.js`에 300ms, API에 20ms, 이미지에 100ms 지연). `performance.getEntriesByType('resource')`의 시작·끝(ms):
+
+| 페이지 | 요청 | initiatorType | 시작 | 끝 |
+|---|---|---|---|---|
+| 빈 `div`와 `app.js`만 있는 문서 | `/app.js` | script | 8 | 318 |
+| | `/api` | fetch | 319 | 344 |
+| | `/p.png` | img | 345 | 450 |
+| `img`가 든 문서 + `defer` 스크립트 | `/p.png` | img | 7 | 116 |
+| | `/app2.js` | script | 7 | 314 |
+
+한 번의 시험이고 시각은 시험 서버의 지연으로 만든 값이다. 요청이 출발하는 순서만 본다.
+
+**본문 범위**
+
+- CSR은 브라우저에서 JS로 화면을 만드는 방식이고, 데이터 가져오기까지 클라이언트가 맡는다.
+- 빈 문서에서 시작하는 CSR의 첫 로드는 문서 → JS 받기 → JS 실행 → API → DOM → 이미지 순서다. 위 인용과 시험으로 읽은 결론이다. 앞 단계가 끝나야 다음 요청이 나간다.
+- 그래서 API 응답 시간은 JS가 도착해 실행된 뒤에야 시작한다. 백엔드가 빨라도 그 앞의 시간은 줄지 않는다.
+- JS가 만든 이미지는 프리로드 스캐너가 보지 못한다(V16).
+- SPA가 곧 CSR은 아니다. 첫 화면을 서버가 만드는 SPA도 있다.
+- Vue의 기본 출력은 브라우저의 DOM이다.
+- 부지런히 다듬은 CSR은 SSR에 가까워질 수 있다고 web.dev가 적는다.
+- CSR이 만드는 HTML 작업은 저절로 조각나지 않아 Long Task가 될 수 있다.
+
+**쓰지 않는다**: 프레임워크 API 이름. "CSR은 늘 느리다", 몇 배 느리다 같은 비교. 위 표의 ms를 본문의 수치로 쓰는 것. React의 기본값(이번에 확인한 문장이 없다).
+
+---
+
+## V83 · SSR과 대가 — **확인됨**
+
+[Rendering on the web](https://web.dev/articles/rendering-on-the-web) (최종 수정 2026-01-05)
+
+> "Rendering an app on the server to send HTML, rather than JavaScript, to the client."
+>
+> "Many server-side rendering solutions don't flush early, delay TTFB, or double the data being sent"
+>
+> "Server-side rendering showing content sooner doesn't necessarily give you less work to do. If you have a lot of work on the client after a server-generated HTML response arrives on the client, this can still lead to higher TBT and INP for your website."
+
+[Server-Side Rendering (SSR)](https://vuejs.org/guide/scaling-up/ssr.html) (Vue 공식 문서)
+
+> "However, it is also possible to render the same components into HTML strings on the server, send them directly to the browser, and finally "hydrate" the static markup into a fully interactive app on the client."
+>
+> "More server-side load. Rendering a full app in Node.js is going to be more CPU-intensive than just serving static files"
+
+[Rendering Modes](https://nuxt.com/docs/guide/concepts/rendering) (Nuxt 공식 문서)
+
+> "By default, Nuxt uses universal rendering"
+
+[Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components) (Next.js 공식 문서)
+
+> "On the server, Next.js uses React's APIs to orchestrate rendering."
+
+**본문 범위**
+
+- SSR은 서버가 HTML을 만들어 보내는 방식이다. 첫 로드의 데이터도 서버에서 가져올 수 있다(V82).
+- Next(React)와 Nuxt(Vue)는 서버 렌더링을 제공하는 프레임워크다. 이름만 쓴다.
+- 서버의 CPU 부담이 늘고, 구현에 따라 TTFB가 늦어지거나 데이터가 두 번 실릴 수 있다.
+- 내용이 일찍 보여도 클라이언트의 일이 줄어든다는 뜻은 아니다. TBT와 INP가 높을 수 있다.
+
+**쓰지 않는다**: Next·Nuxt의 설정, 렌더링 모드 이름, 파일 규약. "서버 컴포넌트"의 동작.
+
+---
+
+## V84 · 하이드레이션 — **확인됨**
+
+[Rendering on the web](https://web.dev/articles/rendering-on-the-web) (최종 수정 2026-01-05)
+
+> "Running client-side scripts to add application state and interactivity to server-rendered HTML."
+>
+> "The primary downside of server-side rendering with rehydration is that it can have a significant negative impact on TBT and INP, even if it improves FCP."
+>
+> "Server-side rendered pages can appear to be loaded and interactive, but can't actually respond to input until the client-side scripts for components are executed and event handlers have been attached."
+>
+> "most server-side rendering solutions serialize the response from a UI's data dependencies as script tags in the document."
+>
+> "The UI doesn't become interactive until after bundle.js has finished loading and executing."
+>
+> "With this approach, individual pieces of a server-rendered application are "booted up" over time, instead of the current common approach of initializing the entire application at once."
+
+[Server-Side Rendering (SSR)](https://vuejs.org/guide/scaling-up/ssr.html) (Vue 공식 문서)
+
+> "During hydration, it creates the same Vue application that was run on the server, matches each component to the DOM nodes it should control, and attaches DOM event listeners."
+
+[hydrateRoot](https://react.dev/reference/react-dom/client/hydrateRoot) (React 공식 문서)
+
+> "React will attach to the HTML that exists inside the domNode, and take over managing the DOM inside it."
+
+[Client-side rendering of HTML and interactivity](https://web.dev/articles/client-side-rendering-of-html-and-interactivity) (최종 수정 2023-05-09)
+
+> "you'll still need to hydrate your components on the client so that they'll be interactive."
+
+**본문 범위**
+
+- 하이드레이션은 서버가 만든 HTML에 클라이언트 스크립트가 상태와 동작을 붙이는 일이다. 같은 앱을 브라우저에서 다시 세우고, 컴포넌트를 DOM에 맞추고, 이벤트 리스너를 단다.
+- 그 일이 끝나기 전의 화면은 보이지만 입력에 반응하지 못할 수 있다. FCP가 좋아져도 TBT와 INP는 나빠질 수 있다.
+- 많은 구현이 화면 데이터를 문서 안의 스크립트로도 보낸다.
+- 앱 전체를 한 번에 깨우지 않고 부분별로 깨우는 방식이 있다.
+
+**쓰지 않는다**: web.dev의 "On mobile, this can take minutes". 조건 없는 시간이다. 프레임워크별 함수 이름. 하이드레이션 불일치의 상세.
+
+---
+
+## V85 · 스트리밍 SSR — **확인됨**
+
+> "Streaming server-side rendering lets you send HTML in chunks that the browser can progressively render as it's received."
+> — [Rendering on the web](https://web.dev/articles/rendering-on-the-web) (최종 수정 2026-01-05)
+
+> "If the server can begin sending HTML as soon as possible, and the browser doesn't wait for the entire response to arrive, the browser can process HTML in chunks as it arrives."
+>
+> "When you stream HTML from the server, you get incremental parsing and rendering of HTML and automatic yielding to the main thread for free. You don't get that with client-side rendering."
+> — [Client-side rendering of HTML and interactivity](https://web.dev/articles/client-side-rendering-of-html-and-interactivity) (최종 수정 2023-05-09)
+
+> "This means you don't have to wait for a React server API method to render the entire response before it's sent."
+>
+> "Not every language runtime can take advantage of streaming server-side rendering."
+> — [Optimize Time to First Byte](https://web.dev/articles/optimize-ttfb) (최종 수정 2025-11-28)
+
+> "Streaming introduces a tradeoff. You want to start streaming the page as early as possible so that the user can see the content sooner. However, once you start streaming, you can no longer set the response status code."
+> — [renderToPipeableStream](https://react.dev/reference/react-dom/server/renderToPipeableStream) (React 공식 문서)
+
+**본문 범위**
+
+- 스트리밍 SSR은 HTML을 다 만들기 전에 조각으로 보내는 방식이다. 브라우저는 받은 조각부터 파싱하고 그린다.
+- 2장의 JSP flush와 같은 방향의 일이다. 일찍 보내면 상태 코드를 바꿀 수 없다는 대가도 같다(V8, V40). 두 출처를 나란히 놓고 읽은 결론이다.
+- 모든 런타임이 되는 것은 아니다.
+
+**쓰지 않는다**: `Suspense`, shell 같은 프레임워크 용어와 함수 이름.
+
+---
+
+## V86 · SPA의 화면 전환과 측정 — **확인됨**
+
+[How SPA architectures affect Core Web Vitals](https://web.dev/articles/vitals-spa-faq) (최종 수정 2026-10-13)
+
+> "If a page dynamically loaded new content and updated the URL of the page in the address bar, it would have no effect on how the Core Web Vitals metrics are measured."
+>
+> "Chrome 151 introduced new APIs that allow measurement of Core Web Vitals across SPA route transitions"
+>
+> "Other browser engines, beyond Chromium, don't yet support these new APIs and so Core Web Vitals can only be measured across full page loads for those browsers."
+>
+> "Since users visiting SPAs tend to stay on the same "page" for the entire session, metrics that accumulate over time can be harsher on SPAs than MPAs."
+
+**본문 범위**
+
+- 처음의 Core Web Vitals는 페이지 안의 주소 변경을 새 페이지로 치지 않았다.
+- Chrome 151부터 SPA 화면 전환을 재는 API가 있고, 2026년 10월부터 CrUX에 실험 지표로 나온다(V5). 다른 엔진은 전체 페이지 로드만 잰다.
+- 누적되는 지표는 한 페이지에 오래 머무는 SPA에 더 불리할 수 있다.
+
+**쓰지 않는다**: 2027년 5월 일정을 확정처럼 적는 것(V5).
+
+---
+
+## V87 · 지표 사전 보충: TBT, LoAF, LCP를 고치는 범위 — **확인됨**
+
+[Total Blocking Time (TBT)](https://web.dev/articles/tbt)
+
+> "The Total Blocking Time (TBT) metric measures the total amount of time after First Contentful Paint (FCP) where the main thread was blocked for long enough to prevent input responsiveness."
+>
+> "The blocking time of a given long task is its duration in excess of 50 milliseconds."
+>
+> "To provide a good user experience, sites should strive to have a Total Blocking Time of less than 200 milliseconds when tested on average mobile hardware."
+
+[Long Animation Frames API](https://developer.chrome.com/docs/web-platform/long-animation-frames)
+
+> "Rather than measuring the individual tasks, the Long Animation Frames API—as its name suggests—measures long animation frames."
+>
+> "An animation frame could be made up of several tasks smaller than this 50 millisecond limit, yet collectively still block the browser's ability to render."
+
+[Long animation frame timing](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/Long_animation_frame_timing) (MDN)
+
+> "it can tell you the container where a long task happened, but not the script or function that caused it"
+
+[Optimize Largest Contentful Paint](https://web.dev/articles/optimize-lcp) (최종 수정 2025-03-31)
+
+> "It's rare that a quick fix to a single part of a page will result in a meaningful improvement to LCP."
+
+**본문 범위**
+
+- TBT는 FCP 뒤의 Long Task마다 50ms를 넘긴 부분을 더한 값이다. 기준은 평균적인 모바일 기기에서 200ms 미만이다.
+- LoAF는 Long Animation Frames의 줄임이다. 렌더링 갱신이 50ms 넘게 늦은 프레임을 잰다. 50ms 아래의 작업 여럿이 묶여 렌더링을 막는 경우도 잡고, Long Task가 알려 주지 못하는 스크립트를 알려 준다. Chromium 계열에서만 쓸 수 있다(V5).
+- LCP는 어느 한 곳의 빠른 수정으로 크게 나아지는 일이 드물다.
+
+**쓰지 않는다**: TBT 임계값을 Core Web Vitals 기준처럼 쓰는 것.
+
+---
+
 ## D1 모델 가정 대조 (V14~V24 기준, 2026-11-05)
 
 Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
@@ -3620,8 +3844,4 @@ Task 4 지시에 따라 D1의 가정을 위 출처와 맞춰 봤다.
 
 ## V 범위 밖 — 집필 전에 확인해야 하는 것
 
-설계 5절의 장 내용 중 V1~V81이 다루지 않는 사실이다. 이 노트에는 근거가 없다. 해당 장을 쓰기 전에 항목을 추가해 확인한다.
-
-| 장 | 항목 |
-|---|---|
-| 20 | 하이드레이션, 스트리밍 SSR |
+설계 5절의 장 내용 중 V1~V87이 다루지 않는 사실은 남아 있지 않다(2026-11-05, 20·21장과 부록 집필 시점). 이 표에 있던 항목은 V12~V87로 옮겼다.

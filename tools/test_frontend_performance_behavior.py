@@ -2308,3 +2308,211 @@ def test_d1_readout_states_the_plain_sum_outside_the_fold(browser, root):
     assert re.fullmatch(r'모델 CLS \d+(\.\d+)? · 단순 합', readout.inner_text())
     assert pg.locator('%s details .lv-cls' % root).count() == 0
 
+
+# --- 21장 · 같은 페이지를 다시 연다 --------------------------------------------
+
+ALL_FIXES = ['earlyFlush', 'preconnect', 'criticalCss', 'fontSwap', 'deferJs', 'splitJs', 'deferThirdParty',
+             'reserveSlots', 'responsiveImg', 'modernFormat', 'lcpPriority', 'noLazyLcp']
+# 21장 표의 순서. 자리를 먼저 잡고 서드파티를 늦춰야 윈도우가 벌어진 CLS가 표에 나오지 않는다(19장).
+RECAP_STEPS = [
+    ['earlyFlush', 'criticalCss', 'fontSwap', 'deferJs'],
+    ['preconnect', 'noLazyLcp', 'lcpPriority', 'responsiveImg', 'modernFormat'],
+    ['reserveSlots'],
+    ['splitJs', 'deferThirdParty'],
+]
+
+
+def show_recap(pg):
+    pg.evaluate("document.querySelector('#recapSim').scrollIntoView()")
+    return pg.locator('#recapSim')
+
+
+def all_on_button(pg):
+    return pg.locator('#recapSim [data-all]')
+
+
+def test_recap_model_stays_the_story(page):
+    """지시서의 값. 모델이 바뀌면 21장 본문을 다시 읽어야 한다."""
+    base, full = model(page, [])['marks'], model(page, ALL_FIXES)['marks']
+    assert (base['ttfb'], base['fcp'], base['firstInput'], base['lcp']) == (600, 2108, 2328, 3049)
+    assert (full['ttfb'], full['fcp'], full['firstInput'], full['lcp']) == (420, 961, 1301, 1381)
+    assert model(page, [])['cls'] == 0.21 and model(page, ALL_FIXES)['cls'] == 0.03
+    assert page.evaluate('LoadModel.FIXES.map(f => f.id)') == ALL_FIXES
+
+
+def test_recap_shows_every_fix(browser):
+    pg = browser()
+    assert pg.locator('#recapSim [data-fix]').count() == len(ALL_FIXES)
+    assert pg.locator('#recapSim details li').count() > 0
+
+
+def test_recap_can_turn_all_fixes_on(browser):
+    pg = browser()
+    show_recap(pg)
+    before = mark_text(pg, '#recapSim', 'lcp')
+    all_on_button(pg).click()
+    assert pg.evaluate('Sim.get().fixes') == ALL_FIXES
+    assert mark_text(pg, '#recapSim', 'lcp') != before
+    assert '%dms' % model(pg, ALL_FIXES)['marks']['lcp'] in mark_text(pg, '#recapSim', 'lcp')
+    assert pg.locator('#recapSim [data-fix][aria-pressed="true"]').count() == len(ALL_FIXES)
+    assert pg.locator('#recapSim .lv-cls').inner_text() == '모델 CLS 0.03 · 단순 합'
+
+
+def test_recap_keeps_hero_base(browser):
+    pg = browser()
+    before = mark_text(pg, '#heroSim', 'lcp')
+    show_recap(pg)
+    all_on_button(pg).click()
+    assert mark_text(pg, '#heroSim', 'lcp') == before
+    assert pg.locator('#heroSim .lv-cls').inner_text() == '모델 CLS 0.21 · 단순 합'
+    assert pg.locator('#heroSim [data-all]').count() == 0
+
+
+def test_recap_all_on_notifies_once(browser):
+    pg = browser()
+    calls = pg.evaluate("""() => {
+        let n = 0; const off = Sim.subscribe(() => { n += 1; });
+        document.querySelector('#recapSim [data-all]').click();
+        document.querySelector('#recapSim [data-all]').click();
+        off(); return n; }""")
+    assert calls == 1
+
+
+def test_sim_set_fixes_ignores_unknown_ids_and_keeps_order(browser):
+    pg = browser()
+    pg.evaluate("Sim.setFixes(['noLazyLcp', 'nope', 'earlyFlush'])")
+    assert pg.evaluate('Sim.get().fixes') == ['earlyFlush', 'noLazyLcp']
+
+
+def test_recap_shares_sim_with_other_demos(browser):
+    pg = browser()
+    show_recap(pg)
+    all_on_button(pg).click()
+    assert pg.locator('#blockDemo [data-fix][aria-pressed="false"]').count() == 0
+    assert pg.locator('#thirdDemo [data-fix][aria-pressed="false"]').count() == 0
+    pg.reload()
+    assert pg.evaluate('Sim.get().fixes') == ALL_FIXES
+    assert pg.locator('#recapSim [data-fix][aria-pressed="true"]').count() == len(ALL_FIXES)
+
+
+def test_recap_reset_clears_all(browser):
+    pg = browser()
+    show_recap(pg)
+    all_on_button(pg).click()
+    pg.locator('#recapSim [data-reset]').click()
+    assert pg.evaluate('Sim.get().fixes') == []
+    assert pg.locator('#recapSim .lv-cls').inner_text() == '모델 CLS 0.21 · 단순 합'
+
+
+def test_recap_keeps_the_label_and_trade_offs_in_view(browser):
+    pg = browser()
+    show_recap(pg)
+    all_on_button(pg).click()
+    assert pg.locator('#recapSim .model-note').is_visible()
+    assert '모델값' in pg.locator('#recapSim .model-note').inner_text()
+    lines = pg.locator('#recapSim .model-note > ul > li')
+    assert lines.count() == len(model(pg, ALL_FIXES)['tradeOffs'])
+    assert lines.first.is_visible()
+
+
+def test_recap_fits_a_phone(browser):
+    pg = browser(width=360, height=740)
+    show_recap(pg)
+    all_on_button(pg).click()
+    over = pg.evaluate("""() => document.documentElement.scrollWidth - document.documentElement.clientWidth""")
+    assert over <= 0
+
+
+def test_recap_all_on_needs_no_storage(browser):
+    pg = browser(block_storage=True)
+    show_recap(pg)
+    all_on_button(pg).click()
+    assert pg.evaluate('Sim.get().fixes') == ALL_FIXES
+    assert pg.errors == []
+
+
+def test_chapter_21_base_timeline_is_the_model_output(page, src):
+    text = chapter_text(src, 'recap')
+    r = model(page, [])
+    for sid, edge in (('request', 'end'), ('server', 'start'), ('server', 'end'), ('js', 'end'), ('tagRun', 'end'),
+                      ('imgConnect', 'start'), ('lcpImage', 'start')):
+        assert '%d' % span_of(r, sid)[edge] in text
+    server = span_of(r, 'server')
+    assert server['end'] - server['start'] == 200
+    assert '%dms' % (r['marks']['lcp'] - 200) in text
+
+
+def test_chapter_21_result_table_is_the_model_output(page, src):
+    text = chapter_text(src, 'recap')
+    for fixes in ([], ALL_FIXES):
+        r = model(page, fixes)
+        for mark in ('ttfb', 'fcp', 'firstInput', 'lcp'):
+            assert '%d' % r['marks'][mark] in text
+        assert str(r['cls']) in text
+
+
+def test_chapter_21_steps_are_the_model_output(page, src):
+    text = chapter_text(src, 'recap')
+    on = []
+    for step in RECAP_STEPS:
+        on = on + step
+        r = model(page, on)
+        for mark in ('fcp', 'lcp', 'firstInput'):
+            assert '%d' % r['marks'][mark] in text
+        assert str(r['cls']) in text
+    assert sorted(on) == sorted(ALL_FIXES)
+
+
+def test_chapter_21_step_table_never_hides_a_split_window(page):
+    """서드파티를 늦춘 줄은 자리 예약 뒤에 있어서, 모든 줄에서 단순 합과 세션 계산이 같다."""
+    on = []
+    for step in RECAP_STEPS:
+        on = on + step
+        r = model(page, on)
+        scored = [{'t': max(span_of(r, 'font')['end'], r['marks']['fcp']), 'score': page.evaluate('LoadModel.SHIFT.font')}]
+        if 'reserveSlots' not in on:
+            scored += [{'t': span_of(r, 'banner')['end'], 'score': page.evaluate('LoadModel.SHIFT.banner')},
+                       {'t': span_of(r, 'thumbs')['end'], 'score': page.evaluate('LoadModel.SHIFT.images')}]
+        assert page.evaluate('s => Cls.session(s)', scored) == pytest.approx(r['cls'])
+
+
+def test_chapter_21_single_effects_do_not_add_up(page, src):
+    base = model(page, [])['marks']['lcp']
+    summed = sum(base - model(page, [f])['marks']['lcp'] for f in ALL_FIXES)
+    actual = base - model(page, ALL_FIXES)['marks']['lcp']
+    assert summed > actual
+    text = chapter_text(src, 'recap')
+    assert '%dms' % summed in text and '%dms' % actual in text
+
+
+def test_chapter_21_trade_offs_are_the_model_output(page, src):
+    text = chapter_text(src, 'recap')
+    without = lambda fix: model(page, [f for f in ALL_FIXES if f != fix])
+    full = model(page, ALL_FIXES)
+    # defer 는 전부 켠 조합에서 첫 입력을 늦춘다.
+    assert without('deferJs')['marks']['firstInput'] < full['marks']['firstInput']
+    assert '%dms' % without('deferJs')['marks']['firstInput'] in text
+    assert '%dms' % without('deferJs')['marks']['fcp'] in text
+    # Critical CSS 는 전부 켠 조합에서 첫 픽셀을 늦춘다.
+    assert without('criticalCss')['marks']['fcp'] < full['marks']['fcp']
+    assert '%dms' % without('criticalCss')['marks']['fcp'] in text
+    # 배너는 고치기 전보다 늦게 온다.
+    assert span_of(full, 'banner')['end'] > span_of(model(page, []), 'banner')['end']
+    assert '%dms' % span_of(full, 'banner')['end'] in text
+    # noLazyLcp 뒤의 lcpPriority 는 값을 바꾸지 않는다.
+    assert without('lcpPriority')['marks'] == full['marks']
+
+
+def test_chapter_21_remaining_cls_is_the_font_and_matches_the_session(page, src):
+    shifts = shifts_of(page, reserved=True, deferred=True)
+    assert [s['id'] for s in shifts] == ['font']
+    assert page.evaluate('LoadModel.SHIFT.font') == model(page, ALL_FIXES)['cls']
+    text = chapter_text(src, 'recap')
+    assert '폰트' in text and '%dms' % span_of(model(page, ALL_FIXES), 'font')['end'] in text
+
+
+def test_chapter_21_order_values_are_the_model_output(page, src):
+    text = chapter_text(src, 'recap')
+    for fix in ('noLazyLcp', 'preconnect'):
+        assert '%dms' % model(page, [fix])['marks']['lcp'] in text
+    assert '%dms' % model(page, ['deferJs'])['marks']['fcp'] in text
