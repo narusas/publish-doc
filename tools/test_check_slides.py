@@ -492,3 +492,73 @@ def test_the_two_decks_share_the_engine_byte_for_byte():
     b = _engine_blocks(os.path.join(ROOT, 'defensive_programming_slides.html'))
     for name in a:
         assert a[name] == b[name], '%s 가 두 덱에서 다르다' % name
+
+
+# --- 덱별 시간 목표와 대본 없는 장 --------------------------------------------
+
+def _write_deck(tmp_path, slides, script, meta=''):
+    """slides: [(class, id)], script: {id: [문단]}. 임시 덱 파일을 만들어 읽는다."""
+    import json
+    body = ''.join('<section class="%s" id="%s"><h2>x</h2></section>\n' % s for s in slides)
+    html = ('<!DOCTYPE html>\n<html lang="ko"><head><meta charset="UTF-8">%s</head><body>\n'
+            '<!-- ==== SLIDES ==== -->\n%s<!-- ==== /SLIDES ==== -->\n'
+            '<script type="application/json" id="deck-script">%s</script>\n</body></html>'
+            % (meta, body, json.dumps(script, ensure_ascii=False)))
+    p = tmp_path / 'd.html'
+    p.write_text(html, encoding='utf-8')
+    return cs.read_deck(str(p))
+
+
+def _paras(sec):
+    """sec 초에 해당하는 길이의 한 문단(5.5자/초)."""
+    return ['가' * int(round(sec * cs.SPEED))]
+
+
+def test_deck_target_meta_overrides_the_default(tmp_path):
+    meta = '<meta name="deck-target" content="5520,240">'
+    # 장 하나 100초 x 55장 = 5500초 — 5520 ±240 안
+    slides = [('slide', 's%02d' % i) for i in range(55)]
+    ok = _write_deck(tmp_path, slides, {s[1]: _paras(100) for s in slides}, meta)
+    assert (ok.target, ok.tol) == (5520, 240)
+    assert cs.check_total(ok) == []
+    # 같은 meta 에서 3120초 분량(52분)은 범위 밖
+    slides = [('slide', 's%02d' % i) for i in range(31)]
+    short = _write_deck(tmp_path, slides, {s[1]: _paras(100.6) for s in slides}, meta)
+    assert len(cs.check_total(short)) == 1
+
+
+def test_decks_without_meta_keep_52_minutes(tmp_path):
+    d = _write_deck(tmp_path, [('slide', 's00')], {'s00': _paras(60)})
+    assert (d.target, d.tol) == (3120, 180)
+    assert len(cs.check_total(d)) == 1
+    assert '52:00' in cs.check_total(d)[0]
+
+
+def test_pause_slide_needs_no_script_and_counts_zero(tmp_path):
+    slides = [('slide', 's00'), ('slide pause', 's01')]
+    d = _write_deck(tmp_path, slides, {'s00': _paras(60)})
+    assert d.pause_slides == ['s01']
+    assert cs.check_script_present(d) == []
+    assert cs.check_slide_seconds(d) == []
+    # 합계는 s00 의 60초뿐이다. pause 장은 0초로 센다.
+    assert cs._fmt(60) in cs.check_total(d)[0]
+
+
+def test_pause_slide_with_script_is_reported(tmp_path):
+    slides = [('slide', 's00'), ('slide pause', 's01')]
+    d = _write_deck(tmp_path, slides, {'s00': _paras(60), 's01': _paras(60)})
+    problems = cs.check_script_present(d)
+    assert len(problems) == 1 and 's01' in problems[0]
+    assert cs.check_slide_seconds(d) == []
+
+
+def test_lookalike_class_names_are_not_pause(tmp_path):
+    d = _write_deck(tmp_path, [('slide pause-note', 's00')], {})
+    assert d.pause_slides == []
+    assert cs.check_script_present(d) == ['s00: 대본이 없다']
+
+
+def test_mount_bindings_know_the_perf_deck_controllers():
+    html = ("registerBeats('s07', wireLoad('loadMount'));"
+            "registerBeats('s08', wireRecap('recapMount'));")
+    assert cs._mount_bindings(html) == [('s07', 'loadMount'), ('s08', 'recapMount')]

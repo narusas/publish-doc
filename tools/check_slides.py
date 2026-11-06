@@ -44,7 +44,15 @@ CLOSE_SCRIPT = re.compile(r'</script', re.I)
 # slides 는 전체, main_slides 는 발표하는 장만이다. 부록(class 에 appendix)은 52분
 # 합계에서 빠진다 — 발표하지 않는 장이기 때문이다. 대본 존재와 25~110초 규칙은 부록도
 # 그대로 받는다: 질문이 나와 꺼내는 순간 읽어 주는 장이므로.
-Deck = namedtuple('Deck', 'html slides main_slides script')
+#
+# pause 클래스는 대본이 없는 장이다(전환 화면·쉬는 시간 안내처럼 말 없이 넘기는 장).
+# 대본 존재·길이 규칙과 합계에서 빠지고, 오히려 대본이 있으면 문제로 보고한다.
+# target·tol 은 덱이 <meta name="deck-target" content="초,허용폭"> 로 선언한다.
+# 없으면 기존 52분 ±3분이라 meta 를 모르는 기존 덱의 판정은 그대로다.
+Deck = namedtuple('Deck', 'html slides main_slides script target tol pause_slides')
+DECK_TARGET_META = re.compile(
+    r'''<meta\b[^>]*\bname\s*=\s*["']deck-target["'][^>]*\bcontent\s*=\s*["']\s*(\d+)\s*,\s*(\d+)\s*["']''',
+    re.I)
 
 
 def read_deck(path):
@@ -54,7 +62,7 @@ def read_deck(path):
     block = SLIDES_BLOCK.search(html)
     if not block:
         raise ValueError('%s: SLIDES 마커 블록을 찾지 못했다' % path)
-    slides, main_slides = [], []
+    slides, main_slides, pause_slides = [], [], []
     for attrs in SECTION_TAG.findall(block.group(1)):
         cm = CLASS_ATTR.search(attrs)
         if not cm or 'slide' not in cm.group(1).split():
@@ -68,6 +76,8 @@ def read_deck(path):
         # class="appendix-note" 같은 이름이 부록으로 세어진다.
         if 'appendix' not in cm.group(1).split():
             main_slides.append(sid)
+        if 'pause' in cm.group(1).split():
+            pause_slides.append(sid)
 
     sb = SCRIPT_BLOCK.search(html)
     if not sb:
@@ -79,7 +89,11 @@ def read_deck(path):
         raise ValueError('%s: deck-script 의 JSON 을 읽지 못했다 — %s. '
                          '대본 안에 </script 가 들어 있지 않은지 보라' % (path, e))
 
-    return Deck(html=html, slides=slides, main_slides=main_slides, script=script)
+    tm = DECK_TARGET_META.search(html)
+    target, tol = (int(tm.group(1)), int(tm.group(2))) if tm else (TOTAL_TARGET, TOTAL_TOL)
+
+    return Deck(html=html, slides=slides, main_slides=main_slides, script=script,
+                target=target, tol=tol, pause_slides=pause_slides)
 
 
 def seconds(paras):
@@ -109,6 +123,10 @@ def check_script_present(deck):
     problems = []
     for sid in deck.slides:
         paras = deck.script.get(sid)
+        if sid in deck.pause_slides:
+            if paras:
+                problems.append('%s: pause 장인데 대본이 있다 — 대본을 지우거나 pause 를 빼라' % sid)
+            continue
         if not paras:
             problems.append('%s: 대본이 없다' % sid)
     for sid in deck.script:
@@ -120,6 +138,8 @@ def check_script_present(deck):
 def check_slide_seconds(deck):
     problems = []
     for sid in deck.slides:
+        if sid in deck.pause_slides:
+            continue  # 대본이 없는 장이라 길이 규칙이 없다
         paras = deck.script.get(sid)
         if not paras:
             continue  # check_script_present 가 보고한다
@@ -133,13 +153,19 @@ def check_slide_seconds(deck):
     return problems
 
 
+def _main_total(deck):
+    # pause 장은 말이 없으므로 0초다. 대본이 잘못 달려 있어도 합계에는 넣지 않는다.
+    return sum(seconds(deck.script.get(sid, [])) for sid in deck.main_slides
+               if sid not in deck.pause_slides)
+
+
 def check_total(deck):
     # 부록은 세지 않는다. 넣어 버리면 읽지도 않을 분량 때문에 본편을 깎게 된다.
-    total = sum(seconds(deck.script.get(sid, [])) for sid in deck.main_slides)
-    lo, hi = TOTAL_TARGET - TOTAL_TOL, TOTAL_TARGET + TOTAL_TOL
+    total = _main_total(deck)
+    lo, hi = deck.target - deck.tol, deck.target + deck.tol
     if not (lo <= total <= hi):
         return ['본편 대본 합계 %s — 목표 %s ±%s 를 벗어난다 (허용 %s~%s)'
-                % (_fmt(total), _fmt(TOTAL_TARGET), _fmt(TOTAL_TOL), _fmt(lo), _fmt(hi))]
+                % (_fmt(total), _fmt(deck.target), _fmt(deck.tol), _fmt(lo), _fmt(hi))]
     return []
 
 
@@ -166,8 +192,11 @@ DATA_FRAMES = re.compile(r'''\bdata-frames\s*=\s*["'](\d+)["']''')
 # 플레이어 없는 장이 됐다 — wireDia 쪽 절반이 막으려고 존재하는 바로 그 실패다.
 
 # 컨트롤러는 다섯 갈래다. 도해(wireDia)·시퀀스(createSequence)에 이 덱의 데모 넷
-# (wireEl·wireAssembly·wireJudge·wireWord)이 더해졌다. 전부 첫 인자가 마운트 id 다.
-CONTROLLERS = r'(?:wireDia|createSequence|wireEl|wireAssembly|wireJudge|wireWord)'
+# (wireEl·wireAssembly·wireJudge·wireWord)이 더해졌다. 프론트엔드 성능 덱의 데모 열(wireLoad
+# …wireRecap)도 같다. 전부 첫 인자가 마운트 id 다.
+CONTROLLERS = (r'(?:wireDia|createSequence|wireEl|wireAssembly|wireJudge|wireWord|'
+               r'wireLoad|wireRtt|wireScan|wireBlock|wireSrcset|wirePipe|wireBusy|wireShift|'
+               r'wireThird|wireRecap)')
 REGISTER_MOUNT = re.compile(
     r'''registerBeats\(\s*['"]([^'"]+)['"]\s*,\s*''' + CONTROLLERS + r'''\(\s*['"](\w+)['"]''')
 # 변수를 거쳐 등록되는 길. const seq17=createSequence('mainSeq17',…) 로 마운트 id 를
@@ -425,7 +454,7 @@ def main(argv):
         for check in CHECKS:
             problems.extend(check(deck))
         n_app = len(deck.slides) - len(deck.main_slides)
-        total = sum(seconds(deck.script.get(s, [])) for s in deck.main_slides)
+        total = _main_total(deck)
         print('%s — 본편 %d장(%s) + 부록 %d장'
               % (path, len(deck.main_slides), _fmt(total), n_app))
         for p in problems:
