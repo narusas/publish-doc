@@ -43,6 +43,7 @@ code[class*=language-],pre[class*=language-]{color:#ccc;background:0 0;font-fami
 /* 브라우저 기본 시트의 [hidden]{display:none}은 작성자 규칙에 지므로 여기서 이기게 한다. */
 [hidden]{display:none !important}
 html{scroll-behavior:smooth; scroll-padding-top:24px; overflow-x:hidden; overflow-x:clip}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 body{
   margin:0; background:var(--bg); color:var(--text);
   font-family:var(--sans); line-height:1.7;
@@ -257,7 +258,7 @@ button:focus-visible, .term:focus-visible, a:focus-visible,
   color:var(--text-mut); letter-spacing:1px; text-transform:uppercase;
   border:1px solid var(--border); padding:3px 8px; border-radius:6px; background:var(--bg)
 }
-/* 모델값 표시. 설계 3절: 계산한 값이 실측처럼 읽히면 안 된다. 판정이 아니라 상황 라벨이라 --warn 을 쓴다. */
+/* 모델값 표시. 계산한 값이 실측처럼 읽히면 안 된다. 판정이 아니라 상황 라벨이라 --warn 을 쓴다. */
 .model-note{
   margin:12px 0 0; padding:8px 12px; border-radius:var(--radius-sm); background:var(--bg);
   border:1px solid var(--border); border-left:3px solid var(--warn);
@@ -308,13 +309,21 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
 .lv-bar[data-lane="third"]{background:var(--text-mut)}
 .lv-bar[data-id="server"]{background:var(--warn); opacity:1}
 .lv-mark{position:absolute; top:0; bottom:0; width:1px; background:var(--border-2)}
-.lv-head{position:absolute; top:0; bottom:0; width:2px; margin-left:-1px; background:var(--text)}
+.lv-headbox{position:absolute; inset:0; overflow:hidden; pointer-events:none}
+.lv-head{position:absolute; top:0; bottom:0; left:0; width:100%}
+.lv-head::before{content:""; position:absolute; top:0; bottom:0; left:0; width:2px; background:var(--text)}
 .lv-bar-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:8px 0 0; font-size:13px}
 .cw-out{margin:10px 0 0; font-family:var(--mono); font-size:13px; color:var(--text-dim)}
 .cw-out b{color:var(--text)}
 .cw-rounds{list-style:none; margin:8px 0 0; padding:0; font-family:var(--mono); font-size:12px; color:var(--text-dim)}
 .cw-rounds li{display:grid; grid-template-columns:minmax(0,120px) minmax(0,1fr); gap:8px; align-items:center; margin:3px 0}
 .cw-rounds i{display:block; height:10px; min-width:2px; border-radius:3px; background:var(--accent)}
+/* 스크립트가 시뮬레이터를 그려 넣어도 아래 내용이 밀리지 않게 자리를 잡아 둔다. */
+#heroSim{min-height:572px}
+@media(max-width:600px){#heroSim{min-height:600px}}
+@media(max-width:414px){#heroSim{min-height:674px}}
+@media(max-width:360px){#heroSim{min-height:701px}}
+.lv-others{margin:8px 0 0; font-size:12px; color:var(--text-dim)}
 .lv-now{flex:1 1 160px; min-width:0; font-family:var(--mono); font-size:12px; color:var(--text-dim)}
 .lv-cls{font-family:var(--mono); font-size:12px; color:var(--text)}
 
@@ -393,7 +402,7 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
 
 /* D7 스크롤 대비 상자. 입력 핸들러를 붙이지 않는다.
    Chromium 156 트레이스에서 스크롤 시작이 메인 스레드의 대상 찾기를 기다리면 점유 중에 상자가 움직이지 않았다.
-   radius 없음, 데모의 overflow 해제, isolation 셋이 다 있어야 기다리지 않는다. 사실 노트 V31의 실측 기록을 본다. */
+   radius 없음, 데모의 overflow 해제, isolation 셋이 다 있어야 기다리지 않는다. */
 #busyDemo{overflow:visible}
 .bz-scroll{height:96px; margin:10px 0 0; padding:0 12px; overflow-y:auto; isolation:isolate;
   background:var(--bg); border:1px solid var(--border); font-size:13px}
@@ -509,9 +518,9 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
           <tr><td>뼈대는 떴는데 상품 이미지가 늦다</td><td>늦게 발견된 LCP 이미지 · 과대 이미지</td><td>LCP 요소와 요청 시작 시점</td>
             <td><a class="link" href="#parser">5</a> · <a class="link" href="#imgsize">16</a> · <a class="link" href="#imgformat">17</a> · <a class="link" href="#lcpimage">18</a></td></tr>
           <tr><td>보이는데 클릭이 안 먹는다</td><td>메인 스레드 점유</td><td>Performance의 <span class="term" data-t="Long Task">Long Task</span></td>
-            <td><a class="link" href="#mainthread">9</a> · <a class="link" href="#jscost">13</a> · <a class="link" href="#events">14</a> · <a class="link" href="#thirdparty">15</a></td></tr>
+            <td><a class="link" href="#mainthread">9</a> · <a class="link" href="#forcedlayout">10</a> · <a class="link" href="#jscost">13</a> · <a class="link" href="#events">14</a> · <a class="link" href="#thirdparty">15</a></td></tr>
           <tr><td>화면이 밀린다</td><td>자리 예약 누락 · 뒤늦은 삽입</td><td><code>Layout shift regions</code> 표시</td>
-            <td><a class="link" href="#thirdparty">15</a> · <a class="link" href="#layoutshift">19</a></td></tr>
+            <td><a class="link" href="#firstpaint">7</a> · <a class="link" href="#thirdparty">15</a> · <a class="link" href="#layoutshift">19</a></td></tr>
         </table>
       </div>
 
@@ -606,6 +615,7 @@ table.t td:first-child{color:var(--text)}   /* 표를 훑을 때 눈이 붙잡�
           <li>Capture settings에서 CPU와 Network 스로틀을 고르고, 그 조건을 적어 둡니다. 재측정 때 같은
           조건을 쓰기 위해서입니다.</li>
         </ol>
+        <p class="dim">패널과 항목의 이름은 2026년 11월의 Chrome 기준이고, 버전에 따라 다를 수 있습니다.</p>
       </div>
 
       <p>김주임의 3초는 이제 네 장면으로 나뉘었습니다. 장면마다 몇 초를 썼는지는 아직 알 수 없습니다.</p>
@@ -992,7 +1002,7 @@ Cache-Control: max-age=31536000, immutable</code></pre>
       <div class="sec-head"><span class="kicker">3부 브라우저 안에서 벌어지는 일 · 5장</span></div>
       <h2>🔎 파서가 멈춰도 브라우저는 앞을 읽고 있다 <span class="lvl">🟢</span></h2>
 
-      <p class="lead">문서의 첫 바이트가 도착했으니 이제 그리기만 하면 되는 것처럼 보였습니다. 그런데 김주임이
+      <p class="lead">재방문의 왕복은 캐시로 덜 수 있어도, 처음 오는 사용자의 로드는 그대로입니다. 문서의 첫 바이트가 도착했으니 이제 그리기만 하면 되는 것처럼 보였습니다. 그런데 김주임이
       Network 패널을 다시 열어 보니 요청의 출발 시각이 제각각입니다. head의 CSS와 앱 JS는 문서가 다
       오기도 전에 나갔고, 파서가 앱 JS 앞에 서 있었을 시간인데 그 아래 줄의 서드파티 태그까지 벌써 나가
       있었습니다. 정작 첫 화면에서 가장 큰 상품 이미지는 한참 뒤. 브라우저는 무엇을 보고 출발
@@ -1095,7 +1105,7 @@ document.querySelector('.reco').appendChild(img);</code></pre>
 
       <p>이제 김주임의 Waterfall이 읽힙니다. head의 CSS와 스크립트는 주소가 마크업에 있어서 일찍 출발했습니다.
       상품 이미지는 표의 넷째 줄에 해당합니다. 목록의 이미지마다 <code>loading="lazy"</code>가 붙어 있었고, 첫 화면의
-      큰 상품 이미지도 예외가 아니었습니다. 주소를 눈앞에 두고도 레이아웃을 기다린 셈입니다. 1장의 진단명 "늦게 발견된 LCP 이미지"(<a class="link" href="#lcpimage">18장</a>)가 이 장면입니다.</p>
+      큰 상품 이미지도 예외가 아니었습니다. 주소를 눈앞에 두고도 레이아웃을 기다린 셈입니다. 1장의 진단명 "늦게 발견된 LCP 이미지"(<a class="link" href="#lcpimage">18장</a>)가 이 장면입니다. 주소를 못 찾은 것이 아니라 찾고도 요청을 미룬 경우여서, 18장은 찾는 일과 앞세우는 일을 나눠 봅니다.</p>
 
       <div class="devtools">
         <h4>🛠️ 내 페이지에서 확인하기</h4>
@@ -1246,7 +1256,7 @@ document.querySelector('.reco').appendChild(img);</code></pre>
           <li>Performance 패널에서 로드를 기록하고 Network 트랙을 펼칩니다. 빨간 삼각형이 붙은 요청이 렌더 차단
           요청입니다.</li>
           <li>그 요청에 마우스를 올려 Render-blocking 표시와 Priority를 읽습니다.</li>
-          <li>FCP 표시선이 그 요청이 끝난 뒤에 오는지 봅니다.</li>
+          <li><span class="term" data-t="FCP">FCP</span> 표시선이 그 요청이 끝난 뒤에 오는지 봅니다.</li>
           <li>Coverage 패널의 새로고침 버튼으로 기록을 시작하고 CSS 파일의 <code>Unused bytes</code>를 봅니다. 로드하는 동안 쓰이지 않은 바이트입니다.</li>
         </ol>
       </div>
@@ -1385,7 +1395,7 @@ document.querySelector('.reco').appendChild(img);</code></pre>
       <div class="demo" id="blockDemo" data-model="1">
         <span class="demo-tag">렌더 블로킹 토글</span>
         <p>Hero와 같은 상품목록 모델입니다. 세 전략을 켜고 끄며 첫 픽셀, LCP, 첫 클릭의 위치가 어떻게 바뀌는지 봅니다.
-        여기서 켠 전략은 뒤의 장에 있는 시뮬레이터에도 이어집니다. 켠 전략의 대가는 아래 표시에 함께 나옵니다.</p>
+        여기서 켠 전략은 뒤의 장에 있는 시뮬레이터에도 이어지고, 되돌리기는 여기 보이는 세 전략만 끕니다. 켠 전략의 대가는 아래 표시에 함께 나옵니다.</p>
         <div class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 가정으로 계산한 값입니다.</div>
       </div>
 
@@ -1468,7 +1478,7 @@ document.querySelector('.reco').appendChild(img);</code></pre>
 
       <p class="prereq">전제: <a class="link" href="#firstpaint">7장의 렌더 트리, 레이아웃, 페인트</a></p>
 
-      <p class="lead">첫 픽셀을 앞당긴 김주임은 로드가 끝나면 브라우저의 일도 끝나는 줄 알았습니다. 그런데 상단 캐러셀이
+      <p class="lead">첫 픽셀을 막는 줄을 찾은 김주임은 로드가 끝나면 브라우저의 일도 끝나는 줄 알았습니다. 그런데 상단 캐러셀이
       넘어갈 때마다 화면이 끊깁니다. 네트워크 요청이 하나도 없는 순간인데도 그렇습니다. 캐러셀 코드는 슬라이드의
       <code>left</code>를 프레임마다 바꾸고 있었습니다.</p>
 
@@ -2048,7 +2058,7 @@ document.addEventListener('visibilitychange', draw);  // 돌아오면 바로 맞
       <p class="prereq">전제: <a class="link" href="#parser">5장의 파서와 스캐너</a>, <a class="link" href="#cssom">6장의 CSS와 스크립트 대기</a></p>
 
       <p class="lead">CPU 스로틀을 걸고 상품목록을 다시 기록하자 첫 화면이 노트북에서보다 한참 늦게 뜹니다. 고칠 곳을 찾으려고
-      김주임은 <code>list.jsp</code>를 열었습니다. 그런데 이 파일에는 <code>&lt;script&gt;</code>가 한 줄도 없습니다. 스크립트도 CSS도
+      김주임은 <code>list.jsp</code>를 열었습니다. 그런데 이 파일에는 외부 <code>&lt;script src&gt;</code>가 한 줄도 없습니다. 외부 스크립트도 CSS도
       전부 공통 <code>header.jsp</code>에 있고, 몇 해에 걸쳐 여러 사람이 한 줄씩 보탠 파일입니다. 파서와 CSS에서 본 대기가
       실은 이 파일의 줄 순서에서 시작되는 것인지도 모릅니다.</p>
 
@@ -2160,7 +2170,7 @@ document.addEventListener('visibilitychange', draw);  // 돌아오면 바로 맞
       </div>
 
       <p>다만 footer의 스크립트는 문서가 거기까지 도착해야 찾을 수 있습니다. 2장의 버퍼가 끼어 있으면 더 늦을 수 있습니다. head의
-      <code>defer</code>는 일찍 발견되면서 파서를 막지 않으니, 순서가 필요한 앱 스크립트는 그쪽이 두 장점을 함께 가질 수 있어 보입니다. CSS는 사정이 다릅니다. head의 CSS는 첫 렌더링을 막는 대신 <a class="link" href="#cssom">6장</a>에서 본 스타일 없는 화면을 막아 주므로, 내릴 것이 아니라 <a class="link" href="#firstpaint">7장</a>의 방법으로 줄입니다.</p>
+      <code>defer</code>는 일찍 발견되면서 파서를 막지 않으니, 순서가 필요한 앱 스크립트는 그쪽이 두 장점을 함께 가질 수 있어 보입니다. CSS는 사정이 다릅니다. head의 CSS는 첫 렌더링을 막는 대신 <a class="link" href="#cssom">6장</a>에서 본 스타일 없는 화면을 막아 주므로, 내리기보다 <a class="link" href="#firstpaint">7장</a>의 방법으로 줄이는 쪽이 낫습니다.</p>
 
       <h3>📮 preload는 언제 도는지를 바꾸지 않는다</h3>
 
@@ -2255,10 +2265,9 @@ document.addEventListener('visibilitychange', draw);  // 돌아오면 바로 맞
         </table>
       </div>
 
-      <p>2019년 V8 팀의 글은 그해 기준으로 지배적인 비용이 다운로드와 CPU 실행이라고 적습니다. 파싱·컴파일이 느리다는 옛 인상은 이미
-      그때 낡았습니다. 그래도 사라진 구간은 아닙니다. 2023년 web.dev 글은 스크립트를 평가할 때 먼저 파싱해 문법 오류를 찾고,
-      바이트코드로 컴파일한 뒤 실행한다고 설명하고, 그 일이 긴 태스크가 될 수 있다고 적습니다. 화면이 그려졌다고 로드가 끝난 것은 아니라는 말도
-      같은 글의 것입니다. 김주임의 버튼이 그 상태였습니다.</p>
+      <p>파싱·컴파일이 느리다는 옛 인상은 2019년에 이미 낡았습니다. 그해 V8 팀이 꼽은 지배적인 비용은 다운로드와 CPU 실행입니다. 그래도 사라진 구간은 아닙니다.
+      스크립트를 평가할 때 브라우저는 먼저 파싱해 문법 오류를 찾고, 바이트코드로 컴파일한 뒤 실행하며, 그 일이 긴 태스크가 될 수 있습니다.
+      화면이 그려졌다고 로드가 끝난 것은 아닌 셈입니다(둘 다 2023년 web.dev 글). 김주임의 버튼이 그 상태였습니다.</p>
 
       <p>12장의 <code>defer</code>로 돌아가 보면 석연찮은 데가 있습니다. 2023년 글에 따르면 Chromium은 로드된
       <code>defer</code> 스크립트를 <code>DOMContentLoaded</code>와 같은 태스크에서 돌립니다. 파서를 풀어 주어도 긴 태스크는 남을 수
@@ -2274,10 +2283,11 @@ document.addEventListener('visibilitychange', draw);  // 돌아오면 바로 맞
       <p>나누는 것보다 앞선 질문이 있습니다. 첫 화면에 그 코드가 필요한가. 필요 없는 코드는 <span class="term" data-t="코드 분할">코드 분할</span>로
       뒤로 보낼 수 있습니다.</p>
 
-      <pre class="language-javascript"><code class="language-javascript">compareButton.addEventListener('click', async () =&gt; {
-  const { openCompare } = await import('/js/compare.js');   // 누른 뒤에 받는다
-  openCompare();
-}, { once: true });</code></pre>
+      <pre class="language-javascript"><code class="language-javascript">let compare = null;
+compareButton.addEventListener('click', async () =&gt; {
+  if (!compare) compare = await import('/js/compare.js');   // 처음 누른 뒤에 받는다
+  compare.openCompare();
+});</code></pre>
 
       <p>시뮬레이터의 앱 JS 코드 분할은 첫 화면 JS를 380KB에서 140KB로 줄이고 초기화도 줄인다고 둡니다. 모델값으로 첫 입력 처리는 2328ms에서
       1672ms가 됩니다. 대가는 처음 누르는 사용자가 받는 시간을 기다린다는 것입니다. 동적 <code>import()</code>는 스캐너가 찾지 못해서,
@@ -2321,14 +2331,14 @@ async function renderCards(items) {
   let last = performance.now();
   for (const item of items) {
     appendCard(item);
-    if (performance.now() - last &gt; 50) {   // 매번 말고, 마감이 지났을 때만
+    if (performance.now() - last &gt; 40) {   // 매번 말고, 마감이 지났을 때만
       await yieldToMain();
       last = performance.now();
     }
   }
 }</code></pre>
 
-      <p>폴백을 쓰는 브라우저에서는 이어지는 코드에 우선권이 없지만 메인 스레드를 내주는 일은 그대로입니다. 마감 50ms는 Long Task의 기준에 맞춘 값이고, 응답성과 전체 시간을 놓고 조정할 수 있습니다. 타이머를 깊게 중첩할 때 붙는 최소 지연은 <a class="link" href="#limits">11장</a>에
+      <p>폴백을 쓰는 브라우저에서는 이어지는 코드에 우선권이 없지만 메인 스레드를 내주는 일은 그대로입니다. 흔한 마감은 50ms인데, 이 코드는 마감을 넘긴 뒤에 양보하므로 그 값을 쓰면 태스크마다 50ms를 조금씩 넘습니다. 그래서 40ms로 잡았고, 항목 하나가 길면 이 값으로도 넘을 수 있습니다. 응답성과 전체 시간을 놓고 조정합니다. 타이머를 깊게 중첩할 때 붙는 최소 지연은 <a class="link" href="#limits">11장</a>에
       있습니다.</p>
 
       <div class="devtools">
@@ -2572,11 +2582,11 @@ cards.forEach(card =&gt; observer.observe(card));</code></pre>
       <pre class="language-javascript"><code class="language-javascript">document.write('&lt;script src="https://ad.example.com/loader.js"&gt;&lt;\/script&gt;');</code></pre>
 
       <p>파서는 이 스크립트를 실행하느라 멈췄는데, 스크립트가 다른 스크립트를 넣으니 또 기다립니다. 표준은 <code>document.write()</code>를 쓰지 말라고 강하게
-      권하고, 이렇게 넣은 스크립트를 브라우저가 실행하지 않아도 된다고 허용합니다. 2016년 Chrome 글은 2G 사용자의 최상위 문서에서 다른 사이트의 파서 차단 스크립트를
-      이렇게 넣는 경우 같은 조건에서 실행을 건너뛴다고 적습니다. 로드가 끝난 문서에서 부르면 문서가 통째로 지워집니다.</p>
+      권하고, 이렇게 넣은 스크립트를 브라우저가 실행하지 않아도 된다고 허용합니다. Chrome은 2G 사용자의 최상위 문서에서 다른 사이트의 파서 차단 스크립트를
+      이렇게 넣으면 실행을 건너뜁니다(2016년 글). 로드가 끝난 문서에서 부르면 문서가 통째로 지워집니다.</p>
 
       <p>여기서 "12장대로 <code>async</code>만 붙이면 된다"고 하면 광고가 사라질 수 있습니다. <code>defer</code>·<code>async</code> 스크립트 안의
-      <code>document.write()</code>는 무시됩니다. 스니펫이 이 함수에 기대고 있다면 내용이 아예 나오지 않을 수 있습니다. 2016년 글은 서드파티 대부분에 비동기 방식이 있다고 적으니,
+      <code>document.write()</code>는 무시됩니다. 스니펫이 이 함수에 기대고 있다면 내용이 아예 나오지 않을 수 있습니다. 서드파티 대부분에는 비동기 방식이 있으니(2016년 글),
       제공 업체의 비동기 스니펫을 먼저 찾습니다.</p>
 
       <p><code>document.write</code>가 없어도 연쇄는 남습니다. 스크립트가 DOM에 넣은 스크립트는 스캐너가 찾지 못하고, 앞 스크립트가 돈 뒤에야 출발합니다.
@@ -2589,12 +2599,12 @@ cards.forEach(card =&gt; observer.observe(card));</code></pre>
 
       <h3>🕹️ 늦추면 무엇이 늦어지나</h3>
 
-      <p>12장의 속성을 붙이는 것이 첫 단계입니다. 2019년 web.dev 글은 페이지가 그려지기 전에 돌아야 하는 것이 아니면 비동기로 넣으라고 권하고, 광고처럼 본문 뒤로 미룰 수 있는 내용은
-      본문이 온 뒤에 받는 방법을 듭니다. 곧 쓸 호스트라면 3장의 preconnect도 있습니다.</p>
+      <p>12장의 속성을 붙이는 것이 첫 단계입니다. 페이지가 그려지기 전에 돌아야 하는 것이 아니면 비동기로 넣고, 광고처럼 본문 뒤로 미룰 수 있는 내용은
+      본문이 온 뒤에 받습니다(2019년 web.dev 글의 권고). 곧 쓸 호스트라면 3장의 preconnect도 있습니다.</p>
 
       <div class="demo" id="thirdDemo" data-model="1">
         <span class="demo-tag">서드파티 격납고</span>
-        <p>Hero와 같은 상품목록 모델입니다. 서드파티를 이미지와 폰트 뒤로 미루는 것과 이미지·배너 자리를 예약하는 것을 켜고 끕니다. 여기서 켠 전략은 다른 장의 시뮬레이터에도 이어집니다.</p>
+        <p>Hero와 같은 상품목록 모델입니다. 서드파티를 이미지와 폰트 뒤로 미루는 것과 이미지·배너 자리를 예약하는 것을 켜고 끕니다. 여기서 켠 전략은 다른 장의 시뮬레이터에도 이어지고, 되돌리기는 여기 보이는 두 전략만 끕니다.</p>
         <div class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 가정으로 계산한 값입니다.</div>
       </div>
 
@@ -2976,8 +2986,8 @@ Vary: Accept</code></pre>
         </table>
       </div>
 
-      <p>이미지를 줄여서 직접 건드린 구간은 받는 시간입니다. 가장 큰 칸은 그 위 줄의 <span class="term" data-t="리소스 로드 지연">리소스 로드 지연</span>. 모델값으로는 받기 시작할 때까지 1962ms를 줄에서 보낸 셈입니다.
-      web.dev는 LCP 리소스가 그 페이지의 첫 리소스와 같은 때 출발하는 것을 기준으로 삼고, 이름에 지연이 붙은 두 구간은 0에 가깝게 만들 목표로 봅니다. 또 web.dev의 조사로는 받는 시간이 대부분의 사이트에서 큰 병목이 아니라고 합니다.</p>
+      <p>이미지를 줄여서 직접 건드린 구간은 받는 시간입니다. 가장 큰 칸은 그 위 줄의 <span class="term" data-t="리소스 로드 지연">리소스 로드 지연</span>. 모델값으로는 받기 시작할 때까지 1962ms를 줄에서 보낸 셈입니다. 크기·포맷 열에서 이 칸이 1765ms로 준 것은 모델이 앞에 선 목록 이미지도 함께 줄이기 때문입니다.
+      기준은 LCP 리소스가 그 페이지의 첫 리소스와 같은 때 출발하는 것이고, 이름에 지연이 붙은 두 구간의 목표는 0에 가까운 값입니다. 받는 시간은 대부분의 사이트에서 큰 병목이 아니라는 조사도 있습니다(셋 다 web.dev).</p>
 
       <h3>🐢 첫 화면의 이미지에 lazy를 쓰면</h3>
 
@@ -3107,7 +3117,7 @@ Vary: Accept</code></pre>
 
       <p class="prereq">전제: <a class="link" href="#pipeline">8장의 레이아웃</a>, <a class="link" href="#firstpaint">7장의 폰트 교체</a></p>
 
-      <p class="lead">이미지가 일찍 오기 시작하자 다른 말이 들려옵니다. "구매 버튼을 누르려는데 내려가서 옆의 광고가 눌렸어요." 이미지를 빨리 받는 일과 이미지가 올 자리를 아는 일은 다른 문제였습니다.
+      <p class="lead">이미지를 일찍 받을 길을 찾는 동안 다른 말이 들려옵니다. "구매 버튼을 누르려는데 내려가서 옆의 광고가 눌렸어요." 이미지를 빨리 받는 일과 이미지가 올 자리를 아는 일은 다른 문제였습니다.
       그리고 "밀렸다"는 말에도 점수가 있습니다. 브라우저는 무엇을 재고 있을까요.</p>
 
       <h3>🧮 이동 한 번의 점수</h3>
@@ -3131,7 +3141,7 @@ Vary: Accept</code></pre>
 
       <div class="demo" id="shiftDemo" data-model="1" data-running="false">
         <span class="demo-tag">자리 예약</span>
-        <p>상품목록의 첫 화면입니다. 단계를 넘기며 폰트, 배너, 목록 이미지가 도착할 때 구매 버튼이 어떻게 움직이는지 봅니다. 시점은 <a class="link" href="#heroSim">시뮬레이터</a>의 로드 모델에서 읽습니다.</p>
+        <p>상품목록의 첫 화면입니다. 단계를 넘기며 폰트, 배너, 목록 이미지가 도착할 때 구매 버튼이 어떻게 움직이는지 봅니다. 시점은 <a class="link" href="#heroSim">시뮬레이터</a>의 로드 모델에서 읽습니다. 아래 두 버튼은 이 데모 안에서만 쓰이고 다른 장에서 켠 개선을 따르지 않습니다.</p>
         <div class="picker" role="group" aria-label="조건">
           <button class="pick" id="shiftReserve" aria-pressed="false">이미지·배너 자리 예약</button>
           <button class="pick" id="shiftDefer" aria-pressed="false">서드파티 지연</button>
@@ -3275,18 +3285,18 @@ CSR로 빈 문서에서 시작할 때
 
       <h3>🧾 프레임워크를 바꿔도 남는 것</h3>
 
-      <p>어느 방식을 고르든 결과물은 브라우저가 받는 HTML, CSS, JS, 이미지입니다. 앞 장의 내용은 대부분 그대로 걸립니다.</p>
+      <p>어느 방식을 고르든 결과물은 브라우저가 받는 HTML, CSS, JS, 이미지입니다. 앞 장의 내용은 대부분 그대로 걸립니다. 오른쪽 칸에는 근거가 있는 차이만 올렸고, —가 곧 차이가 없다는 뜻은 아닙니다.</p>
 
       <div class="tw">
         <table class="t">
           <tr><th>앞 장</th><th>그대로 적용되는 것</th><th>달라지는 것</th></tr>
           <tr><td><a class="link" href="#ttfb">2장</a> · <a class="link" href="#connection">3장</a> · <a class="link" href="#cache">4장</a> 연결과 캐시</td><td>TTFB, 왕복, 압축, 캐시 헤더, 파일명 해시</td><td>CSR이면 API 왕복이 첫 화면 앞에 붙는다</td></tr>
           <tr><td><a class="link" href="#parser">5장</a> · <a class="link" href="#cssom">6장</a> · <a class="link" href="#firstpaint">7장</a> · <a class="link" href="#jspdoc">12장</a> 문서와 스크립트</td><td>파서, 스캐너, CSS의 렌더 차단, 폰트, <code>defer</code>의 규칙</td><td>문서를 쓰는 쪽이 JSP에서 프레임워크로 옮겨 간다</td></tr>
-          <tr><td><a class="link" href="#pipeline">8장</a> · <a class="link" href="#forcedlayout">10장</a> · <a class="link" href="#limits">11장</a> 렌더링</td><td>프레임워크도 DOM을 바꾸고, 브라우저는 같은 단계를 돈다. 큰 DOM의 비용도 같다</td><td>확인하지 않았다</td></tr>
+          <tr><td><a class="link" href="#pipeline">8장</a> · <a class="link" href="#forcedlayout">10장</a> · <a class="link" href="#limits">11장</a> 렌더링</td><td>프레임워크도 DOM을 바꾸고, 브라우저는 같은 단계를 돈다. 큰 DOM의 비용도 같다</td><td>—</td></tr>
           <tr><td><a class="link" href="#mainthread">9장</a> · <a class="link" href="#jscost">13장</a> · <a class="link" href="#events">14장</a> JS의 비용</td><td>Long Task, 코드 분할, 긴 작업 쪼개기, 고빈도 이벤트</td><td>CSR의 렌더링이나 SSR의 하이드레이션이 로드 중의 일로 더해진다</td></tr>
-          <tr><td><a class="link" href="#thirdparty">15장</a> 서드파티</td><td>광고와 태그의 비용, 슬롯 자리 예약</td><td>확인하지 않았다</td></tr>
+          <tr><td><a class="link" href="#thirdparty">15장</a> 서드파티</td><td>광고와 태그의 비용, 슬롯 자리 예약</td><td>—</td></tr>
           <tr><td><a class="link" href="#imgsize">16장</a> · <a class="link" href="#lcpimage">18장</a> 이미지</td><td><code>srcset</code>, 포맷, <code>fetchpriority</code></td><td>CSR이면 LCP 이미지가 첫 HTML에 없어 발견이 늦다</td></tr>
-          <tr><td><a class="link" href="#layoutshift">19장</a> 자리 예약</td><td><code>width</code>·<code>height</code>, 늦게 오는 내용의 칸</td><td>확인하지 않았다</td></tr>
+          <tr><td><a class="link" href="#layoutshift">19장</a> 자리 예약</td><td><code>width</code>·<code>height</code>, 늦게 오는 내용의 칸</td><td>—</td></tr>
         </table>
       </div>
 
@@ -3384,17 +3394,19 @@ CSR로 빈 문서에서 시작할 때
 
       <div class="tw">
         <table class="t">
-          <tr><th>증상 (누적, 모델값)</th><th>켠 개선</th><th>FCP</th><th>LCP</th><th>첫 입력</th><th>모델 CLS · 단순 합</th></tr>
-          <tr><td>고치기 전</td><td>없음</td><td>2108ms</td><td>3049ms</td><td>2328ms</td><td>0.21</td></tr>
-          <tr><td>흰 화면이 오래 간다</td><td><a class="link" href="#ttfb">head flush</a>, <a class="link" href="#firstpaint">Critical CSS, <code>font-display: swap</code></a>, <a class="link" href="#jspdoc">앱 JS <code>defer</code></a></td><td>1372ms</td><td>2453ms</td><td>2132ms</td><td>0.21</td></tr>
-          <tr><td>뼈대는 떴는데 상품 이미지가 늦다</td><td><a class="link" href="#connection">이미지 호스트 <code>preconnect</code></a>, <a class="link" href="#lcpimage">LCP 이미지 lazy 제거와 우선순위</a>, <a class="link" href="#imgsize">표시 크기에 맞춘 이미지</a>, <a class="link" href="#imgformat">새 포맷</a></td><td>1372ms</td><td>1432ms</td><td>2132ms</td><td>0.21</td></tr>
-          <tr><td>화면이 밀린다</td><td><a class="link" href="#layoutshift">이미지·배너 자리 예약</a></td><td>1372ms</td><td>1432ms</td><td>2132ms</td><td>0.03</td></tr>
-          <tr><td>보이는데 클릭이 안 먹는다</td><td><a class="link" href="#jscost">앱 JS 코드 분할</a>, <a class="link" href="#thirdparty">서드파티 지연 로드</a></td><td>961ms</td><td>1381ms</td><td>1301ms</td><td>0.03</td></tr>
+          <tr><th>증상 (누적, 모델값)</th><th>켠 개선</th><th>FCP</th><th>LCP</th><th>첫 입력</th><th>첫 픽셀 뒤 안 눌리는 시간</th><th>모델 CLS · 단순 합</th></tr>
+          <tr><td>고치기 전</td><td>없음</td><td>2108ms</td><td>3049ms</td><td>2328ms</td><td>220ms</td><td>0.21</td></tr>
+          <tr><td>흰 화면이 오래 간다</td><td><a class="link" href="#ttfb">head flush</a>, <a class="link" href="#firstpaint">Critical CSS, <code>font-display: swap</code></a>, <a class="link" href="#jspdoc">앱 JS <code>defer</code></a></td><td>1372ms</td><td>2453ms</td><td>2132ms</td><td>760ms</td><td>0.21</td></tr>
+          <tr><td>뼈대는 떴는데 상품 이미지가 늦다</td><td><a class="link" href="#connection">이미지 호스트 <code>preconnect</code></a>, <a class="link" href="#lcpimage">LCP 이미지 lazy 제거와 우선순위</a>, <a class="link" href="#imgsize">표시 크기에 맞춘 이미지</a>, <a class="link" href="#imgformat">새 포맷</a></td><td>1372ms</td><td>1432ms</td><td>2132ms</td><td>760ms</td><td>0.21</td></tr>
+          <tr><td>화면이 밀린다</td><td><a class="link" href="#layoutshift">이미지·배너 자리 예약</a></td><td>1372ms</td><td>1432ms</td><td>2132ms</td><td>760ms</td><td>0.03</td></tr>
+          <tr><td>보이는데 클릭이 안 먹는다</td><td><a class="link" href="#jscost">앱 JS 코드 분할</a>, <a class="link" href="#thirdparty">서드파티 지연 로드</a></td><td>961ms</td><td>1381ms</td><td>1301ms</td><td>340ms</td><td>0.03</td></tr>
         </table>
       </div>
 
       <p>이 순서에서는 이미지 줄과 자리 예약 줄이 자기 증상의 값만 움직입니다. 나머지 두 줄은 그렇지 않습니다. 흰 화면을 위해 켠 개선은 LCP와 첫 입력도 앞당기고, 클릭을 위해 켠 두 개선은 첫 픽셀을 1372ms에서 961ms로 당깁니다(<b>모델값</b>). 그래서 효과는 더해지지 않습니다. 개선 열두 개를 하나씩만 켰을 때 줄어드는 LCP를 합치면 3160ms인데, 전부 켜서 줄어든 LCP는 1668ms입니다(<b>모델값</b>). 개선들이 같은 구간을 겹쳐 줄이고, 한 구간이 줄면 다른 구간이 LCP를 정하기 때문입니다.
       web.dev도 LCP는 어느 한 곳을 빠르게 고쳐서 크게 나아지는 일이 드물다고 적습니다.</p>
+
+      <p>표의 여섯째 열은 다른 이야기를 합니다. 첫 입력의 시각은 앞당겨졌는데, 화면이 보인 뒤 눌리지 않는 시간은 220ms에서 760ms로 늘었습니다. 첫 픽셀이 첫 입력보다 더 많이 당겨졌기 때문입니다. 흰 화면이 줄어든 만큼 셋째 증상이 길어진 셈이고, 전부 켠 뒤의 340ms도 고치기 전보다 깁니다. <code>font-display: swap</code>, 앱 JS <code>defer</code>, 서드파티 지연만 켠 조합에서는 1095ms까지 벌어집니다. 모두 <a class="link" href="#heroSim">시뮬레이터</a>가 계산한 <b>모델값</b>입니다. <a class="link" href="#spa">20장</a>에서 본 SSR의 대가와 같은 모양입니다.</p>
 
       <h3>⚖️ 켰다고 다 앞당겨지지는 않았다</h3>
 
@@ -3421,7 +3433,7 @@ CSR로 빈 문서에서 시작할 때
 
       <ol>
         <li><b>증상부터 고릅니다.</b> 실사용 데이터에서 나쁜 지표와 기기를 확인하고, 그 증상의 개선부터 꺼냅니다.</li>
-        <li><b>속성 몇 개로 끝나는 것을 먼저 넣습니다.</b> 다른 개선을 끈 기본 조건에서 단독으로 켰을 때 LCP 이미지의 lazy 제거는 LCP를 2048ms로, <code>preconnect</code>는 2749ms로, 앱 JS <code>defer</code>는 첫 픽셀을 1652ms로 옮깁니다(<b>모델값</b>). 이미지의 <code>width</code>·<code>height</code>, <code>font-display: swap</code>, LCP 이미지의 <code>fetchpriority</code>도 여기에 듭니다. <code>defer</code>는 스크립트의 실행 순서를 함께 확인합니다.</li>
+        <li><b>속성 몇 개로 끝나는 것을 먼저 넣습니다.</b> 다른 개선을 끈 기본 조건에서 단독으로 켰을 때 LCP 이미지의 lazy 제거는 LCP를 2048ms로, <code>preconnect</code>는 2749ms로, 앱 JS <code>defer</code>는 첫 픽셀을 1652ms로 옮깁니다(<b>모델값</b>). 이미지의 <code>width</code>·<code>height</code>, <code>font-display: swap</code>, LCP 이미지의 <code>fetchpriority</code>도 여기에 듭니다. <code>defer</code>는 스크립트의 실행 순서를 함께 확인합니다. 첫 입력도 같이 잽니다. 기본 220ms이던 첫 픽셀 뒤 안 눌리는 시간이 <code>defer</code> 단독으로 660ms, <code>swap</code> 단독으로 340ms가 됩니다(<b>모델값</b>).</li>
         <li><b>빌드와 이미지 경로를 손대는 것을 넣습니다.</b> 코드 분할, Critical CSS, 표시 크기에 맞춘 이미지, 새 포맷입니다. 작업이 큰 만큼 앞 단계의 측정을 보고 고릅니다.</li>
         <li><b>다른 사람과 정할 것은 일찍 꺼내고 나중에 넣습니다.</b> 서드파티 지연은 측정 누락을 기획과 정해야 하고, 슬롯 자리부터 잡은 뒤에 넣습니다. head flush는 응답이 일찍 커밋되므로 오류 처리를 서버 담당자와 맞춥니다.</li>
       </ol>
@@ -3473,7 +3485,7 @@ CSR로 빈 문서에서 시작할 때
       <div class="sec-head"><span class="kicker">부록 A</span></div>
       <h2>부록 A · DevTools 점검 카드</h2>
 
-      <p class="lead">어느 증상이든 순서는 같습니다. 실사용 데이터를 확인하고, CPU와 Network 스로틀로 조건을 고정하고, Network와 Performance를 본 뒤, 고치고 같은 조건에서 다시 잽니다. 패널을 보는 단계에서 증상별로 볼 곳은 이렇습니다.</p>
+      <p class="lead">어느 증상이든 순서는 같습니다. 실사용 데이터를 확인하고, CPU와 Network 스로틀로 조건을 고정하고, Network와 Performance를 본 뒤, 고치고 같은 조건에서 다시 잽니다. 패널을 보는 단계에서 증상별로 볼 곳은 이렇습니다. 이름은 2026년 11월의 Chrome 기준이고, 버전에 따라 다를 수 있습니다.</p>
 
       <h3>⬜ 흰 화면이 오래 간다</h3>
       <p>진단명: 연결 지연 · 렌더 블로킹. <a class="link" href="#ttfb">2장</a> · <a class="link" href="#connection">3장</a> · <a class="link" href="#cssom">6장</a> · <a class="link" href="#firstpaint">7장</a> · <a class="link" href="#jspdoc">12장</a></p>
@@ -3503,7 +3515,7 @@ CSR로 빈 문서에서 시작할 때
       </div>
 
       <h3>🖱️ 보이는데 클릭이 안 먹는다</h3>
-      <p>진단명: 메인 스레드 점유. <a class="link" href="#mainthread">9장</a> · <a class="link" href="#jscost">13장</a> · <a class="link" href="#events">14장</a> · <a class="link" href="#thirdparty">15장</a></p>
+      <p>진단명: 메인 스레드 점유. <a class="link" href="#mainthread">9장</a> · <a class="link" href="#forcedlayout">10장</a> · <a class="link" href="#jscost">13장</a> · <a class="link" href="#events">14장</a> · <a class="link" href="#thirdparty">15장</a></p>
       <div class="tw">
         <table class="t">
           <tr><th>패널</th><th>표시</th><th>판단</th></tr>
@@ -3516,7 +3528,7 @@ CSR로 빈 문서에서 시작할 때
       </div>
 
       <h3>📐 화면이 밀린다</h3>
-      <p>진단명: 자리 예약 누락 · 뒤늦은 삽입. <a class="link" href="#thirdparty">15장</a> · <a class="link" href="#layoutshift">19장</a></p>
+      <p>진단명: 자리 예약 누락 · 뒤늦은 삽입. <a class="link" href="#firstpaint">7장</a> · <a class="link" href="#thirdparty">15장</a> · <a class="link" href="#layoutshift">19장</a></p>
       <div class="tw">
         <table class="t">
           <tr><th>패널</th><th>표시</th><th>판단</th></tr>
@@ -3559,7 +3571,7 @@ CSR로 빈 문서에서 시작할 때
       <h3>📄 header.jsp의 head</h3>
       <ul class="check">
         <li>이미지 호스트가 따로 있으면 <code>preconnect</code>를 넣었다. 곧 쓸 중요한 호스트만 넣었다 (<a class="link" href="#connection">3장</a>)</li>
-        <li>첫 화면에 필요한 규칙과 <code>@font-face</code>를 Critical CSS로 인라인했다. 나머지 CSS가 첫 화면을 막지 않는다 (<a class="link" href="#firstpaint">7장</a>)</li>
+        <li>필요하면 첫 화면의 규칙과 <code>@font-face</code>를 Critical CSS로 인라인한다. 그렇게 했다면 나머지 CSS가 첫 화면을 막지 않는다 (<a class="link" href="#firstpaint">7장</a>)</li>
         <li>웹폰트에 <code>font-display</code>를 정했다 (<a class="link" href="#firstpaint">7장</a>)</li>
         <li>동기 <code>&lt;script src&gt;</code>가 남아 있다면 이유를 확인했다. 순서가 필요한 스크립트는 <code>defer</code>이고, 다른 파일에 기대지 않는 스크립트만 <code>async</code>다 (<a class="link" href="#jspdoc">12장</a>)</li>
         <li>서드파티 태그는 제공 업체의 비동기 방식이 있으면 그쪽을 쓰고, <code>document.write</code>에 기대는 스니펫이 남아 있는지 봤다 (<a class="link" href="#thirdparty">15장</a>)</li>
@@ -3826,14 +3838,20 @@ function markVisited(id){
   visited.add(id); Store.set('visited', [...visited]); updateProgress();
 }
 tocLinks.forEach(a => { if(visited.has(a.dataset.target)) a.classList.add('done'); });
+const DWELL_MS = 800;
+let dwell = 0;
 const spy = new IntersectionObserver((entries) => {
   entries.forEach(e => {
     if(e.isIntersecting){
       const id = e.target.id;
       tocLinks.forEach(a => a.classList.toggle('active', a.dataset.target === id));
-      markVisited(id);
-      const cur = $(`#toc a[data-target="${id}"]`);
-      if(cur) cur.classList.add('done');
+      /* 링크로 건너뛰는 부드러운 스크롤이 지나치는 절은 읽은 것으로 치지 않는다. */
+      clearTimeout(dwell);
+      dwell = setTimeout(() => {
+        markVisited(id);
+        const cur = $(`#toc a[data-target="${id}"]`);
+        if(cur) cur.classList.add('done');
+      }, DWELL_MS);
     }
   });
 }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
@@ -3927,7 +3945,7 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape'){ closeGlossary(); $('#sidebar').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded','false'); }
 });
 $('#resetBtn').addEventListener('click', () => {
-  if(confirm('학습 진행률과 퀴즈 기록을 모두 지울까요?')){
+  if(confirm('학습 진행률, 퀴즈 기록, 시뮬레이터에서 켠 개선을 모두 지울까요?')){
     Store.clear();
     location.reload();
   }
@@ -3965,7 +3983,7 @@ function wirePicker(sel, onPick){
 }
 
 /* ==== 1장 · 증상 분기기 (D2) =========================================
-   규칙표다. 표시 문구의 근거는 사실 노트 V12·V81과 devtools-frontend 소스, 증상과 장의 대응은 설계 5절이다.
+   규칙표다. 표시 문구는 devtools-frontend 소스의 문자열을 따른다.
    ==================================================================== */
 const Triage = (() => {
   const SYMPTOMS = [
@@ -3973,7 +3991,7 @@ const Triage = (() => {
       steps: [
         'Network 패널에서 첫 문서 요청의 Timing 탭을 열고 Waiting for server response를 봅니다. Chrome 문서가 Waiting (TTFB)라고 부르는 구간입니다.',
         'Performance 패널에서 로드를 기록하고, Network 트랙에서 빨간 삼각형이 붙은 렌더 차단 요청을 찾습니다.',
-        '같은 기록의 FCP 표시선이 그 요청이 끝난 뒤에 오는지 봅니다.',
+        '같은 기록의 FCP(First Contentful Paint, 첫 내용이 그려진 시점) 표시선이 그 요청이 끝난 뒤에 오는지 봅니다.',
       ],
       chapters: ['ttfb', 'connection', 'cssom', 'firstpaint', 'jspdoc'] },
     { id: 'lateimg', label: '뼈대는 떴는데 상품 이미지가 늦다', diagnosis: '늦게 발견된 LCP 이미지 · 과대 이미지',
@@ -3989,14 +4007,14 @@ const Triage = (() => {
         'Interactions 트랙에서 빨간 삼각형이 붙은 200ms 초과 상호작용을 찾습니다.',
         '그 시간대의 Main 트랙에서 빨간 삼각형이 붙은 Long Task를 찾고, 그 안의 JavaScript 호출 스택을 봅니다.',
       ],
-      chapters: ['mainthread', 'jscost', 'events', 'thirdparty'] },
+      chapters: ['mainthread', 'forcedlayout', 'jscost', 'events', 'thirdparty'] },
     { id: 'shift', label: '화면이 밀린다', diagnosis: '자리 예약 누락 · 뒤늦은 삽입',
       steps: [
         'Rendering 탭에서 Layout shift regions를 켜고 페이지를 다시 엽니다. 이동한 영역이 잠깐 강조됩니다.',
         'Performance 패널에서 로드를 기록하고, Layout shifts 트랙의 다이아몬드에 마우스를 올려 이동한 요소를 확인합니다.',
         'Insights의 Layout shift culprits에서 Worst cluster의 링크를 눌러 Summary 탭의 이동 목록을 봅니다.',
       ],
-      chapters: ['thirdparty', 'layoutshift'] },
+      chapters: ['firstpaint', 'thirdparty', 'layoutshift'] },
   ];
   const route = id => SYMPTOMS.find(s => s.id === id) || null;
   return { SYMPTOMS, route };
@@ -4037,7 +4055,7 @@ window.Triage = Triage;
 
 /* ==== D1 · 로드 모델 =================================================
    Hero·7·15·21장이 같은 모델을 다른 조작으로 본다. 입력이 같으면 출력이 같고, 난수와 시계를 쓰지 않는다.
-   수치는 전부 가상 상품목록의 모델값이다. 초기 윈도우의 근거만 사실 노트 V7이다.
+   수치는 전부 가상 상품목록의 모델값이다. 초기 윈도우만 RFC 6928의 값이다.
 
    시간은 정수 ms 다. transfer 와 cpu 에서 반올림하고 그 뒤로는 더하기만 하므로, 서버 시간을
    바꾸면 그만큼만 뒤의 모든 시점이 밀린다. Hero의 논지가 이 성질에 기대고 있다.
@@ -4124,7 +4142,7 @@ const LoadModel = (() => {
   }
 
   const kb = b => `${b / 1000}KB`;
-  /* 사실 노트의 'D1 모델 가정 대조'가 단순화로 판정한 것은 줄 안에 그렇게 적는다.
+  /* 단순화인 가정은 줄 안에 그렇게 적는다.
      always 는 늘 성립하는 가정이고, tradeOffs 는 그 개선을 켰을 때의 대가와 조건이다. */
   function describe(net, on){
     const r = RESOURCES;
@@ -4262,7 +4280,7 @@ const LoadModel = (() => {
     const adReady = span('adServer', 'third', tagEnd, tagEnd + rtt + PAGE.adServerMs, '광고 서버');
     span('banner', 'third', adReady, adReady + send(RESOURCES.banner.bytes, true), '배너 도착');
 
-    /* 폰트 교체 이동은 fontSwap 과 무관하다. 사실 노트 V21: FOIT 와 FOUT 의 CLS 영향은 같다.
+    /* 폰트 교체 이동은 fontSwap 과 무관하다. FOIT 와 FOUT 의 CLS 영향은 같다.
        상자가 폰트보다 먼저 그려졌다고 두는 단순화이고, 그 사실은 CLS 가정 줄이 말한다. */
     const cls = (on.has('reserveSlots') ? 0 : SHIFT.banner + SHIFT.images) + SHIFT.font;
     const { always, tradeOffs } = describe(n, on);
@@ -4333,8 +4351,8 @@ const Sim = (() => {
 window.Sim = Sim;
 
 /* ==== D1 · 화면 ======================================================
-   mount(el, {fixes, net, all, frozen}). fixes 는 이 자리에서 보일 토글, net 은 조건 슬라이더 표시 여부,
-   all 은 그 토글을 한 번에 켜는 버튼 표시 여부다.
+   mount(el, {fixes, all, frozen}). fixes 는 이 자리에서 보일 토글, all 은 그 토글을 한 번에 켜는 버튼 표시 여부다.
+   되돌리기는 이 자리의 토글만 끈다. 다른 장에서 켠 개선은 .lv-others 가 보이고, 모두 끄기가 함께 끈다.
    frozen:'base' 는 Sim 을 보지 않고 아무것도 고치지 않은 기본 조건을 그린다.
 
    재생은 보일 때 한 번 저절로 돌고, 화면을 벗어나면 멈췄다가 돌아오면 이어 간다.
@@ -4386,25 +4404,24 @@ const LoadView = (() => {
       return `<div class="lv-lane"><span class="lv-lane-name">${esc(lane.label)}</span><div class="lv-track">${bars}</div></div>`;
     }).join('');
     const marks = Object.values(r.marks).map(t => `<i class="lv-mark" style="left:${pct(t, axis)}"></i>`).join('');
-    return `${lanes}${marks}<i class="lv-head"></i>`;
+    return `${lanes}${marks}<i class="lv-headbox"><i class="lv-head"></i></i>`;
   }
 
   function controlsHtml(opts){
     const ids = LoadModel.FIXES.filter(f => (opts.fixes || []).includes(f.id));
     const fixes = ids.length ? `<div class="picker">${ids.map(f =>
       `<button class="pick" data-fix="${f.id}" aria-pressed="false">${esc(f.label)}</button>`).join('')}</div>` : '';
-    const net = opts.net ? `<div class="lv-net">${LoadModel.NET_FIELDS.map(f =>
-      `<label>${esc(f.label)} <output></output>
-        <input type="range" data-net="${f.key}" min="${f.min}" max="${f.max}" step="${f.step}"></label>`).join('')}</div>` : '';
     const all = opts.all ? '<button class="sm" data-all>전부 켜기</button> ' : '';
-    const reset = fixes || net ? '<button class="sm ghost" data-reset>↺ 되돌리기</button>' : '';
-    return fixes + net + all + reset;
+    const reset = fixes ? '<button class="sm ghost" data-reset>↺ 되돌리기</button>' : '';
+    const others = fixes ? '<p class="lv-others" hidden><span></span> <button class="sm ghost" data-clear>모두 끄기</button></p>' : '';
+    return fixes + all + reset + others;
   }
 
   function mount(el, opts = {}){
     if(el._loadView) el._loadView.destroy();
     const frozen = opts.frozen === 'base';
-    const shown = frozen ? { ...opts, fixes: [], net: false } : opts;
+    const shown = frozen ? { ...opts, fixes: [] } : opts;
+    const shownIds = shown.fixes || [];
 
     let note = $('.model-note', el);
     if(!note){
@@ -4413,7 +4430,7 @@ const LoadView = (() => {
       note.innerHTML = NOTE;
       el.appendChild(note);
     }
-    /* 한 문장은 늘 보이고 가정 목록은 접는다. 켠 개선의 대가는 접으면 안 된다(사용자 결정). */
+    /* 한 문장은 늘 보이고 가정 목록은 접는다. 켠 개선의 대가는 접으면 안 된다. */
     const tradeOffs = document.createElement('ul');
     const fold = document.createElement('details');
     fold.innerHTML = '<summary>가정 자세히 보기</summary><ul></ul>';
@@ -4472,10 +4489,10 @@ const LoadView = (() => {
       paint();
     }
 
-    /* 재생 중 매 프레임 돈다. 재배치 없이 재생선과 글자만 바꾼다. */
+    /* 재생 중 매 프레임 돈다. 재생선은 transform 으로 옮겨 레이아웃을 돌리지 않는다. */
     function paint(){
       const t = Math.round(pos);
-      head.style.left = pct(pos, axis);
+      head.style.transform = `translateX(calc(${pct(pos, axis)} - 1px))`;
       scrub.value = t;
       frames.forEach(f => { f.el.dataset.past = t >= f.t ? '1' : '0'; });
       const active = result.spans.filter(s => s.start <= t && t < s.end).map(s => s.label);
@@ -4508,11 +4525,13 @@ const LoadView = (() => {
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      $$('[data-net]', root).forEach(input => {
-        const f = LoadModel.NET_FIELDS.find(x => x.key === input.dataset.net);
-        input.value = net[f.key];
-        $('output', input.parentNode).textContent = `${net[f.key]}${f.unit}`;
-      });
+      /* 상태는 장 사이에 이어지므로, 이 자리에 버튼이 없는 개선도 값에 들어 있다는 것을 보인다. */
+      const elsewhere = LoadModel.FIXES.filter(f => fixes.includes(f.id) && !shownIds.includes(f.id));
+      const others = $('.lv-others', root);
+      if(others){
+        others.hidden = !elsewhere.length;
+        $('span', others).textContent = `다른 장에서 켠 개선 ${elsewhere.length}개: ${elsewhere.map(f => f.label).join(', ')}`;
+      }
 
       if(!running && !started) pos = reducedMotion() ? axis : 0;
       pos = Math.min(pos, axis);
@@ -4525,7 +4544,8 @@ const LoadView = (() => {
       if(step) seek(Number(step.dataset.step));
       else if(fix) Sim.setFix(fix.dataset.fix, fix.getAttribute('aria-pressed') !== 'true');
       else if(hit('[data-all]')) Sim.setFixes(opts.fixes);
-      else if(hit('[data-reset]')) Sim.reset();
+      else if(hit('[data-reset]')) Sim.setFixes(Sim.get().fixes.filter(id => !shownIds.includes(id)));
+      else if(hit('[data-clear]')) Sim.reset();
       else if(hit('[data-play]')){
         resume = false;
         started = true;
@@ -4534,7 +4554,6 @@ const LoadView = (() => {
     });
     root.addEventListener('input', e => {
       if(e.target === scrub) seek(Number(scrub.value));
-      else if(e.target.dataset.net) Sim.setNet({ [e.target.dataset.net]: Number(e.target.value) });
     });
 
     const unsubscribe = frozen ? () => {} : Sim.subscribe(render);
@@ -4578,7 +4597,7 @@ LoadView.mount($('#recapSim'), { fixes: LoadModel.FIXES.map(f => f.id), all: tru
 /* ==== 3장 · 첫 왕복 계산기 (D3) ======================================
    왕복 수와 시간은 LoadModel.transfer 의 값이고, 줄별 크기는 transfer 가 쓰는 LoadModel.windowSizes 의
    값이다. 여기서 다시 계산하지 않는다. Sim 의 상태와 무관한 이 자리의 조작이다.
-   근거는 사실 노트 V7·V41이고, 데운 연결의 배수는 모델값이다.
+   데운 연결의 배수는 모델값이다.
    ==================================================================== */
 (() => {
   const root = $('#slowDemo');
@@ -4646,7 +4665,7 @@ LoadView.mount($('#recapSim'), { fixes: LoadModel.FIXES.map(f => f.id), all: tru
 })();
 
 /* ==== 5장 · 파서와 스캐너 (D4) ========================================
-   시간이 아니라 순서만 보인다. 근거는 사실 노트 V15·V16·V18이다.
+   시간이 아니라 순서만 보인다.
    line 은 스캐너가 읽은 줄, parser 는 파서가 처리 중인 줄이다.
    discovered 는 그 단계에 스캐너가 찾은 것, late 는 CSS나 JS가 처리된 뒤에야 요청된 것이다.
    ==================================================================== */
@@ -4763,7 +4782,7 @@ window.Scanner = Scanner;
 
 /* ==== 12장 · 스크립트 타임라인 (D9) ==================================
    head 의 스크립트 하나를 방식별로 돌린다. 값은 전부 아래 가정에서 나오는 모델값이다.
-   근거는 사실 노트 V52다. 표준이 정한 것은 순서이고, 시간은 이 표의 가정이다.
+   표준이 정한 것은 순서이고, 시간은 이 표의 가정이다.
 
    slow 는 스크립트가 파싱 뒤에 도착하는 경우다. async 가 파서를 끊지 않게 되는 조건을 보인다.
    ==================================================================== */
@@ -4864,7 +4883,7 @@ window.ScriptTimeline = ScriptTimeline;
     time.innerHTML = lane('파서', parseBars(result)) +
       lane('스크립트 받기', bar('download', 'third', result.reachAt, result.downloadEnd, '받기')) +
       lane('스크립트 실행 · 메인 스레드', bar('exec', 'main', result.execStart, result.execEnd, '실행')) +
-      `<i class="lv-mark" style="left:${pct(result.domReady)}"></i><i class="lv-head"></i>`;
+      `<i class="lv-mark" style="left:${pct(result.domReady)}"></i><i class="lv-headbox"><i class="lv-head"></i></i>`;
     const gap = result.parseGaps.reduce((sum, g) => sum + g.end - g.start, 0);
     time.setAttribute('aria-label', `파서 멈춤 ${gap}ms, 실행 시작 ${result.execStart}ms, DOMContentLoaded ${result.domReady}ms`);
     $('[data-k="gap"] .mx-v', out).textContent = `${gap}ms`;
@@ -4884,7 +4903,7 @@ window.ScriptTimeline = ScriptTimeline;
     const last = result.events.length - 1, e = result.events[at];
     root.dataset.step = at;
     noteEl.textContent = e.note;
-    $('.lv-head', time).style.left = pct(e.t);
+    $('.lv-head', time).style.transform = `translateX(calc(${pct(e.t)} - 1px))`;
     prev.disabled = at === 0;
     next.disabled = at === last;
     pos.textContent = `${e.t}ms · ${at + 1} / ${last + 1}단계`;
@@ -4932,7 +4951,7 @@ window.ScriptTimeline = ScriptTimeline;
 
 
 /* ============================================================
-   D6 파이프라인 점등. 경로는 사실 노트 V28의 분류이고 컴포지터 처리 조건을 만족할 때의 값이다.
+   D6 파이프라인 점등. 경로는 컴포지터 처리 조건을 만족할 때의 값이다.
    ============================================================ */
 const Pipeline = (() => {
   const STAGES = [
@@ -5216,7 +5235,7 @@ window.Thrash = Thrash;
 })();
 /* ==== 16장 · srcset 선택기 (D11) =====================================
    슬롯 폭 × DPR 을 덮는 후보 중 가장 작은 것을 고르고, 없으면 가장 큰 후보를 고른다.
-   표준은 선택을 구현에 맡겼다. 이 규칙은 사실 노트 V68의 단순화이고 데모 안에 그렇게 적는다.
+   표준은 선택을 구현에 맡겼다. 이 규칙은 단순화이고 데모 안에 그렇게 적는다.
    ==================================================================== */
 const Srcset = (() => {
   const CANDIDATES = [400, 800, 1200, 1600].map(w => ({ name: `hero-${w}.jpg`, w }));
@@ -5246,7 +5265,7 @@ window.Srcset = Srcset;
   const view = $('#srcsetView'), viewOut = $('#srcsetViewOut'), bars = $('#srcsetBars'), out = $('#srcsetOut');
   const sizesPick = $('#srcsetSizes'), dprPick = $('#srcsetDpr');
   const top = CANDIDATES[CANDIDATES.length - 1].w;
-  /* 4:3 사진을 픽셀당 4바이트로 계산한다. 사실 노트 V33. */
+  /* 4:3 사진을 픽셀당 4바이트로 계산한다. */
   const size = w => ({ h: w * 3 / 4, mb: (w * (w * 3 / 4) * 4 / 1e6).toFixed(1) });
 
   sizesPick.innerHTML = SIZES.map(s => `<button class="pick" data-sizes="${s.id}"><code>${esc(s.label)}</code></button>`).join('');
@@ -5285,12 +5304,12 @@ window.Srcset = Srcset;
 })();
 
 /* ==== 19장 · 자리 예약 (D12) =========================================
-   shiftScore 와 session 은 사실 노트 V10의 식이다. 경계값은 V80의 web-vitals 조건을 따른다.
+   shiftScore 와 session 은 CLS 정의의 식이다. 경계값은 web-vitals 라이브러리의 조건을 따른다.
    앞 이동과 1000ms 미만, 첫 이동과 5000ms 미만이면 같은 윈도우다.
 
    GEOMETRY 의 영향·거리는 이 페이지를 위해 정한 가정이고, 곱이 LoadModel.SHIFT 와 같아야 한다(테스트가 잡는다).
    시점은 LoadModel 에서 읽는다. 폰트는 FCP 앞에 도착해도 상자가 먼저 그려졌다고 두는 모델이라
-   D12 는 그 이동을 FCP 시점에 둔다. 사실 노트 'D1 모델 가정 대조'를 본다.
+   D12 는 그 이동을 FCP 시점에 둔다.
    ==================================================================== */
 const Cls = (() => {
   const GAP_MS = 1000, CAP_MS = 5000;

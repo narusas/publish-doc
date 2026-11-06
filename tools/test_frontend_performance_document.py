@@ -1038,3 +1038,18 @@ def test_loaf_is_expanded_where_the_body_names_it(sections):
 
 def test_rtt_has_a_term_in_the_body(src):
     assert 'class="term" data-t="RTT"' in src
+
+
+def test_no_process_words_in_the_source(src):
+    for word in ('사실 노트', '사용자 결정', '확인하지 않았다', '설계 3절', '설계 5절'):
+        assert word not in src
+
+
+def test_devtools_names_carry_the_version_caveat(sections):
+    for cid in ('triage', 'ap-devtools'):
+        assert '2026년 11월의 Chrome 기준' in text_of(sections[cid])
+
+
+def test_chapter_12_lead_agrees_with_the_inline_script(sections):
+    assert '외부 <code>&lt;script src&gt;</code>가 한 줄도 없습니다' in sections['jspdoc']
+

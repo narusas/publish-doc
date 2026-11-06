@@ -205,8 +205,8 @@ def test_triage_has_four_symptoms(page):
 @pytest.mark.parametrize('sid,chapters', [
     ('blank', ['ttfb', 'connection', 'cssom', 'firstpaint', 'jspdoc']),
     ('lateimg', ['parser', 'imgsize', 'imgformat', 'lcpimage']),
-    ('nointeract', ['mainthread', 'jscost', 'events', 'thirdparty']),
-    ('shift', ['thirdparty', 'layoutshift']),
+    ('nointeract', ['mainthread', 'forcedlayout', 'jscost', 'events', 'thirdparty']),
+    ('shift', ['firstpaint', 'thirdparty', 'layoutshift']),
 ])
 def test_each_symptom_routes_to_existing_chapters(page, sid, chapters):
     route = page.evaluate('id => Triage.route(id)', sid)
@@ -886,11 +886,11 @@ def test_mount_ignores_unknown_fix_ids(browser):
     assert pg.errors == []
 
 
-def test_net_controls_drive_the_shared_state(browser):
+def test_net_state_reaches_a_mounted_view(browser):
     pg = browser()
-    pg.evaluate(MOUNT, {'net': True})
-    assert pg.locator('#probe [data-net]').count() == 4
-    pg.fill('#probe [data-net="rttMs"]', '200')
+    pg.evaluate(MOUNT, {'fixes': ['deferJs']})
+    assert pg.locator('[data-net]').count() == 0
+    pg.evaluate('Sim.setNet({rttMs: 200})')
     assert pg.evaluate('Sim.get().net.rttMs') == 200
     assert '1000' in mark_text(pg, '#probe', 'ttfb')
 
@@ -2646,3 +2646,116 @@ def test_chapter_21_order_list_numbers_are_the_model_output(page, src):
     assert 'lazy 제거는 LCP를 %dms로' % model(page, ['noLazyLcp'])['marks']['lcp'] in text
     assert '%dms로' % model(page, ['preconnect'])['marks']['lcp'] in text
     assert '첫 픽셀을 %dms로' % model(page, ['deferJs'])['marks']['fcp'] in text
+
+
+DEAD_ROWS = [(0, []), (1, ['earlyFlush', 'criticalCss', 'fontSwap', 'deferJs'])]
+DEAD_ROWS.append((2, DEAD_ROWS[1][1] + ['preconnect', 'noLazyLcp', 'lcpPriority', 'responsiveImg', 'modernFormat']))
+DEAD_ROWS.append((3, DEAD_ROWS[2][1] + ['reserveSlots']))
+DEAD_ROWS.append((4, DEAD_ROWS[3][1] + ['splitJs', 'deferThirdParty']))
+
+
+def dead_window(page, fixes):
+    marks = model(page, fixes)['marks']
+    return marks['firstInput'] - marks['fcp']
+
+
+@pytest.mark.parametrize('index,fixes', DEAD_ROWS)
+def test_chapter_21_dead_window_column_is_the_model_output(page, src, index, fixes):
+    body = src[src.index('id="recap"'):]
+    table = next(t for t in re.findall(r'<table.*?</table>', body, flags=re.S) if '첫 픽셀 뒤 안 눌리는 시간' in t)
+    row = re.findall(r'<tr>.*?</tr>', table, flags=re.S)[index + 1]
+    cells = re.findall(r'<td>(.*?)</td>', row)
+    assert cells[5] == '%dms' % dead_window(page, fixes)
+
+
+def test_chapter_21_says_the_dead_window_grows(page, src):
+    start = src.index('id="recap"')
+    para = next(t for t in re.findall(r'<p\b[^>]*>(.*?)</p>', src[start:], flags=re.S) if '여섯째 열' in t)
+    assert '%dms에서 %dms로' % (dead_window(page, []), dead_window(page, DEAD_ROWS[1][1])) in para
+    assert '%dms' % dead_window(page, ALL_FIXES) in para
+    assert '%dms' % dead_window(page, ['fontSwap', 'deferJs', 'deferThirdParty']) in para
+    assert '모델값' in para and '#heroSim' in para
+    step = next(t for t in re.findall(r'<li>(.*?)</li>', src[start:], flags=re.S) if '속성 몇 개로' in t)
+    assert '%dms' % dead_window(page, ['deferJs']) in step and '%dms' % dead_window(page, ['fontSwap']) in step
+    assert '모델값' in step
+
+
+def test_other_chapter_fixes_are_listed_in_each_view(browser):
+    pg = browser()
+    pg.evaluate("LoadModel.FIXES.forEach(f => Sim.setFix(f.id, true))")
+    block = pg.locator('#blockDemo .lv-others')
+    third = pg.locator('#thirdDemo .lv-others')
+    assert block.is_visible() and third.is_visible()
+    assert '다른 장에서 켠 개선 9개' in block.inner_text()
+    assert '다른 장에서 켠 개선 10개' in third.inner_text()
+    assert '서드파티 지연 로드' in block.inner_text()
+    assert pg.locator('#recapSim .lv-others').is_visible() is False
+    assert pg.locator('#heroSim .lv-others').count() == 0
+    pg.reload()
+    assert '다른 장에서 켠 개선 9개' in pg.locator('#blockDemo .lv-others').inner_text()
+
+
+def test_nothing_elsewhere_hides_the_list(browser):
+    pg = browser()
+    assert pg.locator('#blockDemo .lv-others').is_visible() is False
+    pg.evaluate("Sim.setFix('deferJs', true)")
+    assert pg.locator('#blockDemo .lv-others').is_visible() is False
+    assert '1개' in pg.locator('#thirdDemo .lv-others').inner_text()
+
+
+def test_chapter_reset_clears_only_the_fixes_it_shows(browser):
+    pg = browser()
+    show_demo(pg, '#blockDemo')
+    pg.evaluate("Sim.setFixes(['deferJs', 'fontSwap', 'splitJs', 'noLazyLcp'])")
+    pg.locator('#blockDemo [data-reset]').click()
+    assert pg.evaluate('Sim.get().fixes') == ['splitJs', 'noLazyLcp']
+    pg.locator('#blockDemo [data-clear]').click()
+    assert pg.evaluate('Sim.get().fixes') == []
+    assert pg.locator('#blockDemo .lv-others').is_visible() is False
+
+
+def test_other_fix_list_keeps_360_and_blocked_storage(browser):
+    pg = browser(width=360, height=740, block_storage=True)
+    pg.evaluate("LoadModel.FIXES.forEach(f => Sim.setFix(f.id, true))")
+    assert pg.locator('#blockDemo .lv-others').is_visible()
+    assert pg.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+    assert pg.errors == []
+
+
+def test_chapter_13_deadline_stays_under_the_long_task_line(src):
+    deadline = int(re.search(r'performance\.now\(\) - last &gt; (\d+)', src).group(1))
+    assert deadline < 50
+
+
+def test_visited_waits_for_a_dwell(browser):
+    pg = browser()
+    pg.evaluate("document.querySelector('#recap').scrollIntoView({behavior: 'instant'})")
+    pg.wait_for_timeout(100)
+    pg.evaluate("document.querySelector('#spa').scrollIntoView({behavior: 'instant'})")
+    pg.wait_for_timeout(1100)
+    visited = json.loads(pg.evaluate("localStorage.getItem('feperf:visited') || '[]'"))
+    assert 'spa' in visited and 'recap' not in visited
+
+
+def test_reduced_motion_turns_smooth_scrolling_off(browser):
+    pg = browser(reduced_motion=True)
+    assert pg.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == 'auto'
+
+
+@pytest.mark.parametrize('sel', ['#heroSim', '#scriptDemo'])
+def test_playhead_moves_by_transform(browser, sel):
+    pg = browser(reduced_motion=True)
+    head = pg.evaluate("s => { const h = document.querySelector(s + ' .lv-head'); return [h.style.left, h.style.transform]; }", sel)
+    assert head[0] == ''
+    if sel == '#heroSim':
+        assert head[1].startswith('translateX')
+
+
+@pytest.mark.parametrize('width', [1280, 360])
+def test_hero_keeps_its_place_before_mount(browser, width):
+    pg = browser(width=width, height=740)
+    got = pg.evaluate("""() => {
+        const el = document.querySelector('#heroSim');
+        return [parseFloat(getComputedStyle(el).minHeight), el.getBoundingClientRect().height];
+    }""")
+    assert got[0] > 0 and got[1] - got[0] <= 2
