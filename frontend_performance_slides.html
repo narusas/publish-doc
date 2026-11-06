@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>프론트엔드 성능 — 발표 덱</title>
+<!-- 말한 시간의 목표 92:00 ±4:00. tools/check_slides.py 가 읽는다. -->
+<meta name="deck-target" content="5520,240">
+<style>
+/* ==== DECK:CORE:CSS ==== */
+:root{
+  --stage-w:1280px; --stage-h:720px;
+  --bg:#070b12; --panel:#111a28; --panel-2:#172133;
+  --border:#233046; --border-2:#32425e;
+  --text:#e8eef7; --text-dim:#9fb0c6; --text-mut:#8698b3;
+  --accent:#2dd4bf; --warn:#fbbf24; --ok:#34d399; --no:#fb7185;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:"Pretendard Variable","Pretendard",-apple-system,BlinkMacSystemFont,system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+
+  /* 등장인물 색과 채널 색. 출처: oauth2_tutorial.html 9-37 (:root).
+     이 열세 개는 덱마다 다른 '색 취향'이 아니라 공유 부품이 쓰는 값이다 —
+     시퀀스 플레이어의 채널 선(--front/--back/--ui)과 .dia 의 노드 색(--user 등)이
+     이것들을 직접 읽는다. 정의가 없으면 그 선언은 computed-value 시점에 통째로
+     무효가 되어 'stroke:var(--front)' 가 노란 파선이 아니라 아예 사라진다.
+     그래서 부품과 함께 코어가 들고 다니고, 색 언어가 정말 다른 덱은
+     ASSET:CSS 의 :root 에서 같은 이름을 덮어쓰면 된다.
+     --radius/--shadow 는 색이 아니라 상자 모양이라 같은 자리에 둔다. */
+  --bg-soft:#0e1626;
+  --user:#38bdf8;     /* 사용자 */
+  --browser:#22d3ee;  /* 브라우저 */
+  --client:#34d399;   /* 클라이언트/앱 */
+  --auth:#fbbf24;     /* 인증서버 */
+  --api:#fb7185;      /* API 서버 */
+  --oidc:#a78bfa;     /* OIDC */
+  --bad:#f87171;
+  --front:#fbbf24;    /* 프론트채널 */
+  --back:#34d399;     /* 백채널 */
+  --ui:#7c8aa3;       /* 사람 행동 */
+  --radius:14px;
+  --shadow:0 16px 40px rgba(0,0,0,.38);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiased}
+
+/* 무대: 1280x720 고정 좌표계를 통째로 확대·축소한다.
+   반응형으로 글자가 커졌다 작아지면 뒷자리 가독성이 화면마다 달라진다. */
+#viewport{position:fixed;inset:0;display:grid;place-items:center;background:#000}
+#stage{
+  position:relative;width:var(--stage-w);height:var(--stage-h);
+  transform-origin:center center;background:var(--bg);
+  /* clip 은 hidden 과 달리 스크롤 상자를 만들지 않는다. hidden 이면 화면 밖에 접혀
+     있는 #notes(720.4~757.4px) 때문에 scrollHeight 가 757 이 되고, 무대 안에서 일어난
+     클릭(퀴즈 보기 버튼)이 브라우저의 '보이게 스크롤' 을 부르면 무대가 37px 밀려
+     올라간 채 그대로 남는다. s52 에서 제목이 -21.5px 로 잘렸다(6/6 재현).
+     clip 을 모르는 브라우저는 앞줄의 hidden 으로 떨어져 옛 동작(그리고 옛 버그)을
+     그대로 쓴다 — 선언이 통째로 무효가 되어 무대 밖으로 슬라이드가 흘러나오는 것보다
+     낫다. 슬라이드 넘김 때 scrollTop 을 0 으로 돌리는 방법도 있지만 그건 이 버그를
+     못 고친다 — 스크롤을 일으키는 클릭이 이미 그 장에 도착한 뒤에 일어난다. */
+  overflow:hidden;overflow:clip;
+}
+.slide{
+  position:absolute;inset:0;padding:72px 88px 88px;
+  display:flex;flex-direction:column;justify-content:center;
+  opacity:0;visibility:hidden;
+}
+.slide.on{opacity:1;visibility:visible}
+.slide h2{font-size:44px;line-height:1.25;letter-spacing:-1px;margin:0 0 28px;font-weight:800}
+.slide p{font-size:26px;line-height:1.7;color:var(--text-dim);margin:0 0 16px}
+.slide code{font-family:var(--mono);font-size:22px;color:var(--accent)}
+
+/* 상단 진행 바 두 줄 — 위는 위치, 아래는 예정 대비 실제 */
+#bars{position:absolute;left:0;right:0;top:0;height:6px;z-index:5}
+#barPos,#barTime{position:absolute;left:0;height:3px;transition:width .25s}
+#barPos{top:0;background:var(--accent)}
+#barTime{top:3px;background:var(--ok)}
+#barTime.behind{background:var(--warn)}
+
+#hud{
+  position:absolute;right:20px;top:16px;z-index:5;display:flex;gap:14px;align-items:center;
+  font-family:var(--mono);font-size:13px;color:var(--text-mut);
+}
+#hud .clock{color:var(--text-dim)}
+#hud .clock.running{color:var(--ok)}
+
+/* 단계 공개 — data-beat 이상이 되면 .vis 가 붙는다 */
+.build{opacity:0;transform:translateY(6px);transition:opacity .22s,transform .22s}
+.build.vis{opacity:1;transform:none}
+
+/* 노트 서랍 — 발표자 창을 못 띄울 때의 대체 수단 */
+#notes{
+  position:absolute;left:0;right:0;bottom:0;max-height:38%;z-index:6;
+  background:rgba(7,11,18,.97);border-top:1px solid var(--border-2);
+  padding:18px 28px;overflow:auto;font-size:19px;line-height:1.75;color:var(--text-dim);
+  transform:translateY(101%);transition:transform .2s;
+}
+#notes.on{transform:none}
+#notes p{margin:0 0 10px;font-size:19px}
+/* 두 겹침 창은 ↑↓ 로 굴리려고 포커스를 받는다(tabindex="-1"). 무대에 포커스 테두리가
+   뜨면 프로젝터에 그대로 보이므로 지운다 — 키보드 이동용 포커스가 아니라
+   '이 상자가 스크롤 주인'이라는 표시일 뿐이다. */
+#notes:focus,#overview:focus{outline:none}
+
+/* 개요 그리드 — 글자만 빽빽한 슬라이드를 한눈에 찾아내는 자리 */
+#overview{
+  position:absolute;inset:0;z-index:7;background:rgba(4,7,13,.98);
+  padding:28px;overflow:auto;display:none;
+  grid-template-columns:repeat(6,1fr);gap:12px;align-content:start;
+  /* 행 높이를 min-content 로 못 박는다. 기본값(auto)으로 두면 브라우저가 행 트랙을
+     정할 때 제목이 아직 한 줄이라 74px(= .ov-cell 의 min-height)에서 굳고, 그 뒤
+     실제 1fr 폭에서 제목이 두 줄로 접히면 칸 내용이 트랙을 넘겨 0:xx 시간 이름표가
+     칸 밖으로 밀려난다 — 예순일곱 칸 중 예순한 칸이 그랬다.
+     minmax(74px, auto|min-content|max-content) 로는 안 고쳐진다. 고정 최솟값이
+     들어가는 순간 같은 74px 경로로 되돌아간다. 바닥은 .ov-cell 의 min-height 가
+     이미 들고 있으므로(칸의 min-content 기여가 74px 아래로 못 내려간다) 여기서는
+     최댓값만 말한다.
+     이 화면은 설계 10절이 '눈 검사'의 도구로 지정한 자리다. 도구가 깨져 보이면
+     그 도구로 내린 판정도 못 믿는다. */
+  grid-auto-rows:min-content;
+}
+#overview.on{display:grid}
+.ov-cell{
+  border:1px solid var(--border);border-radius:8px;background:var(--panel);
+  padding:10px;cursor:pointer;font-size:12px;line-height:1.4;color:var(--text-mut);
+  min-height:74px;
+}
+.ov-cell:hover{border-color:var(--accent)}
+.ov-cell.cur{border-color:var(--accent);background:var(--panel-2)}
+.ov-cell .n{font-family:var(--mono);font-size:10px;color:var(--accent);display:block;margin-bottom:4px}
+.ov-cell .t{color:var(--text-dim);display:block;font-weight:600}
+.ov-cell .s{font-family:var(--mono);font-size:10px;display:block;margin-top:4px}
+
+#toast{
+  position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:8;
+  background:var(--panel-2);border:1px solid var(--border-2);border-radius:8px;
+  padding:10px 16px;font-size:15px;color:var(--text-dim);opacity:0;transition:opacity .2s;
+}
+#toast.on{opacity:1}
+/* ==== /DECK:CORE:CSS ==== */
+
+/* ==== DECK:STAGE:CSS ==== */
+/* 무대용 명도 대비 상향. 회의실 조명이 밝아도 뒷자리에서 읽히도록. 파일럿과 같은 값. */
+:root{ --bg:#04070d; --text-dim:#c3d1e2; --text-mut:#a3b4c9; }
+
+/* 튜토리얼의 section 규칙(margin-bottom)이 절대배치된 .slide 의 높이를 갉아먹는다 */
+.slide{margin:0}
+
+/* ---- 활자 하한 ----
+   기준: 본문 24px, 코드 20px (1280x720 좌표계). 뒷자리에서 읽히는 최소치다.
+   내용을 나르는 요소는 예외 없이 이 선을 지킨다. 예외에도 바닥이 있다 — 줄마다 제
+   바닥을 들고 있고, 더 줄이는 것만 막는다.
+
+   ==== 예외 목록 시작 ====
+   형식: [셀렉터] 바닥 Npx — 근거. tools/test_deck_behavior.py 의
+   EXEMPT['frontend_performance_slides.html'] 과
+   test_the_font_floor_exemptions_match_their_css_comment 가 이 목록을 한 글자씩
+   대조한다. 한쪽만 고치면 그 테스트가 잡는다. 뼈대에는 예외가 없다.
+   ==== 예외 목록 끝 ==== */
+
+/* ---- 산문 build 슬라이드의 목록 (Task 2 fix) ----
+   코어 CSS 는 li 의 크기를 정하지 않는다. 골격의 s02 가 목록이라 여기서 하한을 준다. */
+.slide ul,.slide ol{margin:0;padding-left:1.1em}
+.slide li{font-size:26px;line-height:1.6;color:var(--text-dim);margin:0 0 12px}
+.slide li b{color:var(--text)}
+.slide .suspects li{font-size:26px}
+
+/* ---- 도해 (Task 4) ----
+   원본 .dia 는 본문 폭 반응형이고 캡션이 13px 이다. 무대에서는 그림을 슬라이드 폭에
+   꽉 채우고 캡션을 하한 위로 올린다. 재생 버튼·좌우 밀기 안내·꼬리표·figcaption 은
+   발표자가 말로 하므로 없앤다 — 보이지 않는 요소는 활자 측정에서도 빠진다.
+   figcaption 은 그림이 주장하는 것 한 줄을 늘 같은 자리에 13px 로 고정해 두는데,
+   그 결론은 매 단계 .dia-cap 이 26px 로 다시 말한다(마지막 단계에서 특히). 남겨 두면
+   활자 하한(figcaption·안의 b)도 못 지키고 세로도 그만큼 더 먹는다.
+   도해가 있는 장은 본문(h2 44px·상하 패딩 72/88px)이 그림의 세로를 깎아 먹으므로
+   패딩을 줄이고 제목을 34px 로 낮춘다 — 그래도 하한(24px) 위다.
+   svg 글자는 화면 환산 실측이 13.1~18.7px 로 하한(위 예외 목록의 13px)에 겨우
+   닿아 있다 — max-height 를 더 낮추면 diaSpecGap 의 가장 작은 글자가 그 밑으로
+   떨어진다(실측 후 예외 값도 12→13 으로 올렸다). 그래서 그림 자체는 줄이지 않고,
+   그림을 둘러싼 여백(패딩·마진·줄간)만 줄여 세로를 되찾는다.
+   s04 는 그림 위에 약속 두 문장(p.build.promise)을, s24 는 그림 뒤에 마지막 비트
+   한 줄(.dia + p.build)을 더 얹는다. .build 는 opacity 로만 드러나(레이아웃은 비트
+   전이든 후든 항상 차지한다) 그 줄이 세로를 늘 먹으므로, 그 문장들의 줄간·아래 여백만
+   줄인다 — 글자 크기(26px)는 하한 위라 그대로 둔다. */
+.slide .dia{margin:0;max-width:none;padding:10px 14px}
+.slide .dia-top{margin-bottom:4px}
+.slide .dia-btn,.slide .dia-hint,.slide .dia-tag,.slide .dia figcaption{display:none}
+.slide .dia-scroll{overflow:visible}
+.slide .dia-scroll svg{width:100%;min-width:0;height:auto;max-height:440px}
+.slide .dia-cap{font-size:26px;line-height:1.4;min-height:80px;margin-top:8px}
+.slide .dia-dot{width:14px;height:14px}
+/* s04 의 반경 지도는 미리 보여 주는 자리라 registerBeats 로 등록하지 않는다. 그런데
+   wireDia 는 등록 여부와 상관없이 단계 점 여섯 개를 그리고, 그 점은 눌리면
+   Deck.beat 를 0~5 로 바꾼다 — 이 장의 비트는 약속 두 문장뿐이라 없는 비트로
+   끌려간다. 이 장에서만 점을 감춘다. */
+.slide#s04 .dia-dots{display:none}
+.slide:has(.dia){padding:36px 40px 40px}
+.slide:has(.dia) h2{font-size:34px;margin:0 0 12px}
+.slide p.build.promise{margin:0 0 6px;line-height:1.3}
+.slide .dia + p.build{margin:0 0 6px;line-height:1.3}
+
+/* ---- 데모 넷 (Task 5) ----
+   원본 데모의 글자는 11.5~15.5px 이다. 내용을 나르는 것은 전부 하한(24/20)으로 올리고,
+   이름표 띠(.demo-tag)와 안내 문단은 마크업에서 뺐다 — 발표자가 말한다. */
+.slide .demo{margin:0;padding:16px 20px}
+.slide .pick{font-size:24px;padding:10px 20px}
+.slide .kv{font-size:24px;gap:6px 18px;margin:10px 0}
+.slide .kv .k{font-size:20px}
+.slide .trace{font-size:20px;line-height:1.6;margin:10px 0;padding:12px 16px}
+.slide .verdict{font-size:24px;padding:10px 16px}
+/* 조립 시뮬레이터. 여덟 칸을 한 줄씩 세우면 720 을 넘는다 — 두 열로 4줄. */
+.slide .asm-screen{grid-template-columns:1fr 1fr;min-height:0;padding:10px}
+.slide .asm-sec{font-size:24px;padding:8px 14px}
+.slide .asm-sec span{font-size:20px}
+.slide .asm-500{font-size:28px;min-height:200px}
+.slide .asm-500 span{font-size:24px;max-width:none}
+.slide .asm-ctl{gap:6px;margin-bottom:8px}
+.slide .ctl-row{font-size:24px}
+.slide .ctl-k{font-size:24px;min-width:230px}
+.slide .ctl-sel,.slide select,.slide option{font-size:24px;padding:6px 10px}
+.slide .tog{font-size:20px;padding:8px 14px}
+/* 판단 카드. 한 번에 한 장만 서고 크게 그린다. */
+.slide .jcard{padding:18px 22px;margin:0}
+.slide .jcard.off{display:none}
+.slide .jcard .jq{font-size:30px;line-height:1.4}
+.slide .jcard .jn{flex:0 0 36px;width:36px;height:36px;font-size:20px;border-radius:10px}
+.slide .jbtns{margin:18px 0 0 46px;gap:14px}
+.slide .jbtn{font-size:24px;padding:10px 24px}
+.slide .jwhy{font-size:24px;line-height:1.5;margin:16px 0 0 46px;padding:14px 18px}
+/* 요건 문장 빌더. */
+.slide .wgrid{gap:12px 18px}
+.slide .wfield{font-size:24px;gap:4px}
+.slide .wfield input{font-size:24px;padding:8px 12px}
+.slide .reqout{font-size:28px;line-height:1.6;margin:14px 0 10px}
+.slide .gap{font-size:24px}
+
+/* ---- 퀴즈 (Task 5) ---- 파일럿 값에서 시작했으나 그대로는 720 을 넘었다. 파일럿
+   퀴즈의 .explain 은 한 줄이고, 이 문서의 퀴즈는 오답마다 문단이 붙어 세 배 가까이
+   길다 — 글자는 하한(24) 아래로 내리지 않고, 줄간격·안팎 여백만 죄었다. 그래도
+   해설까지 펼치면 여전히 넘치므로 .explain 에 스크롤 상자를 둔다 — 질문과 보기는
+   항상 한 번에 보이고, 해설은 필요하면 그 안에서만 넘긴다. */
+.slide .quiz{margin:0}
+.slide .quiz .q-head{display:none}
+.slide .quiz .q{font-size:28px;line-height:1.3;margin:0 0 10px}
+.slide .quiz .opt{font-size:24px;line-height:1.35;padding:8px 16px;margin:6px 0}
+.slide .quiz .explain{font-size:24px;line-height:1.4;padding:10px 14px;margin-top:10px;
+  max-height:150px;overflow-y:auto}
+.slide .quiz + p.build{margin:14px 0 0}
+.slide .quiz.q-off{display:none}
+
+/* ---- 막 표지 (Task 6) ---- 반경 번호·이름과 한 문장. 위에 여섯 반경 띠로 지금 어디인지. */
+.slide.act{justify-content:center}
+.slide.act .act-map{display:flex;gap:10px;margin-bottom:28px}
+.slide.act .act-map span{
+  font-family:var(--mono);font-size:20px;color:var(--text-mut);
+  border:1px solid var(--border-2);border-radius:99px;padding:6px 16px;
+}
+.slide.act .act-map span.on{color:#1a1005;background:var(--accent);border-color:transparent}
+/* 반경 이름표(.act-no)는 두지 않는다. 어느 장이든 그 장의 <h2> 가 대장의 제목 그대로
+   "반경 N · 이름 — 한 문장" 을 통째로 들고 있어서, 이름표를 따로 세우면 같은 말이 한
+   화면에 두 번 선다. 표지 셋(s05·s20·s39)은 위의 반경 띠가 지금 어디인지 말하고,
+   표지 없이 도해가 막을 여는 2·3·5막(s13·s17·s33)은 제목이 그 일을 한다. 한때 그 세
+   장에만 이름표를 절대 배치로 얹어 두었는데(도해가 무대 아래쪽 666.9~675.6px 까지 차서
+   흐름에 넣을 자리가 없었다) 표지와 규칙이 갈라지므로 셋 다 걷어냈다. */
+/* 52px 로 두면 s05·s20 의 제목이 두 줄로 접히고 둘째 줄에 음절 하나만 남는다("…곳입니
+   다"의 '다'). 제목은 대장이 정한 문구라 줄일 수 없으므로 활자를 한 치수 내린다 —
+   50px 에서 표지 셋이 모두 한 줄이다(실측: 높이 62.5px = 1.25em 한 줄). */
+.slide.act h2{font-size:50px}
+
+/* ---- 전과 후 (Task 6) ---- 좌우 두 판. 왼쪽 "지금", 오른쪽 "고친 뒤". 바뀐 줄만 .chg
+   판 하나의 바깥 폭은 541px 이고, 테두리 1px 둘과 좌우 여백 16px 둘을 빼면 글자가
+   들어가는 폭이 507px 이다. 20px 등폭에서 라틴 한 자가 12.04px 이므로 한 줄은
+   라틴 42자까지다. 한글은 이 등폭 글꼴에 없어서 대체 글꼴로 그려지는데, 그 폭이
+   기계마다 다르다 — 여기서는 라틴 1.44칸이지만 등폭 글꼴이 한글까지 들고 있는
+   기계에서는 전각 한 칸, 즉 라틴 1.66칸이 된다. 원고는 넓은 쪽으로 잡는다:
+   한글 k 자가 섞인 줄은 42 − 0.66k 자까지다. 넘치면 글자를 줄여라. 크기를 줄이는
+   길은 없다 — 20px 이 코드 하한이다.
+   min-width:0 은 넘친 줄을 잡히게 하려고 둔다. 이것이 없으면 1fr 칸이 넘친 줄만큼
+   넓어지면서 반대쪽 판을 좁힌다. 그러면 글자는 다 보이는데 판이 짝짝이가 되고,
+   pre 의 scrollWidth 는 clientWidth 와 같은 채라 무대 검사의 가로 항목이 그 줄을
+   못 잡는다. 폭을 고정해 두면 넘친 줄이 잘리고 scrollWidth 가 커져서 잡힌다. */
+.slide .pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.slide .pair > div{min-width:0}
+.slide .pair h3{font-size:24px;margin:0 0 8px;color:var(--text-mut);font-weight:700}
+.slide .pair .after h3{color:var(--ok)}
+.slide .pair pre{margin:0;padding:14px 16px;font-size:20px;line-height:1.5;border-radius:12px;
+  background:#0a0f18;border:1px solid var(--border);overflow:hidden}
+.slide .pair pre code{font-size:20px}
+.slide .pair .chg{display:inline-block;width:100%;background:rgba(52,211,153,.16);border-radius:4px}
+.slide .pair .before .chg{background:rgba(248,113,113,.16)}
+/* s45 는 코드가 아니라 문장 쌍이다. 같은 두 판에 산문을 놓는다. */
+.slide .pair .sent{font-size:26px;line-height:1.6;padding:16px 18px;border-radius:12px;
+  background:var(--panel);border:1px solid var(--border);margin:0}
+.slide .pair .after .sent{border-color:var(--ok)}
+/* s47 은 쌍이 아니라 낱장 코드다. Prism 테마가 pre[class*=language-] 를 1em(=16px)으로
+   두는데 그것은 코드 하한(20px) 아래다. 쌍의 두 판은 바로 위 규칙이 이미 맡았으므로
+   여기서는 .slide 의 직계 자식만 집는다 — Prism 은 하이라이트할 때 code 의 언어 클래스를
+   부모 pre 에도 붙이므로, 자식 결합자가 없으면 이 규칙이 쌍의 판까지 덮어쓴다. */
+.slide > pre[class*=language-]{margin:0;padding:16px 20px;font-size:20px;line-height:1.55;
+  border-radius:12px;background:#0a0f18;border:1px solid var(--border);overflow:hidden}
+.slide > pre[class*=language-] code{font-size:20px}
+
+/* ---- 내일 할 것 (Task 6) ---- 찾을 것 · 바꿀 것 · 물을 것 세 줄. 왼쪽 이름표는 고정 폭. */
+.slide.todo .todo-list{display:grid;gap:18px;margin:0}
+.slide.todo .todo-list > div{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:start}
+.slide.todo dt{font-family:var(--mono);font-size:24px;color:var(--accent);margin:0;padding-top:4px}
+.slide.todo dd{font-size:26px;line-height:1.55;color:var(--text);margin:0}
+.slide.todo dd code{font-size:22px}
+/* s53 만 목록 뒤에 '더 읽을 것' 한 줄을 더 세운다. 그 줄이 여섯째 줄에 붙지 않게 띄운다. */
+.slide.todo > p{margin:22px 0 0}
+
+/* ---- 대응표 (Task 8) ---- 덱에는 표 규칙이 하나도 없었다. 쓰는 곳은 부록 a08 한
+   장뿐이라 최소한만 둔다. 글자는 활자 하한(24px)에 정확히 맞추고, 여섯 줄이 무대
+   안(560px)에 서도록 줄간과 칸 여백만 죈다. 칸 안의 <code> 는 코어의 .slide code
+   (22px)가 맡는데 그것도 코드 하한(20px) 위다. 칸 폭은 표의 <colgroup> 이 정한다 —
+   쓰는 장이 하나뿐인 값을 CSS 에 올려 두면 다음 표가 그 값을 물려받는다. */
+.slide table{width:100%;border-collapse:collapse;font-size:24px;line-height:1.3}
+.slide th,.slide td{padding:8px 14px;text-align:left;vertical-align:top;
+  border-bottom:1px solid var(--border)}
+.slide th{color:var(--text-mut);font-weight:700}
+.slide td{color:var(--text-dim)}
+
+/* ---- 산문 build 슬라이드의 목록 ----
+   목록 규칙 넷(.slide ul,.slide ol · .slide li · .slide li b · .slide .suspects li)은
+   골격의 s02 때문에 Task 2 가 이미 위에 두었다. 여기서는 남은 한 줄만 더한다. */
+.slide p.promise{font-size:34px;line-height:1.5;margin:0 0 10px;color:var(--text)}
+/* s04 는 같은 장에 반경 지도까지 선다. 약속 둘을 s03 과 같은 34px 로 두면 무대 아래로
+   15.3px 나간다(실측 735.3, 1280x720 좌표계 — 지도 하나가 580.8px 을 쓴다). 지도가
+   있는 장에서만 본문 크기로 되돌린다. 26px 는 하한(24px) 위이고, 줄간·아래 여백은 위
+   도해 블록의 .slide p.build.promise 가 이미 정해 둔 값(1.3 · 6px)을 그대로 쓴다.
+   28px 로는 0.1px 이 모자란다 — 재 보고 고른 값이다. */
+.slide:has(.dia) p.promise{font-size:26px}
+/* ---- 쉬는 시간 카운트다운 ----
+   벽시계 대신 보는 숫자라 뒷자리에서도 읽혀야 한다. 시간을 넘기면 색으로도 알린다. */
+.slide .countdown{font-family:var(--mono);font-size:140px;line-height:1.1;font-weight:800;
+  color:var(--accent);margin:12px 0 0}
+.slide .countdown.over{color:var(--warn)}
+/* ==== /DECK:STAGE:CSS ==== */
+
+/* ==== ASSET:CSS ← frontend_performance.html ==== */
+/* 출처: frontend_performance.html 의 :root. --bg·--text-dim·--text-mut 은 지운다.
+   DECK:STAGE:CSS 가 무대용 값을 이미 정했고 이 블록이 그 뒤에 오므로, 남기면 대비를
+   올린 값을 도로 덮어쓴다. */
+:root{
+  --bg-soft:   #111726;
+  --panel:     #161d2e;
+  --panel-2:   #1c2435;
+  --border:    #283149;
+  --border-2:  #364263;
+  --text:      #e6ecf5;
+
+  /* 이 문서는 좋음·나쁨 판정을 자주 보이므로 accent 를 판정 색과 겹치지 않는 하늘색으로 둔다. */
+  --accent:    #38bdf8;
+  --accent-2:  #818cf8;
+
+  /* 판정 색. 지표의 좋음·개선 필요·나쁨과 같은 축이다. */
+  --ok:        #34d399;
+  --warn:      #fbbf24;
+  --bad:       #f87171;
+
+  --radius:    14px;
+  --radius-sm: 9px;
+  --shadow:    0 10px 30px rgba(0,0,0,.35);
+}
+/* ==== /ASSET:CSS ==== */
+</style>
+</head>
+<body>
+<!-- ==== DECK:CHROME ==== -->
+<!-- 덱 크롬. DECK:CORE:CSS 가 꾸미고 DECK:CORE:JS 가 하드 의존하는 열한 개의 id 가
+     여기 있다: viewport · stage · bars · barPos · barTime · hud · clock · counter ·
+     notes · overview · toast. paint() 는 이 중 첫 하나만 없어도 그 자리에서 던지므로
+     '없으면 기능 하나가 죽는' 관계가 아니라 '없으면 덱이 안 켜지는' 관계다.
+     그래서 이 마크업도 마커를 갖는다 — 설계 9절대로 CORE 블록만 뽑으면 붙을 DOM 이
+     하나도 없는 CSS 와 JS 가 나온다.
+     SLIDES 가 #stage 안에 들어앉으므로 블록이 둘로 갈린다. 뽑을 때는 두 조각을
+     순서대로 이어 붙이고 그 사이에 SLIDES 를 끼운다. -->
+<div id="viewport"><div id="stage">
+  <div id="bars"><i id="barPos"></i><i id="barTime"></i></div>
+  <div id="hud"><span class="clock" id="clock">0:00</span><span id="counter">1 / 1</span></div>
+<!-- ==== /DECK:CHROME ==== -->
+
+<!-- ==== SLIDES ==== -->
+<!-- 뼈대다. s00·q1·break·q2·check1·check2·qa·a01 만 자리가 정해진 장이고, s01 부터의
+     자리표 장과 자리표 비트·select·퀴즈 둘은 엔진 계약 테스트가 요구하는 성질을 세워
+     두려고 넣었다. 목록은 docs/superpowers/notes/2026-11-06-frontend-performance-slides-known-issues.md
+     에 있고, 6·7번 작업이 실제 장으로 바꾼다. -->
+  <section class="slide" id="s00">
+    <h2>서버는 200ms에 응답했습니다. 사용자는 3초를 기다렸습니다</h2>
+    <p class="build" data-beat="1">자리표: 첫째 비트</p>
+    <p class="build" data-beat="2">자리표: 둘째 비트</p>
+  </section>
+  <section class="slide" id="s01">
+    <h2>자리표 01번 장</h2>
+  </section>
+  <section class="slide" id="s02">
+    <h2>자리표 02번 장</h2>
+    <select id="placeholderSelect"><option>자리표 첫째 값</option><option>자리표 둘째 값</option></select>
+  </section>
+  <section class="slide" id="s03">
+    <h2>자리표 03번 장</h2>
+  </section>
+  <section class="slide" id="s04">
+    <h2>자리표 04번 장</h2>
+  </section>
+  <section class="slide" id="s05">
+    <h2>자리표 05번 장</h2>
+  </section>
+  <section class="slide" id="s06">
+    <h2>자리표 06번 장</h2>
+  </section>
+  <section class="slide" id="s07">
+    <h2>자리표 07번 장</h2>
+  </section>
+  <section class="slide" id="s08">
+    <h2>자리표 08번 장</h2>
+  </section>
+  <section class="slide" id="s09">
+    <h2>자리표 09번 장</h2>
+  </section>
+  <section class="slide" id="s10">
+    <h2>자리표 10번 장</h2>
+  </section>
+  <section class="slide" id="s11">
+    <h2>자리표 11번 장</h2>
+  </section>
+  <section class="slide" id="s12">
+    <h2>자리표 12번 장</h2>
+  </section>
+  <section class="slide" id="s13">
+    <h2>자리표 13번 장</h2>
+  </section>
+  <section class="slide" id="s14">
+    <h2>자리표 14번 장</h2>
+  </section>
+  <section class="slide" id="s15">
+    <h2>자리표 15번 장</h2>
+  </section>
+  <section class="slide" id="s16">
+    <h2>자리표 16번 장</h2>
+  </section>
+  <section class="slide" id="s17">
+    <h2>자리표 17번 장</h2>
+  </section>
+  <section class="slide" id="s18">
+    <h2>자리표 18번 장</h2>
+  </section>
+  <section class="slide" id="s19">
+    <h2>자리표 19번 장</h2>
+  </section>
+  <section class="slide" id="s20">
+    <h2>자리표 20번 장</h2>
+  </section>
+  <section class="slide" id="s21">
+    <h2>자리표 21번 장</h2>
+  </section>
+  <section class="slide" id="s22">
+    <h2>자리표 22번 장</h2>
+  </section>
+  <section class="slide" id="s23">
+    <h2>자리표 23번 장</h2>
+  </section>
+  <section class="slide" id="s24">
+    <h2>자리표 24번 장</h2>
+  </section>
+  <section class="slide" id="s25">
+    <h2>자리표 25번 장</h2>
+  </section>
+  <section class="slide" id="s26">
+    <h2>자리표 26번 장</h2>
+  </section>
+  <section class="slide" id="s27">
+    <h2>자리표 27번 장</h2>
+  </section>
+  <section class="slide" id="s28">
+    <h2>자리표 28번 장</h2>
+  </section>
+  <section class="slide" id="s29">
+    <h2>자리표 29번 장</h2>
+  </section>
+  <section class="slide" id="s30">
+    <h2>자리표 30번 장</h2>
+  </section>
+  <section class="slide" id="s31">
+    <h2>자리표 31번 장</h2>
+  </section>
+  <section class="slide" id="s32">
+    <h2>자리표 32번 장</h2>
+  </section>
+  <section class="slide" id="s33">
+    <h2>자리표 33번 장</h2>
+  </section>
+  <section class="slide" id="s34">
+    <h2>자리표 34번 장</h2>
+  </section>
+  <section class="slide" id="s35">
+    <h2>자리표 35번 장</h2>
+  </section>
+  <section class="slide" id="s36">
+    <h2>자리표 36번 장</h2>
+  </section>
+  <section class="slide pause" id="q1">
+    <h2>1부 질문</h2>
+  </section>
+  <section class="slide pause" id="break" data-countdown="600">
+    <h2>쉬는 시간</h2>
+    <p class="countdown">10:00</p>
+  </section>
+  <section class="slide pause" id="q2">
+    <h2>2부 질문</h2>
+  </section>
+  <section class="slide" id="check1">
+    <h2>자기 점검 1</h2>
+  </section>
+  <section class="slide" id="check2">
+    <h2>자기 점검 2</h2>
+  </section>
+  <section class="slide pause" id="qa">
+    <h2>질의응답</h2>
+  </section>
+  <section class="slide appendix" id="a01">
+    <h2>남겨 둔 퀴즈</h2>
+    <div class="quiz" data-qid="placeholder-1"><div class="q">자리표 첫째 문제</div></div>
+    <div class="quiz" data-qid="placeholder-2"><div class="q">자리표 둘째 문제</div></div>
+  </section>
+<!-- ==== /SLIDES ==== -->
+
+<!-- ==== DECK:CHROME ==== -->
+<!-- 크롬의 두 번째 조각. 겹쳐 뜨는 것들은 슬라이드 뒤에 와야 같은 z-index 에서 위에
+     깔린다. tabindex="-1" 은 장식이 아니다 — ↑↓ 로 굴리려면 스크롤 상자가 포커스를
+     가져야 하고, 없으면 그 키가 창 뒤에서 슬라이드를 넘긴다. -->
+  <div id="notes" tabindex="-1"></div>
+  <div id="overview" tabindex="-1"></div>
+  <div id="toast"></div>
+</div></div>
+<!-- ==== /DECK:CHROME ==== -->
+
+<script type="application/json" id="deck-script">
+{
+ "s00": [
+  "자리표 문단 1입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 2입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 3입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 4입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 5입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 6입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 7입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 8입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다.",
+  "자리표 문단 9입니다. 대본이 노트 서랍을 넘치는 장이 필요해서 짧은 문단을 여럿 세웠습니다."
+ ],
+ "s01": [
+  "자리표 1번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s02": [
+  "자리표 2번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s03": [
+  "자리표 3번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s04": [
+  "자리표 4번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s05": [
+  "자리표 5번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s06": [
+  "자리표 6번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s07": [
+  "자리표 7번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s08": [
+  "자리표 8번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s09": [
+  "자리표 9번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s10": [
+  "자리표 10번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s11": [
+  "자리표 11번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s12": [
+  "자리표 12번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s13": [
+  "자리표 13번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s14": [
+  "자리표 14번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s15": [
+  "자리표 15번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s16": [
+  "자리표 16번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s17": [
+  "자리표 17번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s18": [
+  "자리표 18번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s19": [
+  "자리표 19번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s20": [
+  "자리표 20번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s21": [
+  "자리표 21번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s22": [
+  "자리표 22번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s23": [
+  "자리표 23번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s24": [
+  "자리표 24번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s25": [
+  "자리표 25번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s26": [
+  "자리표 26번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s27": [
+  "자리표 27번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s28": [
+  "자리표 28번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s29": [
+  "자리표 29번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s30": [
+  "자리표 30번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s31": [
+  "자리표 31번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s32": [
+  "자리표 32번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s33": [
+  "자리표 33번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s34": [
+  "자리표 34번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s35": [
+  "자리표 35번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "s36": [
+  "자리표 36번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "q1": [],
+ "break": [],
+ "q2": [],
+ "qa": [],
+ "check1": [
+  "자리표 check1번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "check2": [
+  "자리표 check2번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ],
+ "a01": [
+  "자리표 a01번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+ ]
+}
+</script>
+
+<script>
+/* ==== DECK:CORE:JS ==== */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+
+/* 아래 셋은 검사기 tools/check_slides.py 가 같은 이름으로 들고 있는 값이다.
+   한쪽만 고치면 조용히 갈라진다 — 검사기는 통과라고 하는데 무대의 계기가 다른 말을
+   하거나, 개요 그리드가 위반이 아닌 장을 빨갛게 칠한다.
+   tools/test_check_slides.py 의 test_the_deck_and_the_checker_share_their_constants
+   가 두 파일을 실제로 대조한다(브라우저 없이 도는 검사다). */
+const SPEED=5.5;        // 자/초 — check_slides.py 의 SPEED
+const SLIDE_MIN=25;     // 초 — check_slides.py 의 SLIDE_MIN
+const SLIDE_MAX=110;    // 초 — check_slides.py 의 SLIDE_MAX
+
+const Deck={
+  slides:[], script:{}, index:0,
+  secOf(id){
+    const paras=this.script[id]||[];
+    const chars=paras.reduce((n,p)=>n+p.replace(/\s/g,'').length,0);
+    return chars/SPEED;
+  },
+  /* 계측은 '발표하는 장'만 센다. 부록은 넘어가는 장이라 예정 시간에 들어가면
+     안 된다 — 넣으면 52분에 정확히 끝낸 발표자의 초록 막대가 86%를 가리킨다.
+     14% 어긋난 계기는 없는 것보다 나쁘다. 믿고 보기 때문이다.
+     tools/check_slides.py 의 main_slides 와 같은 가름이고, SPEED 와 마찬가지로
+     한쪽만 고치면 계측이 어긋난다. 두 곳을 늘 같이 본다. */
+  isMain(el){ return el && !el.classList.contains('appendix'); },
+  /* 대본이 없는 장(질문 · 쉬는 시간). 장 번호와 위치 막대에는 본편으로 들어가지만
+     말하지 않는 장이라 예정 시간에는 넣지 않는다. check_slides.py 의 pause_slides 와
+     같은 가름이다. 대본이 잘못 달려 있어도 0초로 세는 것까지 같다. */
+  isPause(el){ return !!el && el.classList.contains('pause'); },
+  isSpoken(el){ return this.isMain(el) && !this.isPause(el); },
+  mainSlides(){ return this.slides.filter(el=>this.isMain(el)); },
+  /* 화면에 보이는 번호도 같은 가름을 쓴다. 계기(막대)는 53장을 재는데 옆의
+     숫자만 67장을 세면, 무대에서 그 둘을 한눈에 보는 발표자는 "31 / 67"을
+     진행률로 읽는다 — 'N / M'은 좌표가 아니라 진행률로 읽히는 관용구다.
+     그래서 본편은 1..53, 부록은 그것과 섞이지 않는 별도 좌표계(부록 1..14)로
+     센다. 숫자 점프·개요 그리드·발표자 창이 전부 이 함수들을 쓴다. */
+  numberOf(i){
+    const main=this.isMain(this.slides[i]);
+    let n=0;
+    for(let k=0;k<=i;k++) if(this.isMain(this.slides[k])===main) n++;
+    return n;
+  },
+  countOf(i){
+    const main=this.isMain(this.slides[i]);
+    return this.slides.filter(el=>this.isMain(el)===main).length;
+  },
+  /* 본편 n 번째 장의 절대 index. 없으면 -1. 숫자 점프가 쓴다 — 발표자가
+     화면에서 읽은 번호를 그대로 쳐야 그 장에 간다. */
+  mainIndex(n){
+    const mains=this.slides.map((el,i)=>this.isMain(el)?i:-1).filter(i=>i>=0);
+    return (n>=1 && n<=mains.length) ? mains[n-1] : -1;
+  },
+  plannedUpTo(i){
+    let s=0;
+    for(let k=0;k<i;k++){ const el=this.slides[k]; if(this.isSpoken(el)) s+=this.secOf(el.id); }
+    return s;
+  },
+  /* i 번 장을 '끝냈을 때'의 예정 누계. 부록에 서 있으면 그 장의 초는 더하지 않는다 —
+     부록에서는 시계가 멈춘 것이 맞다. 발표 일정은 s52 에서 끝났다. */
+  plannedThrough(i){
+    const el=this.slides[i];
+    return this.plannedUpTo(i) + (this.isSpoken(el) ? this.secOf(el.id) : 0);
+  },
+  plannedTotal(){ return this.plannedUpTo(this.slides.length); },
+  go(i, beat=0){
+    if(i<0||i>=this.slides.length)return;
+    // 떠나는 장을 먼저 정리한다. 스스로 도는 자산을 여기서 멈추지 않으면 화면 밖에서
+    // 계속 돌고, 나중에 다른 장의 자산까지 깨어나면 두 장이 동시에 진행한다.
+    const leaving=this.slides[this.index];
+    leaving.classList.remove('on');
+    if(ON_ENTER[leaving.id] && ON_ENTER[leaving.id].leave) ON_ENTER[leaving.id].leave();
+    this.index=i;
+    const slide=this.slides[i];
+    slide.classList.add('on');
+    settleClock(slide);
+    /* ← 로 들어오면 마지막 비트에서 시작하는 것이 원칙이다. 예외는 '스스로 도는'
+       자산이 실린 장 — 그 장의 enter() 는 되감아 처음부터 다시 재생하므로, 화면은
+       1단계에 있는데 비트만 마지막이면 두 가지가 깨진다. HUD 가 '2/2'라고 거짓말을
+       하고, ← 한 번으로 그 장을 빠져나가지 못한다(비트를 먼저 되돌리느라).
+       도착 상태를 자산이 정하는 장에서는 비트도 그 자산을 따른다. 가름은 leave() 의
+       유무다 — 위 ON_ENTER 주석대로 스스로 도는 것만 leave() 를 갖는다. */
+    const selfRunning=ON_ENTER[slide.id] && ON_ENTER[slide.id].leave;
+    this.beat = (beat==='last' && !selfRunning) ? beatCount(slide)-1 : 0;
+    applyBeat(slide,this.beat);
+    // 이 장이 '도착한 순간의 상태'를 스스로 정하는 자산을 갖고 있으면 여기서 깨운다.
+    // (시퀀스 자동재생 · 도착 시점에 이미 만들어져 있어야 하는 데모 상태)
+    if(ON_ENTER[slide.id]) ON_ENTER[slide.id].enter();
+    paint();
+  }
+};
+
+/* ---------- 비트: 슬라이드 안의 단계 ----------
+   오른쪽 화살표 하나로 발표가 굴러가야 한다. 프레임 전진과 슬라이드 넘김에
+   다른 키를 배정하면 발표자가 발표 중에 어느 키인지를 생각해야 한다. */
+const BEATS={};                     // slideId -> {n, go(i)}
+/* 슬라이드의 '들어옴/나감' 생명주기. Deck.go 가 떠나는 장의 leave() 와 들어오는 장의
+   enter() 를 부른다. 두 갈래가 다 필요하다:
+   - 스스로 도는 것(시퀀스 자동재생)은 enter 에서 되감아 시작하고 leave 에서 멈춘다.
+     멈추는 짝이 없으면 떠난 장의 타이머가 계속 돌아 두 장이 동시에 진행한다.
+   - 스스로 돌지 않고 '놓이는' 상태(도착 시점에 이미 만들어져 있어야 하는 데모)는
+     leave 가 없고, enter 가 여러 번 불려도 같은 결과여야 한다. ← 로 되돌아왔을 때
+     발표자가 방금 보여 준 것을 지우면 안 되기 때문이다.
+   자산 쪽(ASSET:JS)이 채운다 — 코어에는 이 덱만의 슬라이드 id 가 남지 않는다. */
+const ON_ENTER={};                  // slideId -> {enter(), leave?()}
+function registerBeats(id,ctrl){ BEATS[id]=ctrl; }
+
+function beatCount(slide){
+  const ctrl=BEATS[slide.id];
+  const builds=$$('.build',slide).map(el=>+el.dataset.beat||0);
+  const fromBuilds=builds.length?Math.max(...builds)+1:1;
+  return Math.max(ctrl?ctrl.n:1, fromBuilds);
+}
+
+function applyBeat(slide,b){
+  $$('.build',slide).forEach(el=>el.classList.toggle('vis',(+el.dataset.beat||0)<=b));
+  const ctrl=BEATS[slide.id];
+  if(ctrl) ctrl.go(Math.min(b,ctrl.n-1));
+}
+
+Deck.beat=0;
+Deck.next=function(){
+  const slide=this.slides[this.index];
+  if(this.beat < beatCount(slide)-1){ this.beat++; applyBeat(slide,this.beat); paint(); return; }
+  if(this.index < this.slides.length-1) this.go(this.index+1, 0);
+};
+Deck.prev=function(){
+  const slide=this.slides[this.index];
+  /* 스스로 도는 장에는 뒤로 가는 비트가 없다. 도착 규칙과 대칭이다 — ← 로 들어올 때
+     비트를 거치지 않고 0 에서 시작하듯, 나갈 때도 비트를 거치지 않고 떠난다.
+     비트만 되돌리면 계기가 거짓말을 한다. 비트 1 은 '멈추고 마지막 단계에 선다'인데
+     비트 0 의 go() 는 일부러 아무것도 하지 않으므로(도착 직후 enter() 가 덮어쓰기
+     때문이다) 화면은 16/16 에 선 채로 HUD 만 1/2 로 돌아간다. → 한 번이 지웠던
+     거짓말이 ← 한 번으로 되살아나는 셈이다.
+     가름은 도착 규칙과 같은 술어를 쓴다 — leave() 를 가진 것만 스스로 돈다. */
+  const selfRunning=ON_ENTER[slide.id] && ON_ENTER[slide.id].leave;
+  if(this.beat>0 && !selfRunning){ this.beat--; applyBeat(slide,this.beat); paint(); return; }
+  if(this.index>0) this.go(this.index-1, 'last');
+};
+
+function fmt(sec){ sec=Math.max(0,Math.round(sec)); return `${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`; }
+
+let t0=null, elapsed=0, ticking=null;
+function elapsedSec(){ return elapsed + (t0!==null ? (performance.now()-t0)/1000 : 0); }
+function startClock(){ t0=performance.now(); ticking=setInterval(paint,500); }
+function stopClock(){ elapsed=elapsedSec(); t0=null; clearInterval(ticking); ticking=null; }
+/* 시계는 말한 시간만 잰다. 대본 없는 장에서 돌면 질문을 받았을 뿐인 발표자가 늦음으로
+   표시된다. 재개는 그 장이 멈춘 시계에만 한다. 꺼져 있던 시계를 켜면 시계 없이 넘겨
+   보는 리허설에서 경과가 저절로 쌓인다.
+   떠나는 장을 보지 않고 들어오는 장만 본다. 대본 없는 장끼리 옮겨 다니면 멈춘 채로
+   있고, 어디로 건너뛰어 나가든 대본 있는 장에 닿는 순간 재개된다. */
+let resumeAfterPause=false;
+function settleClock(slide){
+  if(Deck.isPause(slide)){
+    if(t0!==null){ stopClock(); resumeAfterPause=true; }
+  } else if(resumeAfterPause){
+    resumeAfterPause=false; startClock();
+  }
+}
+/* T 는 발표자가 직접 정한 것이라 예약된 재개를 지운다. 남겨 두면 대본 없는 장에서 끈
+   시계가 장을 나서며 다시 켜진다. */
+function toggleTimer(){
+  resumeAfterPause=false;
+  if(t0!==null) stopClock(); else startClock();
+  paint();
+}
+
+/* 쉬는 시간 카운트다운. 슬라이드 안에만 그리고 시계·예정 시간에는 손대지 않는다.
+   시간을 넘겨도 계획에 더하지 않는다는 설계 7절의 결정이 이 분리로 지켜진다.
+   ON_ENTER 의 생명주기를 그대로 쓴다. leave 가 있어야 떠난 장에서 안 돈다. */
+function createCountdown(slide){
+  const out=$('.countdown',slide);
+  let end=0, timer=null;
+  function tick(){
+    const left=(end-performance.now())/1000;
+    out.textContent=(left<0?'+':'')+fmt(Math.ceil(Math.abs(left)));
+    out.classList.toggle('over',left<0);
+  }
+  return {
+    enter(){
+      clearInterval(timer);
+      end=performance.now()+(+slide.dataset.countdown)*1000;
+      tick(); timer=setInterval(tick,250);
+    },
+    leave(){ clearInterval(timer); timer=null; },
+  };
+}
+
+/* 화면에 찍는 장 번호. 본편이면 "31 / 53", 부록이면 "부록 3 / 14".
+   HUD 와 발표자 창이 같은 문자열을 쓴다 — 두 화면이 다른 좌표를 말하면
+   발표자가 어느 쪽을 믿을지 정해야 한다. */
+function counterText(i){
+  const num=Deck.numberOf(i), den=Deck.countOf(i);
+  return Deck.isMain(Deck.slides[i]) ? `${num} / ${den}` : `부록 ${num} / ${den}`;
+}
+
+function paint(){
+  const slide=Deck.slides[Deck.index];
+  const bn=beatCount(slide);
+  const head=counterText(Deck.index);
+  $('#counter').textContent = bn>1 ? `${head}  ·  ${Deck.beat+1}/${bn}` : head;
+  /* 위치 막대의 분자도 분모도 본편이다. s52 는 발표의 마지막 장이므로 100%여야 하고,
+     부록에 들어가면 그 너머라 100%에 붙어 있는다.
+     분자로 절대 index 를 쓰면 안 된다 — 그러면 분자는 67 좌표계, 분모는 53 좌표계다.
+     지금 우연히 맞는 이유는 본편 53장이 전부 부록 14장보다 앞에 있기 때문뿐이고,
+     그 순서를 강제하는 것은 아무것도 없다. 부록 한 장이 본편 앞으로 끼는 순간
+     옆의 HUD 는 "26 / 48"(54%)을 말하는데 막대는 64.6% 에 선다. numberOf 는
+     counterText·개요·숫자 점프가 이미 쓰는 그 좌표계다. */
+  const mainN=Deck.mainSlides().length;
+  $('#barPos').style.width=Math.min(100,Deck.numberOf(Deck.index)/mainN*100)+'%';
+
+  const total=Deck.plannedTotal();
+  const planned=Deck.plannedThrough(Deck.index);
+  const el=elapsedSec();
+  $('#barTime').style.width=(total?Math.min(100,el/total*100):0)+'%';
+  $('#barTime').classList.toggle('behind', el>planned);
+
+  const clock=$('#clock');
+  clock.textContent=fmt(el);
+  clock.classList.toggle('running', t0!==null);
+
+  pushPresenter();
+  if($('#notes').classList.contains('on')) renderNotes();
+}
+
+function fitStage(){
+  const st=$('#stage');
+  const w=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-w'));
+  const h=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--stage-h'));
+  const k=Math.min(innerWidth/w, innerHeight/h);
+  st.style.transform=`scale(${k})`;
+}
+
+/* ---------- 발표자 창 ----------
+   file:// 에서도 돌아야 해서 localStorage·BroadcastChannel 을 쓰지 않는다.
+   자식 창의 DOM 을 부모가 직접 갱신한다. */
+let pres=null;
+const PRES_HTML=`<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+<title>발표자 화면</title><style>
+body{margin:0;background:#04070d;color:#e8eef7;font-family:system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif}
+.wrap{padding:20px 24px}
+.row{display:flex;gap:20px;align-items:baseline;font-family:ui-monospace,Menlo,monospace;font-size:15px;color:#a3b4c9}
+#delta{font-weight:700}
+h3{margin:18px 0 6px;font-size:13px;letter-spacing:.5px;color:#8698b3;text-transform:uppercase}
+.now{font-size:26px;font-weight:700;color:#fff;margin:0}
+.next{font-size:17px;color:#9fb0c6;margin:0}
+#script p{font-size:20px;line-height:1.8;color:#c3d1e2;margin:0 0 12px}
+</style></head><body><div class="wrap">
+<div class="row"><span>경과 <b id="el">0:00</b></span><span>예정 <b id="pl">0:00</b></span><span id="delta"></span><span id="cnt"></span></div>
+<h3>지금</h3><p class="now" id="now"></p>
+<h3>다음</h3><p class="next" id="nxt"></p>
+<h3>대본</h3><div id="script"></div>
+</div></body></html>`;
+
+function openPresenter(){
+  pres=window.open('','deck-presenter','width=760,height=900');
+  if(!pres){ toast('팝업이 차단됐습니다. S 키로 노트 서랍을 여세요.'); return; }
+  pres.document.open(); pres.document.write(PRES_HTML); pres.document.close();
+  pushPresenter();
+}
+
+function titleOf(slide){ const h=slide.querySelector('h2'); return h?h.textContent.trim():slide.id; }
+
+function pushPresenter(){
+  if(!pres||pres.closed){ pres=null; return; }
+  const d=pres.document; if(!d.getElementById('now'))return;
+  const n=Deck.slides.length, i=Deck.index, slide=Deck.slides[i];
+  const planned=Deck.plannedThrough(i);
+  const el=elapsedSec(), diff=planned-el;
+  d.getElementById('el').textContent=fmt(el);
+  d.getElementById('pl').textContent=fmt(planned);
+  const dl=d.getElementById('delta');
+  dl.textContent = diff>=0 ? `▲ ${fmt(diff)} 빠름` : `▼ ${fmt(-diff)} 늦음`;
+  dl.style.color = diff>=0 ? '#34d399' : '#fbbf24';
+  d.getElementById('cnt').textContent=counterText(i);
+  d.getElementById('now').textContent=titleOf(slide);
+  d.getElementById('nxt').textContent = i+1<n ? titleOf(Deck.slides[i+1]) : '— 끝 —';
+  d.getElementById('script').innerHTML=(Deck.script[slide.id]||[])
+    .map(p=>`<p>${p.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</p>`).join('');
+}
+
+let toastTimer=null;
+function toast(msg){
+  const t=$('#toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),2600);
+}
+
+/* 서랍을 여는 순간 포커스를 준다. ↑↓ 로 서랍을 굴리려면 스크롤 상자가 포커스를 갖고
+   있어야 한다 — 포커스가 <body> 에 남으면 브라우저는 스크롤할 상자를 못 찾고,
+   그 키는 onKey 의 손에 남아 슬라이드를 넘긴다. 대본이 서랍(38%=273px)을 넘치는
+   장이 예순일곱 중 열여섯이므로(s30 은 538px 이 필요하다) 굴릴 수 없는 서랍은
+   그 열여섯 장에서 대본의 절반이 없는 것과 같다. */
+function toggleNotes(){
+  const el=$('#notes');
+  el.classList.toggle('on');
+  if(el.classList.contains('on')){ notesFor=null; renderNotes(); el.focus({preventScroll:true}); }
+  else el.blur();
+}
+/* 같은 장을 다시 그리지 않는다. paint() 는 타이머가 도는 동안 0.5초마다 불리는데,
+   그때마다 innerHTML 을 다시 넣으면 scrollTop 이 0 으로 돌아간다 — 발표자는 타이머를
+   켜 놓고 발표하므로, 다시 그리면 읽던 자리를 0.5초마다 잃는다. */
+let notesFor=null;
+function renderNotes(){
+  const id=Deck.slides[Deck.index].id;
+  if(notesFor===id) return;
+  notesFor=id;
+  const el=$('#notes');
+  el.innerHTML=(Deck.script[id]||[])
+    .map(p=>`<p>${p.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</p>`).join('');
+  el.scrollTop=0;
+}
+
+function toggleOverview(){
+  const ov=$('#overview');
+  if(ov.classList.contains('on')){ ov.classList.remove('on'); return; }
+  ov.innerHTML=Deck.slides.map((s,i)=>{
+    const sec=Deck.secOf(s.id);
+    // 개요 칸의 시간 색도 검사기와 같은 선을 쓴다. 여기에 숫자를 다시 박으면
+    // 검사기가 상한을 옮겼을 때 이 화면만 옛 기준으로 칠한다.
+    // 대본 없는 장은 검사기가 길이를 묻지 않으므로 0:00 이어도 칠하지 않는다.
+    const warn = sec>SLIDE_MAX ? 'color:#fb7185' : (sec<SLIDE_MIN && !Deck.isPause(s)) ? 'color:#fbbf24' : 'color:#8698b3';
+    // 부록은 흐리게. 예순일곱 칸이 한 줄로 이어지면 어디까지가 발표인지 안 보인다.
+    const app = s.classList.contains('appendix') ? ' app' : '';
+    // 칸의 번호도 HUD 와 같은 좌표계다. 발표자가 개요에서 "31"을 보고 창을 닫은 뒤
+    // 31 을 치면 그 장에 가야 한다 — 두 곳이 다른 번호를 쓰면 점프가 빗나간다.
+    const num = app ? `부록 ${Deck.numberOf(i)}` : `${Deck.numberOf(i)}`;
+    return `<div class="ov-cell${app}${i===Deck.index?' cur':''}" data-i="${i}">
+      <span class="n">${num}</span><span class="t">${titleOf(s)}</span>
+      <span class="s" style="${warn}">${fmt(sec)}</span></div>`;
+  }).join('');
+  $$('.ov-cell',ov).forEach(c=>c.addEventListener('click',()=>{
+    ov.classList.remove('on'); Deck.go(+c.dataset.i);
+  }));
+  ov.classList.add('on');
+  /* 열자마자 지금 서 있는 칸을 화면 안으로 끌어온다. 그리드는 720px 무대 안에서
+     1321px 이라 두 화면 가까이 되고, 인덱스 40 부터는 현재 칸이 아예 안 보인다
+     (index 40 → curTop 650, index 60 → 1098). 개요는 설계 10절이 '눈 검사'의
+     도구로 지정한 자리이자 질의응답 때 부록으로 들어가는 문이다 — 열었을 때
+     내가 어디 있는지가 안 보이면 둘 다 못 한다.
+     add('on') 뒤여야 한다. display:none 인 동안에는 좌표가 없어 아무 데도 안 간다. */
+  $('.ov-cell.cur',ov)?.scrollIntoView({block:'center'});
+  ov.focus({preventScroll:true});
+}
+
+/* ---------- 숫자 점프 ----------
+   화면에 보이는 번호가 1-기반이므로 입력도 1-기반으로 받는다.
+   숫자는 '본편 좌표'다 — HUD 가 "31 / 53"이라고 하면 31 은 서른한 번째 본편 장을
+   가리켜야 한다. 부록에는 번호로 가지 않는다. 부록은 질문이 나와서 여는 공간이고
+   A 키와 개요 칸 클릭이 그 문이다. 숫자까지 부록으로 이어 붙이면 본편 번호가
+   67 좌표계로 되돌아가고, 그러면 계기와 숫자가 다시 어긋난다.
+   버퍼를 세 자리로 자르는 것은 오타로 아주 큰 수가 쌓이는 것을 막기 위해서다. */
+let jumpBuf='';
+function jumpDigit(d){ jumpBuf=(jumpBuf+d).slice(-3); toast(`이동: ${jumpBuf}`); }
+function jumpCancel(){ jumpBuf=''; }
+function jumpCommit(){
+  if(!jumpBuf)return;
+  const n=parseInt(jumpBuf,10); jumpBuf='';
+  const i=Deck.mainIndex(n);
+  if(i>=0) Deck.go(i);
+  else toast(`${n}번 슬라이드는 없습니다`);
+}
+
+function onKey(e){
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  /* 포커스가 폼 컨트롤에 있으면, 그 컨트롤이 실제로 쓰는 키만 넘겨준다.
+     a10 의 <select> 는 ↓ 로 값을 바꾸는 것이 기본 동작인데 덱이 그 키를 가로채
+     슬라이드를 넘겨 버렸다. s31 의 텍스트 칸에서는 숫자를 칠 때마다 jumpDigit 이
+     불려 "이동: 123" 토스트가 떴다.
+     tagName 만 보고 통째로 return 하지 않는 이유가 있다. 그러면 select 를 한 번
+     클릭한 뒤로는 O·P·S·A·Escape 가 전부 죽는다 — 포커스가 거기 남아 있기
+     때문이다. 개요를 못 열고 발표자 창을 못 띄우는 쪽이 원래 버그보다 나쁘다.
+     그래서 '이 컨트롤이 소비하는 키'만 골라 비켜 준다. */
+  const t=e.target, tag=t?t.tagName:'';
+  const typing=(tag==='INPUT' && !/^(checkbox|radio|button|submit)$/.test(t.type)) || tag==='TEXTAREA';
+  // 스페이스는 <select> 가 목록을 펼치는 키다. 빼먹으면 a10 의 #callerType 에
+  // 포커스가 있을 때 스페이스가 목록 대신 슬라이드를 넘긴다.
+  if(tag==='SELECT' && /^(ArrowUp|ArrowDown|Home|End| )$/.test(e.key)) return;
+  if(typing && (e.key.length===1 || /^(ArrowLeft|ArrowRight|Home|End)$/.test(e.key))) return;
+  if(tag==='INPUT' && t.type==='checkbox' && e.key===' ') return;   // 스페이스는 체크박스가 쓴다
+  /* 겹쳐 뜬 창이 '실제로 넘칠 때만' 굴리는 키를 넘겨준다. 넘치지 않으면 굴릴 것이
+     없으므로, 비켜 준 키는 창을 굴리지도 못하고 덱을 넘기지도 못한 채 그냥 죽는다.
+     열려 있다는 이유만으로 넘겨주던 동안 노트 서랍이 예순일곱 장 중 쉰한 장에서
+     PageDown·PageUp·↑·↓ 를 통째로 먹었다(s02 에서 넷 다 무반응). 그 넷 중
+     PageDown·PageUp 은 발표자용 리모컨이 보내는 키이고, 서랍은 발표하는 내내
+     열어 두는 물건이다 — 리모컨이 죽는 쪽이 원래 버그보다 나쁘다.
+     넘칠 때는 반대다. 개요는 720px 안에서 1321px 이라 늘 넘치고, 서랍은 대본이
+     273px 를 넘는 열여섯 장에서 넘친다. 그때 비켜 주지 않으면 발표자가 '읽으려고'
+     누른 ↓ 가 창 뒤에서 슬라이드를 넘긴다 — 아무 표시도 없어서 창을 닫고 나서야
+     엉뚱한 장에 서 있는 것을 안다.
+     ←→ 는 어느 경우에도 아래로 흘려보낸다. 창을 띄워 놓고 다음 장으로 넘기는 것은
+     실제로 쓰는 손놀림이고, O·S·Escape 가 죽으면 창을 닫을 방법이 사라진다. */
+  const scrolls=el=>el.classList.contains('on') && el.scrollHeight>el.clientHeight;
+  if(scrolls($('#overview'))||scrolls($('#notes'))){
+    if(/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key)) return;
+  }
+  switch(e.key){
+    case 'ArrowRight': case ' ': case 'PageDown': e.preventDefault(); Deck.next(); break;
+    case 'ArrowLeft': case 'PageUp': e.preventDefault(); Deck.prev(); break;
+    case 'ArrowDown': e.preventDefault(); Deck.go(Deck.index+1); break;   // 슬라이드 통째로
+    case 'ArrowUp': e.preventDefault(); Deck.go(Deck.index-1); break;
+    case 't': case 'T': toggleTimer(); break;
+    case 'f': case 'F': if(document.fullscreenElement)document.exitFullscreen(); else document.documentElement.requestFullscreen(); break;
+    case 'p': case 'P': openPresenter(); break;
+    case 's': case 'S': toggleNotes(); break;
+    case 'o': case 'O': toggleOverview(); break;
+    /* 부록 첫 장으로. s52 의 대본이 "A 를 누르면 부록"이라고 청중에게 예고하므로
+       이 배선이 없으면 발표자가 그 자리에서 갈 곳을 잃는다. 번호를 외워 두는 대신
+       class 로 찾는다 — 본편이 한 장 늘어도 여기는 그대로다. */
+    case 'a': case 'A': {
+      const i=Deck.slides.findIndex(s=>s.classList.contains('appendix'));
+      if(i>=0) Deck.go(i);
+      break;
+    }
+    case 'Enter': jumpCommit(); break;
+    case 'Escape':
+      jumpCancel();
+      $('#overview').classList.remove('on'); $('#notes').classList.remove('on'); break;
+    default:
+      if(/^[0-9]$/.test(e.key)) jumpDigit(e.key);
+      break;
+  }
+}
+
+/* 주소 조각의 슬라이드로 연다. 강의 뒤에 #check1 로 자기 점검 장을 바로 열기 위한
+   문이다. 모르는 값이나 빈 값은 첫 장으로 연다. 주소가 틀렸다고 덱이 안 켜지면 안 된다.
+   장을 넘길 때 주소에 다시 쓰지는 않는다. 쓰면 브라우저 기록이 장마다 쌓인다.
+   슬라이드 id 는 전부 ASCII 라 해독하지 않고 비교한다. decodeURIComponent 는 깨진
+   조각에서 예외를 던진다. */
+function openFromHash(){
+  const id=location.hash.slice(1);
+  const i=Deck.slides.findIndex(s=>s.id===id);
+  Deck.go(i>=0?i:0);
+}
+
+function init(){
+  Deck.slides=$$('.slide');
+  Deck.script=JSON.parse($('#deck-script').textContent);
+  Deck.slides.filter(s=>s.dataset.countdown).forEach(s=>{ ON_ENTER[s.id]=createCountdown(s); });
+  // 자산 등록(ASSET:JS)은 두 갈래로 나뉜다. 첫 go(0) 보다 반드시 먼저여야 하는 것은
+  // registerBeats·ON_ENTER 뿐이다 — 뒤에 두면 첫 슬라이드의 applyBeat 가 컨트롤러
+  // 없이 돌아 첫 장만 규칙이 다르게 동작한다.
+  if(typeof registerAssets==='function') registerAssets();
+  openFromHash();
+  addEventListener('keydown',onKey);
+  addEventListener('resize',fitStage);
+  fitStage(); paint();
+  // 이벤트 배선과 초기 렌더는 첫 화면이 그려진 뒤라도 늦지 않다. 여기 두면 배선 중에
+  // 예외가 나도 이미 덱은 굴러가는 상태다 — 데모 하나가 죽지, 화면이 검어지지 않는다.
+  if(typeof wireDemos==='function') wireDemos();
+}
+/* ==== /DECK:CORE:JS ==== */
+
+/* ==== ASSET:JS ← frontend_performance.html ==== */
+/* 4·5번 작업이 채운다. 아래 두 함수는 DECK:CORE:JS 의 init() 이 typeof 로 확인하고
+   부르는 접점이다. registerAssets 는 첫 장을 열기 앞에서, wireDemos 는 뒤에서 불린다. */
+
+/* 출처: defensive_programming_slides.html 의 wireQuizBank 그대로. */
+function wireQuizBank(slideId){
+  const slide=$('#'+slideId); if(!slide)return null;
+  const qs=$$('.quiz',slide); if(!qs.length)return null;
+  const show=i=>qs.forEach((q,k)=>q.classList.toggle('q-off',k!==i));
+  show(0);
+  return { n:qs.length, go(k){ show(Math.max(0,Math.min(qs.length-1,k))); } };
+}
+
+function registerAssets(){
+  registerBeats('a01', wireQuizBank('a01'));
+}
+
+function wireDemos(){
+}
+/* ==== /ASSET:JS ==== */
+
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init); else init();
+</script>
+</body>
+</html>

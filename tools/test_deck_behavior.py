@@ -56,11 +56,14 @@ MUST_EXIST = ('%s — 이 덱에는 있어야 하는 성질이다. 못 찾았다
               '만드는 코드가 깨진 것이므로 skip 하지 않는다.')
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DECK_FILES = ['oauth2_slides.html', 'defensive_programming_slides.html']
+DECK_FILES = ['oauth2_slides.html', 'defensive_programming_slides.html',
+              'frontend_performance_slides.html']
 PILOT = os.path.join(ROOT, 'oauth2_slides.html')
+FE_DECK = os.path.join(ROOT, 'frontend_performance_slides.html')
 
 # 파일럿에만 있는 성질(자동재생 시퀀스 · JWT 데모 한 쌍)을 보는 테스트는 pilot 을 받고,
-# 두 덱이 다 지켜야 하는 엔진 계약은 deck 을 받아 두 번 돈다.
+# 모든 덱이 지켜야 하는 엔진 계약은 deck 을 받아 덱마다 돈다. 프론트엔드 성능 덱만
+# 가진 공용부 변경(대본 없는 장 · 주소 조각)은 fe_deck 을 받는다.
 
 
 @pytest.fixture(params=DECK_FILES, ids=[f.split('_')[0] for f in DECK_FILES])
@@ -71,6 +74,11 @@ def deck(request):
 @pytest.fixture
 def pilot():
     return PILOT
+
+
+@pytest.fixture
+def fe_deck():
+    return FE_DECK
 
 
 @pytest.fixture(scope='module')
@@ -1010,9 +1018,11 @@ EXEMPT = {
         ('svg, svg *', 13,
          '그림 속 글자. viewBox 좌표를 화면 px 로 환산해서 잰다. 같은 말을 .dia-cap 이 26px 로 다시 싣는다'),
     ],
+    'frontend_performance_slides.html': [],
 }
 # 덱마다 예외 줄 수. CSS 주석·노트의 "열한 줄" 같은 말과 같이 움직인다.
-EXEMPT_ROWS = {'oauth2_slides.html': 11, 'defensive_programming_slides.html': 1}
+EXEMPT_ROWS = {'oauth2_slides.html': 11, 'defensive_programming_slides.html': 1,
+               'frontend_performance_slides.html': 0}
 
 
 def exempt_of(path):
@@ -1443,3 +1453,203 @@ def test_word_lab_fills_the_four_slots_by_beat(page):
     assert page.evaluate("document.querySelectorAll('#wordLab46 .gap').length") == 0
     out = page.inner_text('#wordLab46 .reqout')
     assert '2초' in out and '경고' in out
+
+
+# --- 프론트엔드 성능 덱의 공용부 변경 -------------------------------------------
+#
+# 이 덱에는 대본이 없는 장(질문 · 쉬는 시간)이 있다. 시계는 말한 시간만 재서 대본
+# 92:00 과 비교하므로, 그 장에 머문 시간이 경과에 들어가면 질문을 받았을 뿐인 발표자가
+# 늦음으로 표시된다. 두 기존 덱에는 이 장이 없어서 fe_deck 으로만 돈다.
+
+
+def clock_running(pg):
+    return pg.evaluate('t0 !== null')
+
+
+def elapsed_now(pg):
+    return pg.evaluate('elapsedSec()')
+
+
+def index_of(pg, sid):
+    return pg.evaluate('sid => Deck.slides.findIndex(s => s.id === sid)', sid)
+
+
+def test_clock_stops_on_a_pause_slide_and_resumes_after(page, fe_deck):
+    page.goto('file://' + fe_deck)
+    q1 = index_of(page, 'q1')
+    goto(page, q1 - 1)
+    page.keyboard.press('t')
+    assert clock_running(page)
+
+    goto(page, q1)
+    assert not clock_running(page), '질문 장에 들어왔는데 시계가 돈다'
+    stopped = elapsed_now(page)
+    page.wait_for_timeout(700)
+    assert elapsed_now(page) == stopped, '질문 장에 머문 시간이 경과에 들어갔다'
+
+    goto(page, q1 + 1)                    # 대본 없는 장끼리의 이동
+    assert page.evaluate('Deck.isPause(Deck.slides[Deck.index])')
+    assert not clock_running(page), '대본 없는 장 사이를 옮겼더니 시계가 돈다'
+
+    _go_slide(page, 'check1')
+    assert clock_running(page), '대본 있는 장으로 나왔는데 시계가 멈춰 있다'
+    page.wait_for_timeout(300)
+    assert elapsed_now(page) > stopped, '재개한 시계가 앞으로 가지 않는다'
+
+
+def test_skipping_past_a_pause_slide_resumes_the_clock(page, fe_deck):
+    """대본 없는 장을 건너뛰어도 시계가 멈춘 채로 남지 않는다."""
+    page.goto('file://' + fe_deck)
+    q1 = index_of(page, 'q1')
+
+    # 들르지 않고 넘어가면 애초에 멈출 일이 없다
+    goto(page, q1 - 1)
+    page.keyboard.press('t')
+    _go_slide(page, 'check1')
+    assert clock_running(page), '대본 없는 장을 들르지도 않았는데 시계가 멈췄다'
+
+    # 들렀다가 그다음 장들을 건너뛰어 나가는 길. ↓ 와 번호 점프가 이 길을 탄다
+    goto(page, q1)
+    assert not clock_running(page)
+    goto(page, index_of(page, 'a01'))
+    assert clock_running(page), '멈춘 장에서 멀리 건너뛰었더니 시계가 재개되지 않았다'
+
+
+def test_a_pause_slide_entered_with_a_stopped_clock_does_not_start_it(page, fe_deck):
+    """시계를 안 켠 채 지나가는 리허설에서 저절로 켜지면 안 된다."""
+    page.goto('file://' + fe_deck)
+    goto(page, index_of(page, 'q1'))
+    assert not clock_running(page)
+    _go_slide(page, 'check1')
+    assert not clock_running(page), '꺼져 있던 시계가 대본 없는 장을 지나며 켜졌다'
+
+
+def test_the_timer_key_on_a_pause_slide_overrides_the_automatic_resume(page, fe_deck):
+    """대본 없는 장에서 T 를 누른 뜻은 자동 재개보다 앞선다.
+
+    멈춘 시계를 켰다가 다시 끈 발표자는 시계를 끄기로 정한 것이다. 예약된 재개가
+    남아 있으면 장을 나서는 순간 시계가 저절로 켜진다."""
+    page.goto('file://' + fe_deck)
+    q1 = index_of(page, 'q1')
+    goto(page, q1 - 1)
+    page.keyboard.press('t')
+    goto(page, q1)
+    page.keyboard.press('t')
+    assert clock_running(page), 'T 로 켠 시계가 안 돈다'
+    page.keyboard.press('t')
+    assert not clock_running(page)
+    _go_slide(page, 'check1')
+    assert not clock_running(page), 'T 로 끈 시계를 장을 나서며 다시 켰다'
+
+
+def test_pause_slides_add_nothing_to_planned_time(page, fe_deck):
+    """대본이 잘못 달려 있어도 예정에 넣지 않는다. check_slides 의 _main_total 과 같은
+    가름이다. 어긋나면 검사기는 92:00 이라는데 무대의 막대가 다른 말을 한다."""
+    page.goto('file://' + fe_deck)
+    pause = page.evaluate(
+        'Deck.slides.map((s, i) => [i, s.id]).filter(([i]) => Deck.isPause(Deck.slides[i]))')
+    assert [sid for _, sid in pause] == ['q1', 'break', 'q2', 'qa']
+    assert cs.read_deck(fe_deck).pause_slides == ['q1', 'break', 'q2', 'qa']
+
+    before = page.evaluate('Deck.plannedTotal()')
+    assert before == pytest.approx(cs._main_total(cs.read_deck(fe_deck)))
+    i = pause[0][0]
+    through = page.evaluate('i => Deck.plannedThrough(i)', i)
+    page.evaluate('() => { Deck.script.q1 = ["가".repeat(550)]; }')
+    assert page.evaluate('Deck.plannedTotal()') == before
+    assert page.evaluate('i => Deck.plannedThrough(i)', i) == through
+
+
+def test_overview_does_not_flag_pause_slides_as_too_short(page, fe_deck):
+    """개요 칸의 색은 검사기와 같은 선을 쓴다. 검사기가 길이를 묻지 않는 장을 노랗게
+    칠하면 눈 검사에서 위반이 아닌 칸을 찾게 된다."""
+    page.goto('file://' + fe_deck)
+    page.keyboard.press('o')
+    color = page.eval_on_selector(
+        '.ov-cell[data-i="%d"] .s' % index_of(page, 'q1'), 'e => e.getAttribute("style")')
+    assert color == 'color:#8698b3', '대본 없는 장의 시간 색이 %s' % color
+
+
+def countdown_text(pg):
+    return pg.inner_text('#break .countdown').strip()
+
+
+def test_break_countdown_starts_on_enter_and_shows_overrun_without_changing_plan(page, fe_deck):
+    page.goto('file://' + fe_deck)
+    assert page.get_attribute('#break', 'data-countdown') == '600'
+    planned = page.evaluate('Deck.plannedTotal()')
+
+    _go_slide(page, 'break')
+    assert countdown_text(page) == '10:00'
+    page.wait_for_timeout(1300)
+    assert countdown_text(page) in ('9:59', '9:58'), '들어왔는데 카운트다운이 안 간다'
+
+    # 십 분을 기다리는 대신 시작값을 줄여 다시 들어온다. 들어올 때마다 그 값에서 시작한다
+    _go_slide(page, 'q1')
+    left = countdown_text_hidden(page)
+    page.wait_for_timeout(1300)           # 표시가 초 단위라 1초를 넘겨 기다려야 잡힌다
+    assert countdown_text_hidden(page) == left, '떠난 장의 카운트다운이 화면 밖에서 돈다'
+    page.evaluate('document.getElementById("break").dataset.countdown = "1"')
+    _go_slide(page, 'break')
+    assert countdown_text(page) == '0:01'
+    page.wait_for_timeout(2300)
+    text = countdown_text(page)
+    assert re.fullmatch(r'\+0:0[1-4]', text), '시간을 넘겼는데 초과가 안 보인다: %s' % text
+    assert page.eval_on_selector('#break .countdown', 'e => e.classList.contains("over")')
+
+    assert page.evaluate('Deck.plannedTotal()') == planned, '초과가 예정 시간을 바꿨다'
+    assert elapsed_now(page) == 0, '쉬는 시간이 경과에 들어갔다'
+
+
+def countdown_text_hidden(pg):
+    """떠난 장은 visibility:hidden 이라 inner_text 가 빈 값을 줄 수 있다."""
+    return pg.eval_on_selector('#break .countdown', 'e => e.textContent')
+
+
+def open_with_hash(pg, path, frag):
+    """about:blank 를 거친다. 같은 문서에서 조각만 바꾸면 페이지가 다시 뜨지 않아서
+    init() 을 재지 못한다. 재려는 것은 주소를 들고 처음 여는 순간이다."""
+    errors = []
+
+    def listen(err):
+        errors.append(err)
+
+    pg.on('pageerror', listen)
+    pg.goto('about:blank')
+    pg.goto('file://' + path + frag)
+    pg.remove_listener('pageerror', listen)
+    return errors
+
+
+def test_hash_opens_that_slide(page, fe_deck):
+    for sid in ('check1', 'a01', 'break'):
+        assert open_with_hash(page, fe_deck, '#' + sid) == []
+        assert page.evaluate('Deck.slides[Deck.index].id') == sid
+        assert page.evaluate('Deck.slides.filter(s => s.classList.contains("on")).length') == 1
+    # 쉬는 시간으로 바로 열어도 카운트다운은 돌아야 한다. 도착 생명주기를 타는지 본다
+    assert countdown_text(page) in ('10:00', '9:59')
+    assert not clock_running(page), '주소로 연 것만으로 시계가 켜졌다'
+
+
+def test_unknown_hash_opens_the_first_slide(page, fe_deck):
+    for frag in ('#nothing-here', '#', '', '#%E0%A4%A'):
+        errors = open_with_hash(page, fe_deck, frag)
+        assert errors == [], '%r 로 열었더니 오류가 났다: %s' % (frag, errors)
+        assert at(page) == (0, 0), '%r 로 열었는데 첫 장이 아니다' % frag
+
+
+def test_moving_between_slides_does_not_write_the_hash(page, fe_deck):
+    """주소는 들어오는 문일 뿐이다. 써 넣으면 뒤로 가기 기록이 장마다 쌓인다."""
+    open_with_hash(page, fe_deck, '#check1')
+    page.keyboard.press('ArrowDown')
+    assert page.evaluate('location.hash') == '#check1'
+    page.goto('about:blank')
+    page.goto('file://' + fe_deck)
+    page.keyboard.press('ArrowDown')
+    assert page.evaluate('location.hash') == ''
+
+
+def test_fe_deck_uses_the_guides_sky_accent(page, fe_deck):
+    page.goto('file://' + fe_deck)
+    read = "getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()"
+    assert page.evaluate(read) == '#38bdf8'
