@@ -1301,7 +1301,9 @@ def test_the_deck_and_the_checker_agree_on_every_slide_time(page, deck):
 def non_overflowing_notes_slide(pg):
     """대본이 서랍 안에 다 들어가는 슬라이드. 예순일곱 중 쉰한 장이 그렇다.
 
-    앞뒤 양쪽으로 움직일 수 있어야 네 키를 다 잴 수 있으므로 첫 장과 끝 장은 뺀다."""
+    앞뒤 양쪽으로 움직일 수 있어야 네 키를 다 잴 수 있으므로 첫 장과 끝 장은 뺀다.
+    비트가 하나뿐인 장만 고른다. 비트가 남은 장에서 PageDown 은 장이 아니라 비트를 넘기는
+    것이 맞는 동작이라, 장이 움직였는지로 재는 아래 테스트가 그 장에서는 잴 수 없다."""
     i = pg.evaluate("""() => {
       const n = document.getElementById('notes');
       const keep = Deck.index, wasOn = n.classList.contains('on');
@@ -1309,14 +1311,14 @@ def non_overflowing_notes_slide(pg):
       let found = -1;
       for (let i = 1; i < Deck.slides.length - 1; i++) {
         Deck.go(i); notesFor = null; renderNotes();
-        if (n.scrollHeight - n.clientHeight <= 1) { found = i; break; }
+        if (n.scrollHeight - n.clientHeight <= 1 && beatCount(Deck.slides[i]) === 1) { found = i; break; }
       }
       if (!wasOn) n.classList.remove('on');
       Deck.go(keep);
       return found;
     }""")
     if i < 0:
-        pytest.fail(MUST_EXIST % '대본이 서랍 안에 다 들어가는 슬라이드')
+        pytest.fail(MUST_EXIST % '대본이 서랍 안에 다 들어가고 비트가 하나인 슬라이드')
     return i
 
 

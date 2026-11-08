@@ -29,15 +29,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUIDE = os.path.join(ROOT, 'frontend_performance.html')
 DECK = os.path.join(ROOT, 'frontend_performance_slides.html')
 
-# 1부 데모가 놓인 장과 마운트. 대장(docs/superpowers/notes/2026-11-06-frontend-performance-slides-ledger.md)의
-# 자산 칸이 정한 자리다. srcset 선택기만 대장의 s40 이 아니라 s36 에 있다. 뼈대의 자리표 장이
-# s36 까지라서다. 6번 작업이 실제 장을 세우면 s40 으로 옮기고 여기도 고친다.
-# 2부 데모(5번 작업)는 대장의 s56 · s66 · s83 · s89 · s99 자리인데, 뼈대에 그 장이 없어서 비어 있는
-# 자리표 장 s31~s35 에 대장의 순서대로 얹었다. 7번 작업이 실제 장을 세우면 옮기고 여기도 고친다.
+# 데모가 놓인 장과 마운트. 대장(docs/superpowers/notes/2026-11-06-frontend-performance-slides-ledger.md)의
+# 자산 칸이 정한 자리다. 2부 데모(5번 작업)의 장 s56 · s66 · s83 · s89 · s99 는 아직 내용이 없는
+# 자리표 장이다. 7번 작업이 그 장의 제목과 대본을 쓴다.
 DEMOS = [('s02', 'heroSim'), ('s10', 'slowDemo'), ('s22', 'scanDemo'),
-         ('s30', 'blockDemo'), ('s36', 'srcsetDemo'),
-         ('s31', 'pipeDemo'), ('s32', 'busyDemo'), ('s33', 'shiftDemo'),
-         ('s34', 'thirdDemo'), ('s35', 'recapSim')]
+         ('s30', 'blockDemo'), ('s40', 'srcsetDemo'),
+         ('s56', 'pipeDemo'), ('s66', 'busyDemo'), ('s83', 'shiftDemo'),
+         ('s89', 'thirdDemo'), ('s99', 'recapSim')]
 SLIDE_OF = {mount: sid for sid, mount in DEMOS}
 
 
@@ -652,3 +650,89 @@ def test_no_demo_clips_its_own_content(deck):
             if h[0] > h[1] + 1:
                 clipped.append('%s 비트%d: 내용 %dpx, 상자 %dpx' % (sid, b, h[0], h[1]))
     assert clipped == [], '\n'.join(clipped)
+
+
+# --- 1부 슬라이드 (6번 작업) ------------------------------------------------------
+
+# 대장의 막별 대본 목표(초). 막 합계는 ±60초 안이어야 한다. 7번 작업이 4~7막을 더한다.
+ACT_TARGETS = {0: 300, 1: 720, 2: 900, 3: 840}
+ACT_TOL = 60
+# 막의 끝 두 장: 내 작업에서 생각할 것(.roles), 더 찾아볼 곳(.more 와 지도 #mapN).
+ACT_ENDS = {1: ('s17', 's18'), 2: ('s34', 's35'), 3: ('s50', 's51')}
+
+
+def test_act_seconds_match_the_plan(deck):
+    """data-act 로 묶은 막의 대본 초가 대장의 목표 ±60초 안이다."""
+    secs = deck.evaluate('''() => {
+      const out = {};
+      Deck.slides.filter(s => s.dataset.act !== undefined && Deck.isSpoken(s)).forEach(s => {
+        out[s.dataset.act] = (out[s.dataset.act] || 0) + Deck.secOf(s.id); });
+      return out;
+    }''')
+    for act, target in ACT_TARGETS.items():
+        got = secs.get(str(act), 0)
+        assert abs(got - target) <= ACT_TOL, \
+            '%d막 대본 %.0f초 — 목표 %d초 ±%d' % (act, got, target, ACT_TOL)
+
+
+def test_every_act_has_roles_and_more(deck):
+    """1~3막의 끝에 세 직군 칸과 더 찾아볼 곳이 있고, 더 찾아볼 곳은 가이드로 이어진다."""
+    for act, (roles_id, more_id) in ACT_ENDS.items():
+        for role in ('designer', 'publisher', 'dev'):
+            text = deck.evaluate(
+                '([s, r]) => (document.querySelector("#" + s + " .roles .role-" + r) || {}).textContent || ""',
+                [roles_id, role])
+            assert text.strip(), '%d막 %s 에 %s 칸이 없다' % (act, roles_id, role)
+        links = deck.evaluate(
+            's => [...document.querySelectorAll("#" + s + " .more a")].map(a => a.getAttribute("href"))',
+            more_id)
+        assert links and all(h.startswith('frontend_performance.html#') for h in links), \
+            '%d막 %s 의 더 찾아볼 곳에 가이드 링크가 없다: %s' % (act, more_id, links)
+        assert deck.evaluate('([s, n]) => !!document.querySelector("#" + s + " #map" + n)',
+                             [more_id, act]), '%s 에 #map%d 가 없다' % (more_id, act)
+
+
+def test_map_fills_one_act_at_a_time(deck):
+    """#mapN 은 1막부터 N막까지의 칸만 채운다. #map0 은 비어 있다."""
+    maps = deck.evaluate('''() => [...document.querySelectorAll('[id^="map"]')]
+      .filter(m => /^map\\d+$/.test(m.id))
+      .map(m => [m.id, [...m.querySelectorAll('[data-act]')].map(c => [+c.dataset.act, c.classList.contains('on')])])''')
+    ids = [m[0] for m in maps]
+    assert {'map0', 'map1', 'map2', 'map3'} <= set(ids), ids
+    for mid, cells in maps:
+        n = int(mid[3:])
+        assert sorted(a for a, _ in cells) == [1, 2, 3, 4, 5, 6], '%s 의 칸이 여섯 막이 아니다' % mid
+        filled = sorted(a for a, on in cells if on)
+        assert filled == list(range(1, n + 1)), '%s 이 채운 막: %s' % (mid, filled)
+        go_slide(deck, deck.evaluate('id => document.getElementById(id).closest(".slide").id', mid), 0)
+        shown = deck.evaluate('''id => [...document.getElementById(id).querySelectorAll('[data-act]')]
+          .filter(c => c.classList.contains('on')).map(c => c.textContent.trim())''', mid)
+        assert all(shown), '%s 의 채운 칸에 글자가 없다' % mid
+
+
+GUIDE_LINK = re.compile(r'''href=["']frontend_performance\.html#([^"']+)["']''')
+GUIDE_ID = re.compile(r'''\bid=["']([^"']+)["']''')
+
+
+def test_guide_links_resolve():
+    """덱의 모든 frontend_performance.html#x 에서 x 는 가이드에 있는 id 다."""
+    with open(DECK, encoding='utf-8') as f:
+        deck_html = f.read()
+    with open(GUIDE, encoding='utf-8') as f:
+        guide_ids = set(GUIDE_ID.findall(f.read()))
+    targets = GUIDE_LINK.findall(deck_html)
+    assert targets, '덱에 가이드 링크가 하나도 없다'
+    missing = sorted(set(t for t in targets if t not in guide_ids))
+    assert missing == [], '가이드에 없는 id: %s' % missing
+
+
+def test_quiz_reveals_its_answer_on_the_second_beat(deck):
+    """막의 퀴즈는 비트 0 에 문제만, 비트 1 에 정답과 해설을 보인다. 되돌아가면 다시 감춘다."""
+    for sid in ('s16', 's33', 's49'):
+        assert beat_count(deck, sid) == 2, sid
+        for b, want in ((1, True), (0, False)):
+            go_slide(deck, sid, b)
+            got = deck.evaluate('''s => { const q = document.querySelector('#' + s + ' .quiz');
+              const good = q.querySelector('.opt[data-opt="' + q.dataset.answer + '"]');
+              return [good.classList.contains('correct'), q.querySelector('.explain').classList.contains('show')]; }''', sid)
+            assert got == [want, want], '%s 비트%d: %s' % (sid, b, got)
