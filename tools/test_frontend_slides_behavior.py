@@ -7,16 +7,19 @@
 고치는 법: python3 -m playwright install chromium
 사용법: python3 -m pytest tools/test_frontend_slides_behavior.py -v
 """
+import asyncio
 import json
 import os
 import re
+import threading
 
 import pytest
 
 try:
+    from playwright import async_api as playwright_async
     from playwright import sync_api as playwright_api
 except ImportError as exc:                    # pragma: no cover - 설치 안 된 기계
-    playwright_api = None
+    playwright_api = playwright_async = None
     IMPORT_ERROR = exc
 
 NO_BROWSER = ('데모 테스트는 브라우저를 요구한다 — %s.\n'
@@ -29,8 +32,12 @@ DECK = os.path.join(ROOT, 'frontend_performance_slides.html')
 # 1부 데모가 놓인 장과 마운트. 대장(docs/superpowers/notes/2026-11-06-frontend-performance-slides-ledger.md)의
 # 자산 칸이 정한 자리다. srcset 선택기만 대장의 s40 이 아니라 s36 에 있다. 뼈대의 자리표 장이
 # s36 까지라서다. 6번 작업이 실제 장을 세우면 s40 으로 옮기고 여기도 고친다.
+# 2부 데모(5번 작업)는 대장의 s56 · s66 · s83 · s89 · s99 자리인데, 뼈대에 그 장이 없어서 비어 있는
+# 자리표 장 s31~s35 에 대장의 순서대로 얹었다. 7번 작업이 실제 장을 세우면 옮기고 여기도 고친다.
 DEMOS = [('s02', 'heroSim'), ('s10', 'slowDemo'), ('s22', 'scanDemo'),
-         ('s30', 'blockDemo'), ('s36', 'srcsetDemo')]
+         ('s30', 'blockDemo'), ('s36', 'srcsetDemo'),
+         ('s31', 'pipeDemo'), ('s32', 'busyDemo'), ('s33', 'shiftDemo'),
+         ('s34', 'thirdDemo'), ('s35', 'recapSim')]
 SLIDE_OF = {mount: sid for sid, mount in DEMOS}
 
 
@@ -216,7 +223,10 @@ def test_engine_sources_are_copied_verbatim():
     for start, end in [('const LoadModel = (() => {', 'window.LoadModel = LoadModel;'),
                        ('const LoadView = (() => {', 'window.LoadView = LoadView;'),
                        ('const Scanner = (() => {', 'window.Scanner = Scanner;'),
-                       ('const Srcset = (() => {', 'window.Srcset = Srcset;')]:
+                       ('const Srcset = (() => {', 'window.Srcset = Srcset;'),
+                       ('const Pipeline = (() => {', 'window.Pipeline = Pipeline;'),
+                       ('const Busy = (() => {', 'window.Busy = Busy;'),
+                       ('const Cls = (() => {', 'window.Cls = Cls;')]:
         assert _block(g, start, end) in d, '%s 블록이 가이드와 다르다' % start
     sim = _block(d, 'const Sim = (() => {', 'window.Sim = Sim;')
     assert not re.search(r'Store|localStorage|sessionStorage', sim), \
@@ -345,3 +355,300 @@ def test_model_values_are_marked(deck):
     for sid in ids:
         go_slide(deck, sid, 0)
         assert '모델값' in deck.inner_text('#' + sid), '%s 에 모델값 표시가 없다' % sid
+
+
+# --- 2부 데모 (5번 작업) ----------------------------------------------------------
+
+COLLECT_PART2 = r"""
+() => {
+  const P = Pipeline, C = Cls;
+  const at = (t, score) => ({ t, score });
+  const samples = [
+    [], [at(0, 0.1)],
+    [at(0, 0.1), at(3000, 0.05), at(3500, 0.05), at(9000, 0.2)],
+    [at(0, 0.1), at(999, 0.1), at(1999, 0.1)], [at(0, 0.1), at(1000, 0.1)],
+    [at(0, 0.1), at(900, 0.1), at(1800, 0.1), at(2700, 0.1), at(3600, 0.1), at(4500, 0.1), at(5000, 0.1)],
+    [at(2562, 0.06), at(2108, 0.03), at(2300, 0.12)],
+  ];
+  const combos = [{}, { reserved: true }, { deferred: true }, { reserved: true, deferred: true }];
+  return JSON.stringify({
+    pipeline: [P.STAGES, P.PROPS, [...P.PROPS, 'width', ''].map(P.stagesFor),
+               [[], [16.7], [16, 17, 33.4, 8]].map(P.summarize)],
+    busy: [Busy.MAX_MS, ...[0, -1, 'x', NaN, 5].map(ms => { const r = Busy.run(ms); return [r.started, r.ms]; })],
+    cls: [C.GEOMETRY, Object.values(C.GEOMETRY).map(C.shiftScore),
+          samples.map(C.windows), samples.map(C.session),
+          combos.map(o => [C.fixesFor(o), C.arrivals(o), C.shifts(o)])],
+  });
+}
+"""
+
+
+def test_pipeline_and_cls_match_the_guide(guide, deck):
+    """Pipeline · Busy · Cls 의 공개 함수를 같은 입력으로 불러 두 문서의 결과를 비교한다."""
+    g = json.loads(guide.evaluate(COLLECT_PART2))
+    d = json.loads(deck.evaluate(COLLECT_PART2))
+    for key in ('pipeline', 'busy', 'cls'):
+        assert d[key] == g[key], '%s 가 가이드와 다르다' % key
+    assert deck.errors == []
+
+
+# 가이드와 덱의 파이프라인 점등에서 속성마다 켜지는 단계를 읽는다.
+PIPE_LIGHTS = r"""
+([props, stages]) => [...document.querySelectorAll(props + ' [data-prop]')].map(b => {
+  b.click();
+  return [b.dataset.prop, b.classList.contains('on'),
+          [...document.querySelectorAll(stages + ' [data-stage]')].map(li => li.textContent + li.dataset.on)];
+})
+"""
+
+# 가이드와 덱의 자리 예약 데모를 같은 조작으로 움직이고 단계마다 화면 값을 읽는다.
+SHIFT_READ = r"""
+([sel, reserved, deferred]) => {
+  const q = k => document.querySelector(sel[k]);
+  const set = (k, on) => { if ((q(k).getAttribute('aria-pressed') === 'true') !== on) q(k).click(); };
+  set('reserve', reserved); set('defer', deferred);
+  while (!q('prev').disabled) q('prev').click();
+  const seen = [];
+  for (;;) {
+    seen.push([q('view').dataset.s, q('note').textContent, q('pos').textContent]);
+    if (q('next').disabled) break;
+    q('next').click();
+  }
+  return [seen, q('out').innerHTML, q('total').textContent, q('assume').innerHTML];
+}
+"""
+SHIFT_PARTS = ('reserve', 'defer', 'prev', 'next', 'view', 'note', 'pos', 'out', 'total', 'assume')
+SHIFT_GUIDE = dict(zip(SHIFT_PARTS, ('#shiftReserve', '#shiftDefer', '#shiftPrev', '#shiftNext',
+                                     '#shiftView', '#shiftNote', '#shiftPos', '#shiftOut',
+                                     '#shiftTotal', '#shiftAssume')))
+SHIFT_DECK = {k: '#shiftDemo [data-sh="%s"]' % k for k in SHIFT_PARTS}
+
+
+def test_pipeline_and_shift_screens_match_the_guide(guide, deck):
+    go_slide(deck, SLIDE_OF['pipeDemo'], 0)
+    assert deck.evaluate(PIPE_LIGHTS, ['#pipeDemo [data-pipe="props"]', '#pipeDemo [data-pipe="stages"]']) \
+        == guide.evaluate(PIPE_LIGHTS, ['#pipeProps', '#pipeStages'])
+    go_slide(deck, SLIDE_OF['shiftDemo'], 0)
+    for reserved in (False, True):
+        for deferred in (False, True):
+            args = [reserved, deferred]
+            assert deck.evaluate(SHIFT_READ, [SHIFT_DECK] + args) \
+                == guide.evaluate(SHIFT_READ, [SHIFT_GUIDE] + args), args
+    assert deck.errors == []
+
+
+BUSY_DONE = """() => {
+  const r = document.getElementById('busyDemo');
+  return r.dataset.runs === '1' && r.dataset.state === 'idle'
+    && r.querySelector('[data-k="timer"]').dataset.ms !== undefined;
+}"""
+
+
+def test_busy_run_blocks_for_real_and_is_not_marked_model(deck):
+    """메인 스레드 점유는 이 탭을 실제로 막는다. 모델값이 아니므로 그 표시가 없고
+    `이 기기의 측정값` 이 붙는다. 파이프라인 점등도 같다."""
+    for mount in ('busyDemo', 'pipeDemo'):
+        sid = SLIDE_OF[mount]
+        go_slide(deck, sid, 0)
+        text = deck.inner_text('#' + sid)
+        assert '모델값' not in text, '%s 에 모델값 표시가 있다' % sid
+        assert '이 기기의 측정값' in text, '%s 에 측정값 표시가 없다' % sid
+        assert deck.evaluate('s => !document.querySelector("#" + s + " [data-model]")', sid)
+
+    go_slide(deck, SLIDE_OF['busyDemo'], 1)
+    assert deck.eval_on_selector('#busyDemo [data-busy="pick"] .on', 'e => e.dataset.ms') == '300'
+    deck.click('#busyDemo [data-busy="start"]')
+    deck.wait_for_function(BUSY_DONE)
+    ran = float(deck.get_attribute('#busyDemo [data-k="run"]', 'data-ms'))
+    timer = float(deck.get_attribute('#busyDemo [data-k="timer"]', 'data-ms'))
+    assert ran >= 300, '점유 시간 %.1fms' % ran
+    # 막기 직전에 넣은 0ms 타이머가 점유가 끝난 뒤에야 돌았다. 메인 스레드가 실제로 막혔다.
+    assert timer >= 290, '0ms 타이머가 %.1fms 뒤에 돌았다' % timer
+    assert deck.errors == []
+
+
+PRESS_SETUP = """sid => {
+  window.__keys = [];
+  addEventListener('keydown', e => __keys.push(e.timeStamp), true);
+  Deck.go(Deck.slides.findIndex(s => s.id === sid));
+  const last = beatCount(Deck.slides[Deck.index]) - 1;
+  Deck.beat = last; applyBeat(Deck.slides[Deck.index], last);
+  return [Deck.index, Deck.beat, last];
+}"""
+PRESS_RESULT = """() => [[Deck.index, Deck.beat], Deck.held, __keys,
+  document.querySelector('#busyDemo [data-k="run"]').dataset.ms]"""
+
+
+def _press_during_busy(url, sid):
+    """점유 중에 → 를 세 번 누른다. 동기 API 의 press 는 렌더러의 응답을 기다리므로 첫 키가
+    점유가 끝날 때까지 묶이고 나머지 둘은 끝난 뒤에 간다. 세 키를 함께 보내야 발표자가
+    멈춘 화면에서 키를 연타한 상황이 된다. 그래서 이 시험만 비동기 API 를 따로 띄운다."""
+    async def main():
+        async with playwright_async.async_playwright() as p:
+            browser = await p.chromium.launch()
+            ctx = await browser.new_context(viewport={'width': 1440, 'height': 900})
+            pg = await ctx.new_page()
+            errors = []
+            pg.on('pageerror', lambda e: errors.append(str(e)))
+            await pg.goto(url)
+            before = await pg.evaluate(PRESS_SETUP, sid)
+            await pg.click('#busyDemo [data-busy="start"]')
+            await asyncio.sleep(0.25)              # 60ms 뒤 1000ms 동안 막는다
+            await asyncio.gather(*[pg.keyboard.press('ArrowRight') for _ in range(3)])
+            await pg.wait_for_function("document.getElementById('busyDemo').dataset.state === 'idle'")
+            after = await pg.evaluate(PRESS_RESULT)
+            await pg.keyboard.press('ArrowRight')
+            later = await pg.evaluate('[Deck.index, Deck.beat]')
+            await browser.close()
+            return before, after, later, errors
+
+    out = []
+
+    def run():
+        try:
+            out.append(asyncio.run(main()))
+        except Exception as exc:              # 스레드의 예외를 시험 쪽으로 넘긴다
+            out.append(exc)
+
+    th = threading.Thread(target=run)
+    th.start()
+    th.join(90)
+    assert out, '비동기 브라우저 시험이 끝나지 않았다'
+    if isinstance(out[0], Exception):
+        raise out[0]
+    return out[0]
+
+
+def test_keys_during_busy_do_not_jump_slides():
+    """점유 중 → 를 세 번 눌러도, 끝난 뒤 넘어가는 것은 최대 한 장이다.
+    다음 장(자리 예약)에도 비트가 있어서 장 번호만 보면 남은 두 키가 그 장의 비트를 넘긴 것을
+    놓친다. 그래서 (장, 비트) 위치로 본다. 마지막 비트에서 시작하므로 한 걸음은 다음 장의 첫 비트다."""
+    if playwright_async is None:
+        pytest.fail(NO_BROWSER % IMPORT_ERROR)
+    (start, beat, last), (pos, held, keys, ran), later, errors = \
+        _press_during_busy('file://' + DECK, SLIDE_OF['busyDemo'])
+    assert beat == last and float(ran) >= 1000
+    assert len(keys) == 3, '키 %d개만 눌렸다' % len(keys)
+    assert held and all(held[0] <= t <= held[1] for t in keys), \
+        '키가 점유 구간(%s) 밖에서 눌렸다. 시험이 아무것도 재지 않는다: %s' % (held, keys)
+    assert pos in ([start, last], [start + 1, 0]), \
+        '점유가 끝난 뒤 [장, 비트] = %s 에 섰다. 시작은 %s' % (pos, [start, last])
+    assert later != pos, '점유가 끝난 뒤의 → 가 듣지 않는다'
+    assert errors == []
+
+
+def pressed(pg, mount):
+    return pg.evaluate('''m => [...document.querySelectorAll("#" + m + " [data-fix]")]
+      .filter(b => b.getAttribute("aria-pressed") === "true").map(b => b.dataset.fix)''', mount)
+
+
+def mark_of(pg, mount, mark):
+    return pg.eval_on_selector('#%s .lv-frame[data-mark="%s"] .lv-at' % (mount, mark),
+                               'e => e.textContent')
+
+
+def test_third_and_recap_share_sim_state_within_the_deck(deck):
+    """서드파티 격납고와 다시 열기 시뮬레이터는 같은 Sim 을 본다. 비트는 그 Sim 의 상태 전부를
+    다시 쓰므로, 장을 오가도 화면은 서 있는 비트의 것이다. Hero 는 늘 고치기 전이다."""
+    third, recap = SLIDE_OF['thirdDemo'], SLIDE_OF['recapSim']
+    both = ['deferThirdParty', 'reserveSlots']
+    go_slide(deck, third, beat_count(deck, third) - 1)
+    assert deck.evaluate('Sim.get().fixes') == both
+    # 화면 밖의 recapSim 도 같은 상태를 그리고 있다. 두 번째 Sim 이 없다.
+    assert pressed(deck, 'recapSim') == both
+
+    deck.keyboard.press('ArrowRight')
+    assert at(deck) == [recap, 0]
+    assert deck.evaluate('Sim.get().fixes') == []
+    assert pressed(deck, 'thirdDemo') == [] and fcp_of(deck, 'recapSim') == '2108ms'
+    deck.keyboard.press('ArrowLeft')
+    assert at(deck) == [third, beat_count(deck, third) - 1]
+    assert pressed(deck, 'thirdDemo') == both and pressed(deck, 'recapSim') == both
+
+    go_slide(deck, recap, beat_count(deck, recap) - 1)
+    assert fcp_of(deck, 'recapSim') == '961ms'
+    assert fcp_of(deck, 'heroSim') == '2108ms', 'Hero 는 고친 뒤와 견줄 기준이라 바뀌면 안 된다'
+    # 발표자가 recapSim 에서 손으로 끈 개선은 서드파티 격납고에도 그대로 보인다
+    deck.click('#recapSim [data-fix="deferThirdParty"]')
+    assert pressed(deck, 'thirdDemo') == ['reserveSlots']
+    assert fcp_of(deck, 'heroSim') == '2108ms'
+    assert deck.errors == []
+
+
+def test_recap_starts_from_the_base_load_on_a_fresh_open(open_page):
+    """리허설 뒤 저장값이 남은 브라우저에서 다시 열기 장으로 바로 열어도 고치기 전에서 시작한다."""
+    recap = SLIDE_OF['recapSim']
+    pg = open_page(DECK + '#' + recap, storage=SAVED)
+    assert pg.evaluate("localStorage.getItem('feperf:sim')") == SAVED['feperf:sim']
+    assert at(pg) == [recap, 0]
+    assert pg.evaluate('Sim.get().fixes') == []
+    assert pressed(pg, 'recapSim') == []
+    assert [mark_of(pg, 'recapSim', m) for m in ('fcp', 'lcp', 'firstInput')] \
+        == ['2108ms', '3049ms', '2328ms']
+    assert pg.eval_on_selector('#recapSim .lv-cls', 'e => e.textContent') == '모델 CLS 0.21 · 단순 합'
+    assert pg.errors == []
+
+
+LOAD_READ = """m => () => [...['fcp', 'lcp', 'firstInput', 'banner'].map(k =>
+  document.querySelector('#' + m + ' .lv-frame[data-mark="' + k + '"] .lv-at').textContent),
+  document.querySelector('#' + m + ' .lv-cls').textContent]"""
+
+
+def test_part2_beats_show_the_ledger_values(deck):
+    """대장 s56 · s66 · s83 · s89 · s99 가 대본에 적을 값을 비트가 보인다."""
+    def each(mount, read):
+        sid, vals = SLIDE_OF[mount], []
+        for b in range(beat_count(deck, sid)):
+            go_slide(deck, sid, b)
+            vals.append(deck.evaluate(read))
+        return vals
+
+    # s56: 단계만 보인 뒤 top, background-color, transform, opacity
+    assert each('pipeDemo', """() => { const r = document.getElementById('pipeDemo');
+      const on = r.querySelector('[data-pipe="props"] .on');
+      return [on ? on.dataset.prop : null,
+              r.querySelectorAll('[data-pipe="stages"] [data-on="1"]').length]; }""") \
+        == [[None, 0], ['top', 4], ['background-color', 3], ['transform', 2], ['opacity', 2]]
+    # s66: 막는 시간을 고를 뿐 저절로 막지 않는다
+    assert each('busyDemo', """() => { const r = document.getElementById('busyDemo');
+      return [r.querySelector('[data-busy="pick"] .on').dataset.ms, r.dataset.runs]; }""") \
+        == [['100', '0'], ['300', '0'], ['1000', '0']]
+    # s83: 첫 픽셀, 폰트, 배너, 목록 이미지, 자리 예약
+    shift = each('shiftDemo', """() => { const r = document.getElementById('shiftDemo');
+      return [r.dataset.step, r.querySelector('[data-sh="view"]').dataset.s,
+              r.querySelector('[data-sh="total"]').textContent.split(' (')[0]]; }""")
+    assert shift == [['0', '', '세션 윈도우 계산 CLS 0.21'],
+                     ['1', 'font', '세션 윈도우 계산 CLS 0.21'],
+                     ['2', 'font banner', '세션 윈도우 계산 CLS 0.21'],
+                     ['3', 'font banner img', '세션 윈도우 계산 CLS 0.21'],
+                     ['3', 'font banner img reserved', '세션 윈도우 계산 CLS 0.03']]
+    # s89: 없음, 지연, 예약, 둘 다
+    third = each('thirdDemo', '(%s)("thirdDemo")()' % LOAD_READ)
+    assert third == [['2108ms', '3049ms', '2328ms', '2300ms', '모델 CLS 0.21 · 단순 합'],
+                     ['1868ms', '2809ms', '2088ms', '4013ms', '모델 CLS 0.21 · 단순 합'],
+                     ['2108ms', '3049ms', '2328ms', '2300ms', '모델 CLS 0.03 · 단순 합'],
+                     ['1868ms', '2809ms', '2088ms', '4013ms', '모델 CLS 0.03 · 단순 합']]
+    # s99: 고치기 전, 흰 화면, 이미지, 밀림, 클릭
+    recap = each('recapSim', '(%s)("recapSim")()' % LOAD_READ)
+    assert [r[:3] + r[4:] for r in recap] == [
+        ['2108ms', '3049ms', '2328ms', '모델 CLS 0.21 · 단순 합'],
+        ['1372ms', '2453ms', '2132ms', '모델 CLS 0.21 · 단순 합'],
+        ['1372ms', '1432ms', '2132ms', '모델 CLS 0.21 · 단순 합'],
+        ['1372ms', '1432ms', '2132ms', '모델 CLS 0.03 · 단순 합'],
+        ['961ms', '1381ms', '1301ms', '모델 CLS 0.03 · 단순 합']]
+    assert pressed(deck, 'recapSim') == deck.evaluate('LoadModel.FIXES.map(f => f.id)')
+    assert deck.errors == []
+
+
+def test_no_demo_clips_its_own_content(deck):
+    """데모 상자는 overflow:hidden 이고 장은 높이가 고정이라, 내용이 넘치면 상자가 줄어들며 아래를
+    잘라 낸다. 잘린 것은 무대 밖으로 나가지 않으므로 test_deck_behavior 의 720px 검사가 보지 못한다.
+    다시 열기 시뮬레이터에서 모델값 표시가 이렇게 잘렸다. 비트마다 상자 안의 내용 높이를 잰다."""
+    clipped = []
+    for sid, mount in DEMOS:
+        for b in range(beat_count(deck, sid)):
+            go_slide(deck, sid, b)
+            h = deck.eval_on_selector('#' + mount, 'e => [e.scrollHeight, e.clientHeight]')
+            if h[0] > h[1] + 1:
+                clipped.append('%s 비트%d: 내용 %dpx, 상자 %dpx' % (sid, b, h[0], h[1]))
+    assert clipped == [], '\n'.join(clipped)
