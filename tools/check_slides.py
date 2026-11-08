@@ -416,6 +416,9 @@ def _banned_pattern(word):
     # '비검사 예외'가 '검사 예외'로 한 번 더 잡히지 않게 한다.
     if word == '검사 예외':
         return re.compile(r'(?<!비)검사 예외')
+    # 프론트엔드 성능 덱의 '컴포지터'가 '지터'로 잡히지 않게 한다.
+    if word == '지터':
+        return re.compile(r'(?<!컴포)지터')
     return re.compile(re.escape(word))
 
 

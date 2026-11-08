@@ -10,7 +10,8 @@ import check_slides as cs
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testdata')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-DECK_FILES = ['oauth2_slides.html', 'defensive_programming_slides.html']
+DECK_FILES = ['oauth2_slides.html', 'defensive_programming_slides.html',
+              'frontend_performance_slides.html']
 # 검사기 전부를 통과해야 하는 덱. 둘째는 대본이 다 찬 뒤(Task 8)에 들어온다.
 SHIPPED = ['oauth2_slides.html', 'defensive_programming_slides.html']
 
@@ -463,6 +464,12 @@ def test_banned_words_in_main_slides_and_script_are_reported_but_not_in_appendix
 def test_banned_word_list_is_the_one_the_spec_fixed():
     assert cs.BANNED_MAIN == ['불변식', '사전조건', '사후조건', '격벽', '회로 차단기', '멱등',
                               '백오프', '지터', '값 타입', '검사 예외', '비검사 예외', '리플렉션']
+
+
+def test_a_banned_word_inside_a_longer_word_is_not_reported():
+    """'지터'는 '컴포지터' 안에도 들어 있다. 프론트엔드 성능 덱의 컴포지터를 부록 용어로 잡으면 안 된다."""
+    assert not cs._banned_pattern('지터').search('컴포지터 스레드')
+    assert cs._banned_pattern('지터').search('지터를 섞은 재시도')
 
 
 def test_ok_fixture_has_no_banned_words():

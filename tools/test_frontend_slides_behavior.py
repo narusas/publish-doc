@@ -30,8 +30,7 @@ GUIDE = os.path.join(ROOT, 'frontend_performance.html')
 DECK = os.path.join(ROOT, 'frontend_performance_slides.html')
 
 # 데모가 놓인 장과 마운트. 대장(docs/superpowers/notes/2026-11-06-frontend-performance-slides-ledger.md)의
-# 자산 칸이 정한 자리다. 2부 데모(5번 작업)의 장 s56 · s66 · s83 · s89 · s99 는 아직 내용이 없는
-# 자리표 장이다. 7번 작업이 그 장의 제목과 대본을 쓴다.
+# 자산 칸이 정한 자리다.
 DEMOS = [('s02', 'heroSim'), ('s10', 'slowDemo'), ('s22', 'scanDemo'),
          ('s30', 'blockDemo'), ('s40', 'srcsetDemo'),
          ('s56', 'pipeDemo'), ('s66', 'busyDemo'), ('s83', 'shiftDemo'),
@@ -555,10 +554,14 @@ def test_third_and_recap_share_sim_state_within_the_deck(deck):
     # 화면 밖의 recapSim 도 같은 상태를 그리고 있다. 두 번째 Sim 이 없다.
     assert pressed(deck, 'recapSim') == both
 
-    deck.keyboard.press('ArrowRight')
+    # 두 장 사이에는 6막의 나머지와 7막 앞부분이 있다. 다시 열기 장에 들어간 뒤, 격납고 다음 장에서
+    # ← 로 격납고에 돌아온다.
+    go_slide(deck, recap, 0)
     assert at(deck) == [recap, 0]
     assert deck.evaluate('Sim.get().fixes') == []
     assert pressed(deck, 'thirdDemo') == [] and fcp_of(deck, 'recapSim') == '2108ms'
+    after_third = deck.evaluate('s => Deck.slides[Deck.slides.findIndex(x => x.id === s) + 1].id', third)
+    go_slide(deck, after_third, 0)
     deck.keyboard.press('ArrowLeft')
     assert at(deck) == [third, beat_count(deck, third) - 1]
     assert pressed(deck, 'thirdDemo') == both and pressed(deck, 'recapSim') == both
@@ -652,13 +655,14 @@ def test_no_demo_clips_its_own_content(deck):
     assert clipped == [], '\n'.join(clipped)
 
 
-# --- 1부 슬라이드 (6번 작업) ------------------------------------------------------
+# --- 막 슬라이드 (6·7번 작업) -----------------------------------------------------
 
-# 대장의 막별 대본 목표(초). 막 합계는 ±60초 안이어야 한다. 7번 작업이 4~7막을 더한다.
-ACT_TARGETS = {0: 300, 1: 720, 2: 900, 3: 840}
+# 대장의 막별 대본 목표(초). 막 합계는 ±60초 안이어야 한다.
+ACT_TARGETS = {0: 300, 1: 720, 2: 900, 3: 840, 4: 600, 5: 840, 6: 720, 7: 600}
 ACT_TOL = 60
 # 막의 끝 두 장: 내 작업에서 생각할 것(.roles), 더 찾아볼 곳(.more 와 지도 #mapN).
-ACT_ENDS = {1: ('s17', 's18'), 2: ('s34', 's35'), 3: ('s50', 's51')}
+ACT_ENDS = {1: ('s17', 's18'), 2: ('s34', 's35'), 3: ('s50', 's51'),
+            4: ('s62', 's63'), 5: ('s79', 's80'), 6: ('s94', 's95')}
 
 
 def test_act_seconds_match_the_plan(deck):
@@ -676,7 +680,7 @@ def test_act_seconds_match_the_plan(deck):
 
 
 def test_every_act_has_roles_and_more(deck):
-    """1~3막의 끝에 세 직군 칸과 더 찾아볼 곳이 있고, 더 찾아볼 곳은 가이드로 이어진다."""
+    """1~6막의 끝에 세 직군 칸과 더 찾아볼 곳이 있고, 더 찾아볼 곳은 가이드로 이어진다."""
     for act, (roles_id, more_id) in ACT_ENDS.items():
         for role in ('designer', 'publisher', 'dev'):
             text = deck.evaluate(
@@ -693,17 +697,17 @@ def test_every_act_has_roles_and_more(deck):
 
 
 def test_map_fills_one_act_at_a_time(deck):
-    """#mapN 은 1막부터 N막까지의 칸만 채운다. #map0 은 비어 있다."""
+    """#mapN 은 1막부터 N막까지의 칸만 채운다. #map0 은 비어 있고 #map7 은 다 찼다."""
     maps = deck.evaluate('''() => [...document.querySelectorAll('[id^="map"]')]
       .filter(m => /^map\\d+$/.test(m.id))
       .map(m => [m.id, [...m.querySelectorAll('[data-act]')].map(c => [+c.dataset.act, c.classList.contains('on')])])''')
     ids = [m[0] for m in maps]
-    assert {'map0', 'map1', 'map2', 'map3'} <= set(ids), ids
+    assert {'map%d' % n for n in range(8)} <= set(ids), ids
     for mid, cells in maps:
         n = int(mid[3:])
         assert sorted(a for a, _ in cells) == [1, 2, 3, 4, 5, 6], '%s 의 칸이 여섯 막이 아니다' % mid
         filled = sorted(a for a, on in cells if on)
-        assert filled == list(range(1, n + 1)), '%s 이 채운 막: %s' % (mid, filled)
+        assert filled == list(range(1, min(n, 6) + 1)), '%s 이 채운 막: %s' % (mid, filled)
         go_slide(deck, deck.evaluate('id => document.getElementById(id).closest(".slide").id', mid), 0)
         shown = deck.evaluate('''id => [...document.getElementById(id).querySelectorAll('[data-act]')]
           .filter(c => c.classList.contains('on')).map(c => c.textContent.trim())''', mid)
@@ -728,7 +732,7 @@ def test_guide_links_resolve():
 
 def test_quiz_reveals_its_answer_on_the_second_beat(deck):
     """막의 퀴즈는 비트 0 에 문제만, 비트 1 에 정답과 해설을 보인다. 되돌아가면 다시 감춘다."""
-    for sid in ('s16', 's33', 's49'):
+    for sid in ('s16', 's33', 's49', 's61', 's78', 's93'):
         assert beat_count(deck, sid) == 2, sid
         for b, want in ((1, True), (0, False)):
             go_slide(deck, sid, b)
@@ -736,3 +740,73 @@ def test_quiz_reveals_its_answer_on_the_second_beat(deck):
               const good = q.querySelector('.opt[data-opt="' + q.dataset.answer + '"]');
               return [good.classList.contains('correct'), q.querySelector('.explain').classList.contains('show')]; }''', sid)
             assert got == [want, want], '%s 비트%d: %s' % (sid, b, got)
+
+
+# --- 자기 점검과 부록 (7번 작업) ---------------------------------------------------
+
+def test_self_check_lists_concepts_with_guide_links(deck):
+    """check1, check2 는 개념 18~22개를 세 단계와 함께 보이고, 개념마다 가이드의 장으로 이어진다.
+    링크가 가이드의 실제 id 인지는 test_guide_links_resolve 가 본다."""
+    got = deck.evaluate('''() => ['check1', 'check2'].map(id => {
+      const s = document.getElementById(id);
+      return [[...s.querySelectorAll('.concepts li')].map(li => {
+                const a = li.querySelector('a'); return [li.textContent.trim(), a ? a.getAttribute('href') : null]; }),
+              [...s.querySelectorAll('.levels li')].map(li => li.textContent.trim())];
+    })''')
+    concepts = [c for items, _ in got for c in items]
+    assert 18 <= len(concepts) <= 22, '개념 %d개' % len(concepts)
+    assert all(c[0] for c in concepts), '이름이 빈 개념이 있다'
+    bad = [c[0] for c in concepts if not (c[1] or '').startswith('frontend_performance.html#')]
+    assert bad == [], '가이드 링크가 없는 개념: %s' % bad
+    for sid, (_, levels) in zip(('check1', 'check2'), got):
+        assert levels == ['남에게 설명할 수 있다', '들어 봤다', '처음 듣는다'], '%s 의 세 단계: %s' % (sid, levels)
+
+
+def test_slides_order_ends_with_check_then_qa_then_appendix(deck):
+    """6막 뒤에 2부 질문, 그 뒤 7막. 본편은 check1, check2 로 끝나고 질의응답, 부록이 잇는다.
+    대장은 q2 를 6막과 7막 사이에 둔다. 7막의 재측정에서 자기 점검까지 끊지 않기 위해서다."""
+    ids = deck.evaluate('Deck.slides.map(s => s.id)')
+    assert ids.index('q2') == ids.index('s95') + 1 and ids.index('s96') == ids.index('q2') + 1, \
+        'q2 가 6막과 7막 사이에 있지 않다'
+    i = ids.index('check1')
+    assert ids[i - 1] == 's103' and ids[i:i + 3] == ['check1', 'check2', 'qa'], ids[i - 1:i + 3]
+    tail = ids[i + 3:]
+    assert tail == ['a%02d' % n for n in range(1, 12)], tail
+    assert deck.evaluate('''() => Deck.slides.filter(s => s.classList.contains('appendix'))
+      .map(s => s.id)''') == tail, '부록이 아닌 장이 부록 뒤에 있거나 부록 표시가 빠졌다'
+    acts = deck.evaluate('''() => Deck.slides.filter(s => Deck.isSpoken(s) && !s.classList.contains('appendix'))
+      .filter(s => s.dataset.act === undefined).map(s => s.id)''')
+    assert acts == [], '막 번호(data-act)가 없는 본편 장: %s' % acts
+
+
+def test_no_placeholder_slides_remain(deck):
+    """뼈대의 자리표 장과 대본은 모두 실제 장으로 바뀌었다."""
+    left = deck.evaluate('''() => Deck.slides.filter(s =>
+      /자리표/.test(s.querySelector('h2').textContent) ||
+      (Deck.script[s.id] || []).some(p => /자리표/.test(p)) ||
+      s.querySelector('[data-qid^="placeholder"], #placeholderSelect')).map(s => s.id)''')
+    assert left == [], left
+
+
+def test_appendix_quizzes_are_the_guide_blocks_and_reveal_on_click(guide, deck):
+    """부록의 퀴즈 은행은 가이드 블록 그대로이고, 보기를 누르면 정답과 해설을 보인다."""
+    want = {'a09': ['q-triage', 'q-field', 'q-ttfb', 'q-connection', 'q-parser', 'q-cssblock',
+                    'q-rendertree', 'q-critical', 'q-fontshift'],
+            'a10': ['q-willchange', 'q-inpparts', 'q-decodemem', 'q-unused', 'q-thirdtrade'],
+            'a11': ['q-srcsetpick', 'q-nosizes', 'q-varyaccept', 'q-picturefallback', 'q-csr',
+                    'q-hydrate', 'q-recapsum', 'q-recapfield']}
+    read = '''qid => { const q = document.querySelector('.quiz[data-qid="' + qid + '"]');
+      return q ? [q.dataset.answer, q.innerHTML.replace(/\\s+/g, ' ').trim()] : null; }'''
+    for sid, qids in want.items():
+        got = deck.evaluate('s => [...document.querySelectorAll("#" + s + " .quiz")].map(q => q.dataset.qid)', sid)
+        assert got == qids, '%s: %s' % (sid, got)
+        assert beat_count(deck, sid) == len(qids)
+        for qid in qids:
+            assert deck.evaluate(read, qid) == guide.evaluate(read, qid), '%s 가 가이드와 다르다' % qid
+    go_slide(deck, 'a10', 1)
+    deck.click('#a10 .quiz[data-qid="q-inpparts"] .opt[data-opt="a"]')
+    assert deck.evaluate('''() => { const q = document.querySelector('.quiz[data-qid="q-inpparts"]');
+      return [q.querySelector('[data-opt="a"]').classList.contains('wrong'),
+              q.querySelector('[data-opt="c"]').classList.contains('correct'),
+              q.querySelector('.explain').classList.contains('show')]; }''') == [True, True, True]
+    assert deck.errors == []

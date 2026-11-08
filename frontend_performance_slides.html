@@ -158,85 +158,22 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
    ==== 예외 목록 끝 ==== */
 
 /* ---- 산문 build 슬라이드의 목록 (Task 2 fix) ----
-   코어 CSS 는 li 의 크기를 정하지 않는다. 골격의 s02 가 목록이라 여기서 하한을 준다. */
+   코어 CSS 는 li 의 크기를 정하지 않는다. 여기서 하한을 준다. */
 .slide ul,.slide ol{margin:0;padding-left:1.1em}
 .slide li{font-size:26px;line-height:1.6;color:var(--text-dim);margin:0 0 12px}
 .slide li b{color:var(--text)}
-.slide .suspects li{font-size:26px}
 
-/* ---- 도해 (Task 4) ----
-   원본 .dia 는 본문 폭 반응형이고 캡션이 13px 이다. 무대에서는 그림을 슬라이드 폭에
-   꽉 채우고 캡션을 하한 위로 올린다. 재생 버튼·좌우 밀기 안내·꼬리표·figcaption 은
-   발표자가 말로 하므로 없앤다 — 보이지 않는 요소는 활자 측정에서도 빠진다.
-   figcaption 은 그림이 주장하는 것 한 줄을 늘 같은 자리에 13px 로 고정해 두는데,
-   그 결론은 매 단계 .dia-cap 이 26px 로 다시 말한다(마지막 단계에서 특히). 남겨 두면
-   활자 하한(figcaption·안의 b)도 못 지키고 세로도 그만큼 더 먹는다.
-   도해가 있는 장은 본문(h2 44px·상하 패딩 72/88px)이 그림의 세로를 깎아 먹으므로
-   패딩을 줄이고 제목을 34px 로 낮춘다 — 그래도 하한(24px) 위다.
-   svg 글자는 화면 환산 실측이 13.1~18.7px 로 하한(위 예외 목록의 13px)에 겨우
-   닿아 있다 — max-height 를 더 낮추면 diaSpecGap 의 가장 작은 글자가 그 밑으로
-   떨어진다(실측 후 예외 값도 12→13 으로 올렸다). 그래서 그림 자체는 줄이지 않고,
-   그림을 둘러싼 여백(패딩·마진·줄간)만 줄여 세로를 되찾는다.
-   s04 는 그림 위에 약속 두 문장(p.build.promise)을, s24 는 그림 뒤에 마지막 비트
-   한 줄(.dia + p.build)을 더 얹는다. .build 는 opacity 로만 드러나(레이아웃은 비트
-   전이든 후든 항상 차지한다) 그 줄이 세로를 늘 먹으므로, 그 문장들의 줄간·아래 여백만
-   줄인다 — 글자 크기(26px)는 하한 위라 그대로 둔다. */
-.slide .dia{margin:0;max-width:none;padding:10px 14px}
-.slide .dia-top{margin-bottom:4px}
-.slide .dia-btn,.slide .dia-hint,.slide .dia-tag,.slide .dia figcaption{display:none}
-.slide .dia-scroll{overflow:visible}
-.slide .dia-scroll svg{width:100%;min-width:0;height:auto;max-height:440px}
-.slide .dia-cap{font-size:26px;line-height:1.4;min-height:80px;margin-top:8px}
-.slide .dia-dot{width:14px;height:14px}
-/* s04 의 반경 지도는 미리 보여 주는 자리라 registerBeats 로 등록하지 않는다. 그런데
-   wireDia 는 등록 여부와 상관없이 단계 점 여섯 개를 그리고, 그 점은 눌리면
-   Deck.beat 를 0~5 로 바꾼다 — 이 장의 비트는 약속 두 문장뿐이라 없는 비트로
-   끌려간다. 이 장에서만 점을 감춘다. */
-.slide#s04 .dia-dots{display:none}
-.slide:has(.dia){padding:36px 40px 40px}
-.slide:has(.dia) h2{font-size:34px;margin:0 0 12px}
-.slide p.build.promise{margin:0 0 6px;line-height:1.3}
-.slide .dia + p.build{margin:0 0 6px;line-height:1.3}
-
-/* ---- 데모 넷 (Task 5) ----
-   원본 데모의 글자는 11.5~15.5px 이다. 내용을 나르는 것은 전부 하한(24/20)으로 올리고,
-   이름표 띠(.demo-tag)와 안내 문단은 마크업에서 뺐다 — 발표자가 말한다. */
+/* ---- 데모 공통 ----
+   가이드 데모의 글자는 11.5~15.5px 이다. 내용을 나르는 것은 전부 하한(24/20)으로 올리고,
+   이름표 띠(.demo-tag)와 안내 문단은 마크업에서 뺐다. 발표자가 말한다. */
 .slide .demo{margin:0;padding:16px 20px}
 .slide .pick{font-size:24px;padding:10px 20px}
-.slide .kv{font-size:24px;gap:6px 18px;margin:10px 0}
-.slide .kv .k{font-size:20px}
-.slide .trace{font-size:20px;line-height:1.6;margin:10px 0;padding:12px 16px}
-.slide .verdict{font-size:24px;padding:10px 16px}
-/* 조립 시뮬레이터. 여덟 칸을 한 줄씩 세우면 720 을 넘는다 — 두 열로 4줄. */
-.slide .asm-screen{grid-template-columns:1fr 1fr;min-height:0;padding:10px}
-.slide .asm-sec{font-size:24px;padding:8px 14px}
-.slide .asm-sec span{font-size:20px}
-.slide .asm-500{font-size:28px;min-height:200px}
-.slide .asm-500 span{font-size:24px;max-width:none}
-.slide .asm-ctl{gap:6px;margin-bottom:8px}
-.slide .ctl-row{font-size:24px}
-.slide .ctl-k{font-size:24px;min-width:230px}
-.slide .ctl-sel,.slide select,.slide option{font-size:24px;padding:6px 10px}
-.slide .tog{font-size:20px;padding:8px 14px}
-/* 판단 카드. 한 번에 한 장만 서고 크게 그린다. */
-.slide .jcard{padding:18px 22px;margin:0}
-.slide .jcard.off{display:none}
-.slide .jcard .jq{font-size:30px;line-height:1.4}
-.slide .jcard .jn{flex:0 0 36px;width:36px;height:36px;font-size:20px;border-radius:10px}
-.slide .jbtns{margin:18px 0 0 46px;gap:14px}
-.slide .jbtn{font-size:24px;padding:10px 24px}
-.slide .jwhy{font-size:24px;line-height:1.5;margin:16px 0 0 46px;padding:14px 18px}
-/* 요건 문장 빌더. */
-.slide .wgrid{gap:12px 18px}
-.slide .wfield{font-size:24px;gap:4px}
-.slide .wfield input{font-size:24px;padding:8px 12px}
-.slide .reqout{font-size:28px;line-height:1.6;margin:14px 0 10px}
-.slide .gap{font-size:24px}
+.slide select,.slide option{font-size:24px;padding:6px 10px}
 
 /* ---- 퀴즈 (Task 5) ---- 파일럿 값에서 시작했으나 그대로는 720 을 넘었다. 파일럿
    퀴즈의 .explain 은 한 줄이고, 이 문서의 퀴즈는 오답마다 문단이 붙어 세 배 가까이
-   길다 — 글자는 하한(24) 아래로 내리지 않고, 줄간격·안팎 여백만 죄었다. 그래도
-   해설까지 펼치면 여전히 넘치므로 .explain 에 스크롤 상자를 둔다 — 질문과 보기는
+   길다. 글자는 하한(24) 아래로 내리지 않고, 줄간격·안팎 여백만 죄었다. 그래도
+   해설까지 펼치면 여전히 넘치므로 .explain 에 스크롤 상자를 둔다. 질문과 보기는
    항상 한 번에 보이고, 해설은 필요하면 그 안에서만 넘긴다. */
 .slide .quiz{margin:0}
 .slide .quiz .q-head{display:none}
@@ -247,88 +184,27 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
 .slide .quiz + p.build{margin:14px 0 0}
 .slide .quiz.q-off{display:none}
 
-/* ---- 막 표지 (Task 6) ---- 반경 번호·이름과 한 문장. 위에 여섯 반경 띠로 지금 어디인지. */
+/* ---- 표지 ---- s00 은 제목과 한 줄을 세로 가운데에 세운다. 제목은 대장의 문구라 줄일 수 없고,
+   한 줄에 서도록 활자를 한 치수 내린다. */
 .slide.act{justify-content:center}
-.slide.act .act-map{display:flex;gap:10px;margin-bottom:28px}
-.slide.act .act-map span{
-  font-family:var(--mono);font-size:20px;color:var(--text-mut);
-  border:1px solid var(--border-2);border-radius:99px;padding:6px 16px;
-}
-.slide.act .act-map span.on{color:#1a1005;background:var(--accent);border-color:transparent}
-/* 반경 이름표(.act-no)는 두지 않는다. 어느 장이든 그 장의 <h2> 가 대장의 제목 그대로
-   "반경 N · 이름 — 한 문장" 을 통째로 들고 있어서, 이름표를 따로 세우면 같은 말이 한
-   화면에 두 번 선다. 표지 셋(s05·s20·s39)은 위의 반경 띠가 지금 어디인지 말하고,
-   표지 없이 도해가 막을 여는 2·3·5막(s13·s17·s33)은 제목이 그 일을 한다. 한때 그 세
-   장에만 이름표를 절대 배치로 얹어 두었는데(도해가 무대 아래쪽 666.9~675.6px 까지 차서
-   흐름에 넣을 자리가 없었다) 표지와 규칙이 갈라지므로 셋 다 걷어냈다. */
-/* 52px 로 두면 s05·s20 의 제목이 두 줄로 접히고 둘째 줄에 음절 하나만 남는다("…곳입니
-   다"의 '다'). 제목은 대장이 정한 문구라 줄일 수 없으므로 활자를 한 치수 내린다 —
-   50px 에서 표지 셋이 모두 한 줄이다(실측: 높이 62.5px = 1.25em 한 줄). */
 .slide.act h2{font-size:50px}
 
-/* ---- 전과 후 (Task 6) ---- 좌우 두 판. 왼쪽 "지금", 오른쪽 "고친 뒤". 바뀐 줄만 .chg
-   판 하나의 바깥 폭은 541px 이고, 테두리 1px 둘과 좌우 여백 16px 둘을 빼면 글자가
-   들어가는 폭이 507px 이다. 20px 등폭에서 라틴 한 자가 12.04px 이므로 한 줄은
-   라틴 42자까지다. 한글은 이 등폭 글꼴에 없어서 대체 글꼴로 그려지는데, 그 폭이
-   기계마다 다르다 — 여기서는 라틴 1.44칸이지만 등폭 글꼴이 한글까지 들고 있는
-   기계에서는 전각 한 칸, 즉 라틴 1.66칸이 된다. 원고는 넓은 쪽으로 잡는다:
-   한글 k 자가 섞인 줄은 42 − 0.66k 자까지다. 넘치면 글자를 줄여라. 크기를 줄이는
-   길은 없다 — 20px 이 코드 하한이다.
-   min-width:0 은 넘친 줄을 잡히게 하려고 둔다. 이것이 없으면 1fr 칸이 넘친 줄만큼
-   넓어지면서 반대쪽 판을 좁힌다. 그러면 글자는 다 보이는데 판이 짝짝이가 되고,
-   pre 의 scrollWidth 는 clientWidth 와 같은 채라 무대 검사의 가로 항목이 그 줄을
-   못 잡는다. 폭을 고정해 두면 넘친 줄이 잘리고 scrollWidth 가 커져서 잡힌다. */
+/* ---- 두 판 (Task 6) ---- 0막 s04 의 랩 데이터와 필드 데이터. 좌우 두 판에 문장을 놓는다.
+   min-width:0 은 한 판의 긴 줄이 1fr 칸을 넓혀 반대쪽 판을 좁히지 않게 둔다. */
 .slide .pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
 .slide .pair > div{min-width:0}
 .slide .pair h3{font-size:24px;margin:0 0 8px;color:var(--text-mut);font-weight:700}
-.slide .pair .after h3{color:var(--ok)}
-.slide .pair pre{margin:0;padding:14px 16px;font-size:20px;line-height:1.5;border-radius:12px;
-  background:#0a0f18;border:1px solid var(--border);overflow:hidden}
-.slide .pair pre code{font-size:20px}
-.slide .pair .chg{display:inline-block;width:100%;background:rgba(52,211,153,.16);border-radius:4px}
-.slide .pair .before .chg{background:rgba(248,113,113,.16)}
-/* s45 는 코드가 아니라 문장 쌍이다. 같은 두 판에 산문을 놓는다. */
 .slide .pair .sent{font-size:26px;line-height:1.6;padding:16px 18px;border-radius:12px;
   background:var(--panel);border:1px solid var(--border);margin:0}
-.slide .pair .after .sent{border-color:var(--ok)}
-/* s47 은 쌍이 아니라 낱장 코드다. Prism 테마가 pre[class*=language-] 를 1em(=16px)으로
-   두는데 그것은 코드 하한(20px) 아래다. 쌍의 두 판은 바로 위 규칙이 이미 맡았으므로
-   여기서는 .slide 의 직계 자식만 집는다 — Prism 은 하이라이트할 때 code 의 언어 클래스를
-   부모 pre 에도 붙이므로, 자식 결합자가 없으면 이 규칙이 쌍의 판까지 덮어쓴다. */
-.slide > pre[class*=language-]{margin:0;padding:16px 20px;font-size:20px;line-height:1.55;
-  border-radius:12px;background:#0a0f18;border:1px solid var(--border);overflow:hidden}
-.slide > pre[class*=language-] code{font-size:20px}
 
-/* ---- 내일 할 것 (Task 6) ---- 찾을 것 · 바꿀 것 · 물을 것 세 줄. 왼쪽 이름표는 고정 폭. */
-.slide.todo .todo-list{display:grid;gap:18px;margin:0}
-.slide.todo .todo-list > div{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:start}
-.slide.todo dt{font-family:var(--mono);font-size:24px;color:var(--accent);margin:0;padding-top:4px}
-.slide.todo dd{font-size:26px;line-height:1.55;color:var(--text);margin:0}
-.slide.todo dd code{font-size:22px}
-/* s53 만 목록 뒤에 '더 읽을 것' 한 줄을 더 세운다. 그 줄이 여섯째 줄에 붙지 않게 띄운다. */
-.slide.todo > p{margin:22px 0 0}
-
-/* ---- 대응표 (Task 8) ---- 덱에는 표 규칙이 하나도 없었다. 쓰는 곳은 부록 a08 한
-   장뿐이라 최소한만 둔다. 글자는 활자 하한(24px)에 정확히 맞추고, 여섯 줄이 무대
-   안(560px)에 서도록 줄간과 칸 여백만 죈다. 칸 안의 <code> 는 코어의 .slide code
-   (22px)가 맡는데 그것도 코드 하한(20px) 위다. 칸 폭은 표의 <colgroup> 이 정한다 —
-   쓰는 장이 하나뿐인 값을 CSS 에 올려 두면 다음 표가 그 값을 물려받는다. */
+/* ---- 표 ---- 글자는 활자 하한(24px)에 맞추고 줄간과 칸 여백만 죈다. 칸 안의 <code> 는
+   코어의 .slide code(22px)가 맡는다. 칸 폭은 장마다 표의 <colgroup> 이 정한다. */
 .slide table{width:100%;border-collapse:collapse;font-size:24px;line-height:1.3}
 .slide th,.slide td{padding:8px 14px;text-align:left;vertical-align:top;
   border-bottom:1px solid var(--border)}
 .slide th{color:var(--text-mut);font-weight:700}
 .slide td{color:var(--text-dim)}
 
-/* ---- 산문 build 슬라이드의 목록 ----
-   목록 규칙 넷(.slide ul,.slide ol · .slide li · .slide li b · .slide .suspects li)은
-   골격의 s02 때문에 Task 2 가 이미 위에 두었다. 여기서는 남은 한 줄만 더한다. */
-.slide p.promise{font-size:34px;line-height:1.5;margin:0 0 10px;color:var(--text)}
-/* s04 는 같은 장에 반경 지도까지 선다. 약속 둘을 s03 과 같은 34px 로 두면 무대 아래로
-   15.3px 나간다(실측 735.3, 1280x720 좌표계 — 지도 하나가 580.8px 을 쓴다). 지도가
-   있는 장에서만 본문 크기로 되돌린다. 26px 는 하한(24px) 위이고, 줄간·아래 여백은 위
-   도해 블록의 .slide p.build.promise 가 이미 정해 둔 값(1.3 · 6px)을 그대로 쓴다.
-   28px 로는 0.1px 이 모자란다 — 재 보고 고른 값이다. */
-.slide:has(.dia) p.promise{font-size:26px}
 /* ---- 쉬는 시간 카운트다운 ----
    벽시계 대신 보는 숫자라 뒷자리에서도 읽혀야 한다. 시간을 넘기면 색으로도 알린다. */
 .slide .countdown{font-family:var(--mono);font-size:140px;line-height:1.1;font-weight:800;
@@ -502,6 +378,29 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
 .slide:has(.more) h2,.slide:has(.quiz) h2,.slide:has(.roles) h2{font-size:36px;margin:0 0 18px}
 /* 퀴즈 보기도 가이드의 button 처럼 transition:all 이라 들어온 직후 0.15초 동안 안 보인다. */
 .slide .quiz .opt{transition-property:border-color,color,background}
+/* ---- 2부 슬라이드 (Task 7) ----
+   자기 점검 두 장: 세 단계 줄, 개념 열한 개(두 열), 다 채운 작은 지도. 작은 지도는 증상 줄을 빼고
+   칸 사이만 죈다. 칸의 글자는 하한(24px) 그대로다. */
+.slide .levels{display:flex;flex-wrap:wrap;gap:10px 14px;list-style:none;padding:0;margin:0 0 16px}
+.slide .levels li{font-size:24px;line-height:1.3;color:var(--text);border:1px solid var(--border-2);
+  border-radius:99px;padding:6px 18px;margin:0}
+.slide .concepts{display:grid;grid-template-columns:1fr 1fr;gap:4px 32px;list-style:none;padding:0;margin:0 0 18px}
+.slide .concepts li{display:flex;justify-content:space-between;gap:12px;font-size:24px;line-height:1.35;
+  margin:0;padding:5px 0;border-bottom:1px solid var(--border)}
+.slide .concepts a{color:var(--text);text-decoration:none}
+.slide .concepts span{color:var(--text-mut);white-space:nowrap}
+.slide .map.mini{margin:0}
+.slide .map.mini .map-road{gap:30px}
+.slide .map.mini .map-stage{gap:6px}
+.slide .map.mini .map-cell{min-height:0;padding:4px 10px}
+.slide .map.mini .map-syms{display:none}
+.slide:has(.concepts){padding:36px 56px 36px}
+.slide:has(.concepts) h2{font-size:36px;margin:0 0 14px}
+/* 문단 안의 가이드 링크(s73). 기본 파랑은 어두운 바탕에서 읽히지 않는다. */
+.slide > p a{color:var(--accent);text-decoration:none;border-bottom:1px dashed var(--border-2)}
+/* 부록 목차 */
+.slide .toc{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 32px}
+.slide .toc li{font-size:26px;margin:0}
 /* ==== /DECK:STAGE:CSS ==== */
 
 /* ==== ASSET:CSS ← frontend_performance.html ==== */
@@ -727,10 +626,9 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
 <!-- ==== /DECK:CHROME ==== -->
 
 <!-- ==== SLIDES ==== -->
-<!-- 1부(0~3막, s00~s51)는 대장(docs/superpowers/notes/2026-11-06-frontend-performance-slides-ledger.md)대로
-     쓴 실제 장이다. data-act 가 막 번호다. 쉬는 시간 뒤의 s52·s56·s66·s83·s89·s99 와 check1·check2·
-     a01 은 아직 자리표이고, 목록은 docs/superpowers/notes/2026-11-06-frontend-performance-slides-known-issues.md
-     3절에 있다. 7번 작업이 실제 장으로 바꾼다. -->
+<!-- 모든 장은 대장(docs/superpowers/notes/2026-11-06-frontend-performance-slides-ledger.md)의 순서와
+     제목대로 쓴 실제 장이다. 1부(0~3막, s00~s51)는 6번 작업이, 2부(4~7막, s52~s103), 자기 점검(check1·check2),
+     부록(a01~a11)은 7번 작업이 썼다. data-act 가 막 번호다. 대본 없는 장 q1·break·q2·qa 는 .pause 다. -->
   <!-- ==== 0막 · 200ms와 3초 ==== -->
   <section class="slide act" id="s00" data-act="0">
     <h2>서버는 200ms에 응답했습니다. 사용자는 3초를 기다렸습니다</h2>
@@ -1299,14 +1197,56 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
     <h2>쉬는 시간</h2>
     <p class="countdown">10:00</p>
   </section>
-  <!-- ==== 2부 자리표: 7번 작업이 대장대로 내용을 쓴다 ==== -->
-  <!-- s52 의 select 는 test_form_controls_keep_the_keys_they_use 가 요구해서 둔 자리표다(known-issues 3절). -->
-  <section class="slide" id="s52">
-    <h2>자리표 52번 장</h2>
-    <select id="placeholderSelect"><option>자리표 첫째 값</option><option>자리표 둘째 값</option></select>
+  <!-- ==== 2부: 4~7막, 자기 점검, 부록 (7번 작업) ==== -->
+
+  <!-- ==== 4막 · 움직이는 화면: 렌더링 파이프라인 ==== -->
+  <section class="slide" id="s52" data-act="4">
+    <h2>네트워크 요청이 하나도 없는데 왜 캐러셀이 끊길까요</h2>
+    <p class="say">"캐러셀이 넘어갈 때마다 화면이 끊겨요."</p>
+    <p class="log">Network · 그 순간에 나간 요청 0건</p>
+    <p class="build" data-beat="1">디자이너가 정한 슬라이드 모션을, 코드는 <code>left</code> 값을 프레임마다 바꿔 구현하고 있었다</p>
   </section>
-  <section class="slide" id="s56">
-    <h2>자리표 56번 장</h2>
+  <section class="slide" id="s53" data-act="4">
+    <h2>화면이 바뀔 때마다 같은 단계를 다시 돕니다</h2>
+    <table>
+      <colgroup><col style="width:20%"><col style="width:50%"><col></colgroup>
+      <thead><tr><th>단계</th><th>하는 일</th><th>Chrome에서 도는 곳</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>Style</td><td>어떤 규칙이 어떤 요소에 적용되는지 계산한다</td><td>메인 스레드</td></tr>
+        <tr class="build" data-beat="2"><td>Layout</td><td>요소의 크기와 위치를 계산한다</td><td>메인 스레드</td></tr>
+        <tr class="build" data-beat="3"><td>Paint</td><td>어떻게 그릴지 정하고 픽셀을 채운다</td><td>그리기 목록은 메인 스레드, 픽셀 채우기는 그 밖</td></tr>
+        <tr class="build" data-beat="4"><td>Composite</td><td>레이어를 순서대로 겹쳐 화면에 표시한다</td><td>컴포지터 스레드 쪽</td></tr>
+      </tbody>
+    </table>
+    <p class="build" data-beat="4">앞 단계의 결과가 뒤 단계의 입력이다</p>
+  </section>
+  <section class="slide" id="s54" data-act="4">
+    <h2>60Hz 화면의 한 프레임은 약 16.7ms이고, 120Hz면 절반입니다</h2>
+    <table>
+      <colgroup><col style="width:22%"><col style="width:30%"><col></colgroup>
+      <thead><tr><th>주사율</th><th>프레임 간격</th><th>메모</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>60Hz</td><td>약 16.7ms</td><td>작업 예산은 약 10ms (2023년 web.dev)</td></tr>
+        <tr class="build" data-beat="2"><td>120Hz</td><td>약 8.3ms (계산값)</td><td>같은 코드에 주어진 시간이 절반</td></tr>
+      </tbody>
+    </table>
+    <p class="build" data-beat="2">표준은 그리는 주기를 강제하지 않는다</p>
+  </section>
+  <section class="slide" id="s55" data-act="4">
+    <h2>어느 단계부터 다시 돌지는 바꾼 속성이 정합니다</h2>
+    <table>
+      <colgroup><col style="width:26%"><col style="width:36%"><col></colgroup>
+      <thead><tr><th>바꾼 속성</th><th>예</th><th>지나는 단계</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>크기와 위치</td><td><code>top</code> · <code>left</code> · <code>width</code> · <code>font-size</code></td><td>Style → Layout → Paint → Composite</td></tr>
+        <tr class="build" data-beat="2"><td>모양만</td><td><code>color</code> · <code>box-shadow</code> · <code>background-color</code></td><td>Style → Paint → Composite</td></tr>
+        <tr class="build" data-beat="3"><td>자기 레이어에 있고 레이아웃도 페인트도 필요 없다</td><td><code>transform</code> · <code>opacity</code></td><td>Style → Composite</td></tr>
+      </tbody>
+    </table>
+    <p class="build" data-beat="4">레이아웃의 범위는 거의 언제나 문서 전체다</p>
+  </section>
+  <section class="slide" id="s56" data-act="4">
+    <h2>네 속성을 직접 움직여 봅니다</h2>
     <div class="demo" id="pipeDemo" data-running="false">
       <div class="picker" data-pipe="props" role="group" aria-label="움직일 속성"></div>
       <ol class="pl-stages" data-pipe="stages"></ol>
@@ -1319,8 +1259,95 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
       <p class="measure-note"><b>이 기기의 측정값</b> · 기기와 그 순간의 부하에 따라 값이 달라집니다. 빠른 기기에서는 차이가 작을 수 있습니다.</p>
     </div>
   </section>
-  <section class="slide" id="s66">
-    <h2>자리표 66번 장</h2>
+  <section class="slide" id="s57" data-act="4">
+    <h2>같은 움직임을 transform 전환으로 옮길 수 있습니다</h2>
+    <pre class="code"><code>.carousel-track {
+  transition: transform .4s ease; /* 값은 슬라이드를 넘길 때 한 번만 쓴다 */
+}</code></pre>
+    <p>보이는 모션은 그대로 두고, 위치는 <code>left</code> 대신 <code>transform</code>으로 옮긴다</p>
+  </section>
+  <section class="slide" id="s58" data-act="4">
+    <h2>transform이라고 적기만 하면 저절로 싼 경로를 타는 것은 아닙니다</h2>
+    <ul>
+      <li class="build" data-beat="1">레이아웃과 페인트가 필요 없는 변경이어야 한다. <code>width</code>가 섞이면 그 속성은 네 단계를 지난다</li>
+      <li class="build" data-beat="2">요소가 자기 레이어에 있어야 한다</li>
+      <li class="build" data-beat="3">값을 누가 바꾸는가. JS가 프레임마다 쓰면 그 JS와 스타일 계산은 메인 스레드에서 돈다</li>
+    </ul>
+  </section>
+  <section class="slide" id="s59" data-act="4">
+    <h2>레이어를 미리 만들 수 있지만 메모리를 씁니다</h2>
+    <ul>
+      <li class="build" data-beat="1">레이어에는 메모리와 관리 비용이 든다. 메모리가 적은 기기에서는 손해가 이득보다 클 수 있다 (2015년 web.dev)</li>
+      <li class="build" data-beat="2">레이어가 지나치게 많으면 오히려 느릴 수 있다 (2018년 Chrome 팀)</li>
+      <li class="build" data-beat="3"><code>will-change</code>는 최후 수단이다. 느린 것을 확인한 뒤, 움직이기 직전에</li>
+    </ul>
+  </section>
+  <section class="slide" id="s60" data-act="4">
+    <h2>DOM이 크면 같은 변경도 일이 많아지는 경향이 있습니다</h2>
+    <ul>
+      <li class="build" data-beat="1"><b>첫 렌더링</b>: 페이지의 첫 상태를 만드는 데 일이 많다</li>
+      <li class="build" data-beat="2"><b>상호작용 뒤</b>: 렌더링 갱신이 비싸져 다음 프레임이 늦다</li>
+    </ul>
+    <p>Lighthouse (2023년 문서): 800노드에서 경고, 1,400노드를 넘으면 과도 · 넘었다고 곧 느린 것은 아니다</p>
+  </section>
+  <section class="slide" id="s61" data-act="4">
+    <h2>box-shadow를 애니메이션하면 프레임마다 어느 단계를 지날까요</h2>
+    <!-- 출처: frontend_performance.html data-qid="q-pipeline" 블록 그대로. -->
+    <div class="quiz" data-qid="q-pipeline" data-answer="c">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">요소의 <code>box-shadow</code>를 애니메이션합니다. 프레임마다 지나는 단계는?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> Style → Layout → Paint → Composite</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> Composite만</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> Style → Paint → Composite</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> Style → Layout</button>
+      <div class="explain"><b>정답 C.</b> <code>box-shadow</code>는 크기와 위치를 바꾸지 않으므로 레이아웃은 건너뛰지만 다시 칠해야 합니다.</div>
+    </div>
+  </section>
+  <section class="slide" id="s62" data-act="4">
+    <h2>내 작업에서 생각할 것 ④: 이 움직임은 어느 단계부터 다시 돌까요</h2>
+    <div class="roles">
+      <div class="role role-designer build" data-beat="1"><h3>디자이너</h3>
+        <ul><li>이 움직임은 크기와 위치를 바꾸나요, 모양만 바꾸나요?</li>
+          <li>이동과 투명도만으로도 같은 인상을 줄 수 있나요?</li></ul></div>
+      <div class="role role-publisher build" data-beat="2"><h3>퍼블리셔</h3>
+        <ul><li>이 효과는 <code>top</code>이나 <code>left</code>로 움직이고 있나요, <code>transform</code>으로 옮길 수 있나요?</li>
+          <li>수백 개의 항목이 첫 화면부터 모두 렌더링될 필요가 있나요?</li></ul></div>
+      <div class="role role-dev build" data-beat="3"><h3>개발자</h3>
+        <ul><li>값은 JS가 프레임마다 쓰고 있나요, CSS 전환에 맡길 수 있나요?</li>
+          <li><code>will-change</code>를 걸기 전에 느린 것을 확인했나요?</li></ul></div>
+    </div>
+  </section>
+  <section class="slide" id="s63" data-act="4">
+    <h2>더 찾아볼 곳 ④: 그리기 단계의 파이프라인 칸이 채워졌습니다</h2>
+    <div class="map" id="map4"></div>
+    <ul class="more">
+      <li><a href="frontend_performance.html#pipeline">8장 렌더링 파이프라인</a><span>파이프라인, 래스터, 합성 조건, <code>will-change</code></span></li>
+      <li><a href="frontend_performance.html#mainthread">9장 메인 스레드와 이벤트 루프</a><span>프레임 간격, 렌더링 기회</span></li>
+      <li><a href="frontend_performance.html#limits">11장 브라우저의 한계</a><span>큰 DOM, <code>content-visibility</code></span></li>
+    </ul>
+  </section>
+
+  <!-- ==== 5막 · 눌리지 않는 화면: 메인 스레드와 JS ==== -->
+  <section class="slide" id="s64" data-act="5">
+    <h2>슬라이드는 부드럽게 도는데 필터 버튼은 반응이 한참 뒤에 옵니다</h2>
+    <p class="say">"슬라이드는 잘 넘어가는데, 필터를 누르면 한참 있다가 바뀌어요."</p>
+    <p class="build" data-beat="1">움직이는 화면과 눌리지 않는 버튼이 한 페이지에 있다</p>
+  </section>
+  <section class="slide" id="s65" data-act="5">
+    <h2>메인 스레드는 태스크를 하나씩 끝까지 돌리고, 클릭도 그 줄에 섭니다</h2>
+    <ol class="flow">
+      <li class="hot">긴 스크립트<span>끝까지 돈다</span></li>
+      <li>클릭<span>기다린다</span></li>
+      <li>화면 갱신<span>기다린다</span></li>
+    </ol>
+    <ul>
+      <li class="build" data-beat="1">한 번에 태스크 하나</li>
+      <li class="build" data-beat="2">도는 중인 태스크는 끊지 못한다. 클릭도 태스크다</li>
+      <li class="build" data-beat="3">50ms를 넘는 태스크가 <b>Long Task</b></li>
+    </ul>
+  </section>
+  <section class="slide" id="s66" data-act="5">
+    <h2>이 탭의 메인 스레드를 실제로 막아 봅니다</h2>
     <div class="demo" id="busyDemo" data-state="idle" data-runs="0">
       <div class="picker" data-busy="pick" role="group" aria-label="막는 시간">
         <button class="pick" data-ms="100">100ms</button>
@@ -1341,8 +1368,187 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
       <p class="measure-note"><b>이 기기의 측정값</b> · 기기와 그 순간의 부하에 따라 값이 달라집니다. 빠른 기기에서는 차이가 작을 수 있습니다.</p>
     </div>
   </section>
-  <section class="slide" id="s83">
-    <h2>자리표 83번 장</h2>
+  <section class="slide" id="s67" data-act="5">
+    <h2>슬라이드는 컴포지터가 돌릴 수 있는 일이었고, 버튼은 메인 스레드의 줄에 서 있었습니다</h2>
+    <div class="lanes">
+      <div><span>컴포지터 · 슬라이드 전환</span><b><i style="left:0;width:100%"></i></b></div>
+      <div class="build" data-beat="1"><span>메인 스레드 · 긴 태스크</span><b><i class="hot" style="left:0;width:70%"></i></b></div>
+      <div class="build" data-beat="1"><span>메인 스레드 · 클릭 처리</span><b><i style="left:72%;width:10%"></i></b></div>
+    </div>
+    <p class="build" data-beat="1">화면이 움직여도 메인 스레드는 막혀 있을 수 있다</p>
+  </section>
+  <section class="slide" id="s68" data-act="5">
+    <h2>느린 클릭은 입력 지연, 처리 시간, 표시 지연 중 어디가 긴지부터 가립니다</h2>
+    <table>
+      <colgroup><col style="width:20%"><col style="width:36%"><col></colgroup>
+      <thead><tr><th>구간</th><th>시작과 끝</th><th>길어졌을 때의 뜻</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>입력 지연</td><td>입력한 순간 → 핸들러 시작</td><td>다른 작업에 밀렸다. 이 클릭의 코드가 원인이 아닐 수 있다</td></tr>
+        <tr class="build" data-beat="2"><td>처리 시간</td><td>핸들러 시작 → 끝</td><td>이 핸들러가 직접 원인이다</td></tr>
+        <tr class="build" data-beat="3"><td>표시 지연</td><td>핸들러 끝 → 결과가 담긴 프레임</td><td>핸들러 뒤의 렌더링이 늦었다</td></tr>
+      </tbody>
+    </table>
+    <p>INP · 좋음 200ms 이하 · 클릭, 탭, 키 입력만 본다</p>
+  </section>
+  <section class="slide" id="s69" data-act="5">
+    <h2>모델값으로 앱 JS를 다 받은 뒤에도 첫 입력 처리까지 1200ms가 남습니다</h2>
+    <div class="nums">
+      <div><span>앱 JS 전송 끝</span><b>1128ms</b></div>
+      <i>→</i>
+      <div><span>첫 입력 처리</span><b class="bad">2328ms</b></div>
+    </div>
+    <table class="build" data-beat="1">
+      <colgroup><col style="width:50%"><col></colgroup>
+      <tbody>
+        <tr><td>앱 JS 실행</td><td>400ms</td></tr>
+        <tr><td>서드파티 실행</td><td>240ms</td></tr>
+        <tr><td>HTML 파싱</td><td>80ms</td></tr>
+        <tr><td>화면 초기화</td><td>480ms</td></tr>
+      </tbody>
+    </table>
+    <div class="model-note" data-model="1"><b>모델값</b> · 가상 상품목록을 가정으로 계산한 값입니다.</div>
+  </section>
+  <section class="slide" id="s70" data-act="5">
+    <h2>스크립트 한 파일의 비용은 전송, 파싱·컴파일, 실행의 세 구간입니다</h2>
+    <table>
+      <colgroup><col style="width:22%"><col style="width:48%"><col></colgroup>
+      <thead><tr><th>구간</th><th>일어나는 곳</th><th>보는 곳</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>전송</td><td>네트워크. 연결, 압축, 캐시가 정한다</td><td>Network</td></tr>
+        <tr class="build" data-beat="2"><td>파싱·컴파일</td><td>문법을 검사하고 실행할 형태로 바꾼다. 상당 부분이 메인 스레드 밖 (V8, 2019년)</td><td>Compile script</td></tr>
+        <tr class="build" data-beat="3"><td>실행</td><td>메인 스레드</td><td>Evaluate script</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="slide" id="s71" data-act="5">
+    <h2>그 코드가 첫 화면에 필요할까요</h2>
+    <ul>
+      <li class="build" data-beat="1"><b>코드 분할</b>: 첫 화면에 필요 없는 코드는 처음 쓸 때 받는다</li>
+      <li class="build" data-beat="2">첫 입력 처리 2328ms → 1672ms (첫 화면 JS 380KB → 140KB로 가정)</li>
+      <li class="build" data-beat="3">대가: 처음 누르는 사용자는 파일을 받는 동안 기다린다</li>
+    </ul>
+    <p>Coverage의 미사용 바이트는 지울 목록이 아니라 물어볼 후보</p>
+    <div class="model-note" data-model="1"><b>모델값</b> · 가상 상품목록을 가정으로 계산한 값입니다.</div>
+  </section>
+  <section class="slide" id="s72" data-act="5">
+    <h2>긴 일은 중간에 끊어야 그 사이에 클릭이 낄 수 있습니다</h2>
+    <table>
+      <colgroup><col style="width:34%"><col style="width:30%"><col></colgroup>
+      <thead><tr><th>쓰는 것</th><th>이어지는 일</th><th>결과</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>함수만 나누기, 이미 풀린 프라미스 기다리기</td><td>다음 태스크로 넘어가지 않고 이어서 달린다</td><td>클릭이 끼지 못한다</td></tr>
+        <tr class="build" data-beat="2"><td>타이머로 넘기기</td><td>새 태스크, 줄 맨 뒤</td><td>먼저 선 태스크가 다 돈 뒤에 이어진다</td></tr>
+        <tr class="build" data-beat="3"><td><code>scheduler.yield()</code></td><td>새 태스크, 같은 급의 태스크보다 앞</td><td>양보하고 곧 이어진다. Safari에 없어 폴백이 필요하다</td></tr>
+      </tbody>
+    </table>
+    <p class="build" data-beat="3">판단: 어느 일이 클릭보다 뒤로 가도 되는가</p>
+  </section>
+  <section class="slide" id="s73" data-act="5">
+    <h2>값을 바꾼 뒤에 읽으면 레이아웃이 스크립트 한가운데서 돌 수 있습니다</h2>
+    <ol class="flow">
+      <li class="build" data-beat="1">쓰기<span>카드 높이를 바꾼다</span></li>
+      <li class="build" data-beat="2">읽기<span>바로 그 높이를 묻는다</span></li>
+      <li class="build hot" data-beat="3">그 자리의 레이아웃<span>스크립트를 세우고 계산한다</span></li>
+    </ol>
+    <p class="build" data-beat="3">처방: 읽기를 모으고 쓰기를 그 뒤로 · 코드는 <a href="frontend_performance.html#forcedlayout">가이드 10장</a></p>
+  </section>
+  <section class="slide" id="s74" data-act="5">
+    <h2>스크롤 한 번에 핸들러가 수십 번 돌 수 있습니다</h2>
+    <div class="nums">
+      <div><span>60Hz에서 1초 스크롤</span><b>60번까지</b></div>
+      <i class="build" data-beat="1">→</i>
+      <div class="build" data-beat="1"><span>120Hz에서 1초 스크롤</span><b>120번까지</b></div>
+    </div>
+    <p class="build" data-beat="1">판단: 이 값이 매 프레임 필요한가</p>
+  </section>
+  <section class="slide" id="s75" data-act="5">
+    <h2>입력이 끝난 뒤 한 번과 도는 동안 몇 번은 다른 요구입니다</h2>
+    <table>
+      <colgroup><col style="width:20%"><col style="width:42%"><col></colgroup>
+      <thead><tr><th></th><th>도는 때</th><th>어울리는 일</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>디바운스</td><td>호출이 일정 시간 멈춘 뒤 한 번</td><td>검색어 입력이 끝난 뒤의 추천</td></tr>
+        <tr class="build" data-beat="2"><td>스로틀</td><td>호출이 이어지는 동안 정한 최대 빈도로</td><td>스크롤 위치를 따라가야 하는 값</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="slide" id="s76" data-act="5">
+    <h2>보이는지 계속 묻는 대신 브라우저에게 알려 달라고 할 수 있습니다</h2>
+    <ul>
+      <li class="build" data-beat="1">보이면 알려 달라고 한다. 매 프레임의 값이 필요한 일은 대신하지 못한다</li>
+      <li class="build" data-beat="2">이미지 하나라면 <code>loading="lazy"</code>로 충분할 수 있다</li>
+    </ul>
+    <p>판단: 보이는 순간만 알면 되는가</p>
+  </section>
+  <section class="slide" id="s77" data-act="5">
+    <h2>내 노트북의 측정값은 사용자의 값이 아닙니다</h2>
+    <div class="nums">
+      <div><span>중간급 휴대폰</span><b>3~4배</b></div>
+      <div class="build" data-beat="1"><span>저사양 휴대폰</span><b class="bad">6배 넘게</b></div>
+    </div>
+    <p>V8 팀 2019년의 예 · 한 사이트의 JS 실행 시간을 고사양 기기와 견준 값 · 지금의 배수로 읽지 않는다</p>
+  </section>
+  <section class="slide" id="s78" data-act="5">
+    <h2>검색 추천과 스크롤 진행 표시에 맞는 짝은 무엇일까요</h2>
+    <!-- 출처: frontend_performance.html data-qid="q-debounce" 블록 그대로. -->
+    <div class="quiz" data-qid="q-debounce" data-answer="a">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">검색창의 추천 요청은 입력이 끝난 뒤 한 번만 보내고 싶습니다. 스크롤 내내 갱신되는 진행 표시는 초당 몇 번만 돌면 됩니다. 맞는 짝은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 검색창은 디바운스, 진행 표시는 스로틀</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 검색창은 스로틀, 진행 표시는 디바운스</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 둘 다 rAF</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 둘 다 passive</button>
+      <div class="explain"><b>정답 A.</b> 디바운스는 호출이 멈춘 뒤 한 번, 스로틀은 이어지는 동안 정한 빈도로 실행됩니다. 디바운스를 스크롤 표시에 걸면 손을 뗄 때까지 갱신되지 않습니다.</div>
+    </div>
+  </section>
+  <section class="slide" id="s79" data-act="5">
+    <h2>내 작업에서 생각할 것 ⑤: 무엇이 먼저 눌려야 하나요</h2>
+    <div class="roles">
+      <div class="role role-designer build" data-beat="1"><h3>디자이너</h3>
+        <ul><li>첫 화면의 버튼 가운데 로드 직후 바로 눌려야 하는 것은 무엇인가요?</li>
+          <li>처음 누를 때 조금 기다려도 되는 기능은 무엇인가요?</li>
+          <li>검색 추천은 입력이 끝난 뒤 한 번이면 충분한가요?</li></ul></div>
+      <div class="role role-publisher build" data-beat="2"><h3>퍼블리셔</h3>
+        <ul><li>스크롤에 맞춰 나타나는 효과 가운데 매 프레임의 값이 필요한 것은 무엇인가요?</li>
+          <li>보이는지 판정을 브라우저에게 맡길 수 있는 것은 무엇인가요?</li></ul></div>
+      <div class="role role-dev build" data-beat="3"><h3>개발자</h3>
+        <ul><li>느린 클릭은 입력 지연, 처리 시간, 표시 지연 중 어디가 긴가요?</li>
+          <li>이 코드는 첫 화면에 필요한가요?</li>
+          <li>CPU 스로틀을 걸어도 같은 결과가 나오나요?</li></ul></div>
+    </div>
+  </section>
+  <section class="slide" id="s80" data-act="5">
+    <h2>더 찾아볼 곳 ⑤: 반응 단계의 메인 스레드와 JS 칸이 채워졌습니다</h2>
+    <div class="map" id="map5"></div>
+    <ul class="more">
+      <li><a href="frontend_performance.html#mainthread">9장 메인 스레드와 이벤트 루프</a><span>이벤트 루프, Long Task, INP의 세 구간</span></li>
+      <li><a href="frontend_performance.html#forcedlayout">10장 강제 동기 레이아웃</a><span>읽기와 쓰기의 순서</span></li>
+      <li><a href="frontend_performance.html#limits">11장 브라우저의 한계</a><span>숨은 탭의 타이머, 기기 격차</span></li>
+      <li><a href="frontend_performance.html#jscost">13장 JS의 비용</a><span>코드 분할, 양보</span></li>
+      <li><a href="frontend_performance.html#events">14장 이벤트 처리</a><span>디바운스, 스로틀, passive, 위임</span></li>
+    </ul>
+  </section>
+
+  <!-- ==== 6막 · 밀리는 화면: 자리 예약과 서드파티 ==== -->
+  <section class="slide" id="s81" data-act="6">
+    <h2>"구매 버튼을 누르려는데 내려가서 옆의 광고가 눌렸어요"</h2>
+    <ol class="flow build" data-beat="1">
+      <li>시안<span>배너 자리: 정하지 않음</span></li>
+      <li>마크업<span>배너 자리: 정하지 않음</span></li>
+      <li>코드<span>배너 자리: 정하지 않음</span></li>
+    </ol>
+  </section>
+  <section class="slide" id="s82" data-act="6">
+    <h2>밀림에는 점수가 있고, CLS는 이동의 총합이 아닙니다</h2>
+    <ul>
+      <li class="build" data-beat="1">이동 점수 = <b>영향 비율 × 거리 비율</b></li>
+      <li class="build" data-beat="2">뷰포트 절반의 요소가 높이의 25%만큼 내려가면 0.75 × 0.25 = <b>0.1875</b></li>
+      <li class="build" data-beat="3"><b>세션 윈도우</b>: 1초 미만 간격의 이동을 묶고, 최대 5초. CLS는 합이 가장 큰 윈도우의 값</li>
+    </ul>
+    <p>CLS 좋음 0.1 이하</p>
+  </section>
+  <section class="slide" id="s83" data-act="6">
+    <h2>자리를 예약하면 도착 시점은 그대로이고 배너와 이미지의 이동이 빠집니다</h2>
     <div class="demo" id="shiftDemo" data-model="1" data-running="false">
       <div class="ls-view" data-sh="view" role="img" aria-label="상품목록 첫 화면의 배치">
         <i class="ls-head"></i><i class="ls-ad"></i><i class="ls-pic"></i><i class="ls-txt"></i><i class="ls-cta"></i>
@@ -1366,34 +1572,565 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
         <details><summary>가정 자세히 보기</summary><ul data-sh="assume"></ul></details></div>
     </div>
   </section>
-  <section class="slide" id="s89">
-    <h2>자리표 89번 장</h2>
+  <section class="slide" id="s84" data-act="6">
+    <h2>이미지의 자리는 숫자 두 개로 잡고, 그 숫자는 픽셀을 고정하지 않습니다</h2>
+    <pre class="code"><code>&lt;img src="/img/hero-800.jpg" width="1600" height="1200" alt="대표 상품"&gt;
+
+img { width: 100%; height: auto; }</code></pre>
+    <p class="build" data-beat="1">브라우저는 두 값으로 기본 <code>aspect-ratio</code>를 만들고, 파일이 오면 실제 비율을 쓴다</p>
+  </section>
+  <section class="slide" id="s85" data-act="6">
+    <h2>늦게 오는 내용의 자리는 오기 전에 정합니다</h2>
+    <table>
+      <colgroup><col style="width:30%"><col></colgroup>
+      <thead><tr><th>상황</th><th>조치</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>크기가 달라진다</td><td><code>min-height</code>로 잡고, 큰 내용에는 어느 정도의 이동을 받아들인다</td></tr>
+        <tr class="build" data-beat="2"><td>내용이 안 올 수 있다</td><td>자리를 접지 말고 자리 표시자를 둔다. 자리를 없애는 것도 이동이다</td></tr>
+        <tr class="build" data-beat="3"><td>자리를 잡을 수 없다</td><td>아래쪽에 넣는다. 위쪽에 끼울수록 이동이 대개 크다</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="slide" id="s86" data-act="6">
+    <h2>우리가 쓰지 않은 코드가 가장 느립니다</h2>
+    <div class="lanes">
+      <div><span>app.js</span><b><i style="left:0;width:34%"></i></b></div>
+      <div class="build" data-beat="1"><span>tag.js · 저장소에 없음</span><b><i class="hot" style="left:36%;width:20%"></i></b></div>
+    </div>
+    <p>Performance의 Main 트랙 모형</p>
+    <p class="build" data-beat="1">팀이 쓴 줄은 하나도 없고, 지울 권한도 없다</p>
+  </section>
+  <section class="slide" id="s87" data-act="6">
+    <h2>저장소 밖의 코드는 연결, 파서, 메인 스레드, 레이아웃을 씁니다</h2>
+    <table>
+      <colgroup><col style="width:22%"><col></colgroup>
+      <thead><tr><th>쓰는 것</th><th>일어나는 일</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>연결</td><td>다른 출처라서 DNS, TCP, TLS를 새로 한다</td></tr>
+        <tr class="build" data-beat="2"><td>파서</td><td>동기로 넣으면 그 뒤 문서의 파싱이 늦다. 서버가 답하지 않으면 시간 초과까지 렌더링이 막힐 수 있다</td></tr>
+        <tr class="build" data-beat="3"><td>메인 스레드</td><td>평가와 실행이 클릭과 같은 줄에 선다</td></tr>
+        <tr class="build" data-beat="4"><td>레이아웃</td><td>주변이 그려진 뒤에 끼워 넣은 요소가 내용을 민다</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="slide" id="s88" data-act="6">
+    <h2>태그가 태그를 부르고, 옛 스니펫은 async만 붙이면 광고가 사라질 수 있습니다</h2>
+    <ul>
+      <li class="build" data-beat="1"><b>태그 관리자</b>: 마케팅과 분석 태그가 들어오는 길. 그 자체도 대역폭과 메인 스레드를 쓴다</li>
+      <li class="build" data-beat="2"><code>document.write</code>로 스크립트를 넣는 옛 스니펫에 <code>async</code>를 붙이면 그 호출이 무시된다</li>
+      <li class="build" data-beat="3">제공 업체의 비동기 스니펫을 먼저 찾는다</li>
+    </ul>
+  </section>
+  <section class="slide" id="s89" data-act="6">
+    <h2>늦춘 일은 사라지지 않고 옮겨 갑니다</h2>
     <div class="demo" id="thirdDemo" data-model="1">
       <div class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 가정으로 계산한 값입니다.</div>
     </div>
   </section>
-  <section class="slide" id="s99">
-    <h2>자리표 99번 장</h2>
+  <section class="slide" id="s90" data-act="6">
+    <h2>이동을 벌려서 내린 값은 고친 값이 아닙니다</h2>
+    <div class="nums">
+      <div><span>서드파티 지연만 · 단순 합</span><b>0.21</b></div>
+      <div><span>같은 조건 · 세션 윈도우 계산</span><b class="good">0.12</b></div>
+    </div>
+    <p class="build" data-beat="1">사용자가 본 이동은 세 번 그대로다</p>
+    <div class="model-note" data-model="1"><b>모델값</b> · 가상 상품목록을 가정으로 계산한 값입니다.</div>
+  </section>
+  <section class="slide" id="s91" data-act="6">
+    <h2>쓸 때까지 진짜를 부르지 않는 방법도 있습니다</h2>
+    <ul>
+      <li class="build" data-beat="1"><b>파사드</b>: 겉모양만 닮은 정적 요소. 마우스가 올라오면 연결을 시작하고, 클릭하면 진짜로 바꾼다</li>
+      <li class="build" data-beat="2">대가: 진짜로 바꾸기 전까지 그 기능을 쓸 수 없다</li>
+    </ul>
+  </section>
+  <section class="slide" id="s92" data-act="6">
+    <h2>어느 태그를 얼마나 늦출지는 코드만으로 정할 수 없습니다</h2>
+    <table>
+      <colgroup><col style="width:28%"><col style="width:46%"><col></colgroup>
+      <thead><tr><th>결정</th><th>잃을 수 있는 것</th><th>함께 정할 사람</th></tr></thead>
+      <tbody>
+        <tr class="build" data-beat="1"><td>분석·측정 태그를 늦춘다</td><td>일찍 떠난 사용자의 데이터</td><td>기획, 분석 담당</td></tr>
+        <tr class="build" data-beat="2"><td>광고를 늦춘다</td><td>광고가 뜨기 전에 나가 버린 사용자</td><td>기획, 광고 운영</td></tr>
+        <tr class="build" data-beat="3"><td>동의 전까지 보류한다</td><td>거절한 사용자의 측정. 동의 순간 태그가 몰려 INP가 커질 수 있다</td><td>기획, 개인정보 담당</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="slide" id="s93" data-act="6">
+    <h2>이동이 0초, 3초, 3.5초, 9초에 생겼습니다. CLS는 얼마일까요</h2>
+    <!-- 출처: frontend_performance.html data-qid="q-clswindow" 블록 그대로. -->
+    <div class="quiz" data-qid="q-clswindow" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">이동이 0초에 0.05, 3초에 0.1, 3.5초에 0.1, 9초에 0.15 생겼습니다. CLS는?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 0.4. 전부 더한다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 0.2. 가운데 두 이동이 가장 큰 윈도우다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 0.15. 가장 큰 이동 하나다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 0.05. 첫 이동만 센다</button>
+      <div class="explain"><b>정답 B.</b> 간격이 1초 이상이면 윈도우가 나뉩니다. 윈도우별 합은 0.05, 0.2, 0.15이고 가장 큰 값을 씁니다.</div>
+    </div>
+  </section>
+  <section class="slide" id="s94" data-act="6">
+    <h2>내 작업에서 생각할 것 ⑥: 내용이 오기 전에 그 자리는 어떤 모습인가요</h2>
+    <div class="roles">
+      <div class="role role-designer build" data-beat="1"><h3>디자이너</h3>
+        <ul><li>늦게 오는 배너, 추천 상품, 쿠키 알림의 자리는 내용이 오기 전에 어떤 모습인가요?</li>
+          <li>내용이 오지 않으면 그 자리를 어떻게 두나요?</li></ul></div>
+      <div class="role role-publisher build" data-beat="2"><h3>퍼블리셔</h3>
+        <ul><li>모든 img에 width와 height가 남아 있나요?</li>
+          <li>광고 슬롯의 높이는 가장 자주 오는 크기로 잡혀 있나요?</li></ul></div>
+      <div class="role role-dev build" data-beat="3"><h3>개발자</h3>
+        <ul><li>이 태그를 늦추면 무엇이 언제로 옮겨 가나요?</li>
+          <li>빠질 수 있는 데이터를 기획과 함께 확인했나요?</li></ul></div>
+    </div>
+  </section>
+  <section class="slide" id="s95" data-act="6">
+    <h2>더 찾아볼 곳 ⑥: 그리기 단계의 자리 예약과 서드파티 칸이 채워졌습니다</h2>
+    <div class="map" id="map6"></div>
+    <ul class="more">
+      <li><a href="frontend_performance.html#layoutshift">19장 자리 예약과 CLS</a><span>CLS, 세션 윈도우, 자리 예약, 스켈레톤</span></li>
+      <li><a href="frontend_performance.html#thirdparty">15장 광고와 서드파티</a><span>서드파티의 비용, 태그 관리자, 파사드, iframe과 worker 격리</span></li>
+    </ul>
+  </section>
+  <!-- ==== 쉼 · 2부 질문. 대장대로 6막과 7막 사이에 둔다 ==== -->
+  <section class="slide pause" id="q2">
+    <h2>2부 질문</h2>
+  </section>
+
+  <!-- ==== 7막 · 같은 페이지를 다시 열고 내 공백을 찾는다 ==== -->
+  <section class="slide" id="s96" data-act="7">
+    <h2>Vue나 React로 바꾸면 빨라질까요: 빈 문서에서 시작하는 CSR은 요청이 앞 단계에 묶입니다</h2>
+    <p class="build" data-beat="1"><b>서버가 HTML을 만들 때</b></p>
+    <ol class="flow build" data-beat="1">
+      <li>문서<span>상품과 img 포함</span></li><li class="hot">이미지 요청</li>
+    </ol>
+    <p class="build" data-beat="2"><b>CSR로 빈 문서에서 시작할 때</b></p>
+    <ol class="flow build" data-beat="2">
+      <li>빈 문서</li><li>JS 받기</li><li>JS 실행</li><li>API 요청</li><li>DOM 생성</li><li class="hot">이미지 요청</li>
+    </ol>
+  </section>
+  <section class="slide" id="s97" data-act="7">
+    <h2>서버가 그려도 하이드레이션이 끝나기 전의 화면은 입력에 반응하지 못할 수 있습니다</h2>
+    <ul>
+      <li class="build" data-beat="1"><b>SSR과 하이드레이션</b>: 서버가 보낸 화면은 정적이다. 같은 앱을 다시 실행해 리스너를 달아야 버튼이 동작한다</li>
+      <li class="build" data-beat="2"><b>프레임워크를 바꿔도 남는 것</b>: 브라우저가 받는 것은 여전히 HTML, CSS, JS, 이미지다</li>
+    </ul>
+    <p>앞 장의 내용 가운데 무엇이 같고 무엇이 달라지는지: 부록 표</p>
+  </section>
+  <section class="slide" id="s98" data-act="7">
+    <h2>모델값으로 3049ms 가운데 서버 처리는 200ms였습니다</h2>
+    <table>
+      <colgroup><col style="width:38%"><col style="width:26%"><col></colgroup>
+      <thead><tr><th>구간</th><th>시각</th><th>증상</th></tr></thead>
+      <tbody>
+        <tr><td>연결과 요청</td><td>0~400ms</td><td>흰 화면</td></tr>
+        <tr><td><b>서버 처리</b></td><td><b>400~600ms</b></td><td>흰 화면</td></tr>
+        <tr><td>전송, 스크립트 실행, 파싱과 폰트</td><td>600~2108ms</td><td>흰 화면</td></tr>
+        <tr><td>화면 초기화</td><td>1848~2328ms</td><td>클릭이 안 먹는다</td></tr>
+        <tr><td>배너 삽입</td><td>2300ms</td><td>화면이 밀린다</td></tr>
+        <tr><td>이미지</td><td>1848~3049ms</td><td>이미지가 늦다</td></tr>
+      </tbody>
+    </table>
+    <p class="build" data-beat="1">남은 2849ms가 서버 로그 밖에 있었다</p>
+    <div class="model-note" data-model="1"><b>모델값</b> · 가상 상품목록을 가정으로 계산한 값입니다.</div>
+  </section>
+  <section class="slide" id="s99" data-act="7">
+    <h2>같은 페이지를 증상별로 고쳐 다시 엽니다</h2>
     <div class="demo" id="recapSim" data-model="1">
       <div class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 가정으로 계산한 값입니다.</div>
     </div>
   </section>
-  <section class="slide pause" id="q2">
-    <h2>2부 질문</h2>
+  <section class="slide" id="s100" data-act="7">
+    <h2>개선 효과는 더해지지 않고, 안 눌리는 시간은 오히려 길어질 수 있습니다</h2>
+    <ul>
+      <li class="build" data-beat="1">하나씩 켜서 줄어든 LCP의 합 <b>3160ms</b> · 전부 켜서 줄어든 LCP <b>1668ms</b></li>
+      <li class="build" data-beat="2">첫 픽셀 뒤 안 눌리는 시간 220ms → 흰 화면을 고친 뒤 <b>760ms</b> → 전부 켠 뒤 340ms</li>
+      <li class="build" data-beat="3">첫 입력 1301ms는 화면 초기화가 끝나는 시점이다. 태그 실행 240ms는 1800~2040ms로 옮겨 간 Long Task다</li>
+    </ul>
+    <div class="model-note" data-model="1"><b>모델값</b> · 가상 상품목록을 가정으로 계산한 값입니다.</div>
   </section>
-  <section class="slide" id="check1">
-    <h2>자기 점검 1</h2>
+  <section class="slide" id="s101" data-act="7">
+    <h2>하나씩 넣고 같은 조건에서 다시 잽니다</h2>
+    <ul>
+      <li class="build" data-beat="1">증상부터 고른다. 실사용 데이터의 나쁜 지표와 기기</li>
+      <li class="build" data-beat="2">속성 몇 개로 끝나는 것부터 넣는다. lazy 제거, <code>width</code>·<code>height</code>, <code>swap</code>, <code>defer</code></li>
+      <li class="build" data-beat="3">다른 사람과 정할 것은 일찍 논의를 시작한다. 서드파티 지연, head flush</li>
+    </ul>
   </section>
-  <section class="slide" id="check2">
-    <h2>자기 점검 2</h2>
+  <section class="slide" id="s102" data-act="7">
+    <h2>이 숫자 가운데 사용자가 겪은 시간은 하나도 없습니다</h2>
+    <ul>
+      <li class="build" data-beat="1">모델값은 가정한 네트워크와 CPU에서 로드 한 번을 계산한 값이다</li>
+      <li class="build" data-beat="2">첫 입력 처리 시점은 INP가 아니다</li>
+      <li class="build" data-beat="3">효과는 배포 뒤 실사용 데이터로 확인한다</li>
+    </ul>
   </section>
+  <section class="slide" id="s103" data-act="7">
+    <h2>고친 뒤에도 서버 로그는 200ms 그대로입니다</h2>
+    <p class="log">GET /product/list.jsp elapsed=200ms</p>
+    <div class="map" id="map7"></div>
+    <p class="say reply build" data-beat="1">답글: 네 장면을 무엇으로 고쳤는지, 실사용 값은 배포 뒤에 다시 보겠다는 것</p>
+  </section>
+  <section class="slide" id="check1" data-act="7">
+    <h2>내 공백 찾기 ①: 바이트가 화면에 닿기까지</h2>
+    <ul class="levels"><li>남에게 설명할 수 있다</li><li>들어 봤다</li><li>처음 듣는다</li></ul>
+    <div class="check-body">
+    <ul class="concepts">
+      <li><a href="frontend_performance.html#triage">랩 데이터와 필드 데이터</a><span>1장</span></li>
+      <li><a href="frontend_performance.html#ttfb">TTFB</a><span>2장</span></li>
+      <li><a href="frontend_performance.html#connection">왕복과 슬로 스타트</a><span>3장</span></li>
+      <li><a href="frontend_performance.html#cache">재검증과 파일명 해시</a><span>4장</span></li>
+      <li><a href="frontend_performance.html#parser">프리로드 스캐너</a><span>5장</span></li>
+      <li><a href="frontend_performance.html#cssom">렌더 블로킹</a><span>6장</span></li>
+      <li><a href="frontend_performance.html#firstpaint">크리티컬 렌더링 패스</a><span>7장</span></li>
+      <li><a href="frontend_performance.html#firstpaint"><code>font-display</code></a><span>7장</span></li>
+      <li><a href="frontend_performance.html#jspdoc">async와 defer</a><span>12장</span></li>
+      <li><a href="frontend_performance.html#imgsize">슬롯 폭 × DPR과 <code>srcset</code>·<code>sizes</code></a><span>16장</span></li>
+      <li><a href="frontend_performance.html#imgformat">이미지 포맷과 <code>picture</code></a><span>17장</span></li>
+    </ul>
+    <div class="map mini" data-acts="6"></div>
+    </div>
+  </section>
+  <section class="slide" id="check2" data-act="7">
+    <h2>내 공백 찾기 ②: 화면이 움직이고 눌리고 밀리기까지</h2>
+    <ul class="levels"><li>남에게 설명할 수 있다</li><li>들어 봤다</li><li>처음 듣는다</li></ul>
+    <div class="check-body">
+    <ul class="concepts">
+      <li><a href="frontend_performance.html#lcpimage">LCP의 네 구간</a><span>18장</span></li>
+      <li><a href="frontend_performance.html#lcpimage">발견과 우선순위</a><span>18장</span></li>
+      <li><a href="frontend_performance.html#pipeline">렌더링 파이프라인</a><span>8장</span></li>
+      <li><a href="frontend_performance.html#mainthread">메인 스레드와 Long Task</a><span>9장</span></li>
+      <li><a href="frontend_performance.html#mainthread">INP의 세 구간</a><span>9장</span></li>
+      <li><a href="frontend_performance.html#forcedlayout">강제 동기 레이아웃</a><span>10장</span></li>
+      <li><a href="frontend_performance.html#jscost">코드 분할과 양보</a><span>13장</span></li>
+      <li><a href="frontend_performance.html#events">디바운스와 스로틀</a><span>14장</span></li>
+      <li><a href="frontend_performance.html#layoutshift">CLS와 자리 예약</a><span>19장</span></li>
+      <li><a href="frontend_performance.html#thirdparty">서드파티의 비용</a><span>15장</span></li>
+      <li><a href="frontend_performance.html#spa">CSR과 하이드레이션</a><span>20장</span></li>
+    </ul>
+    <div class="map mini" data-acts="6"></div>
+    </div>
+  </section>
+  <!-- ==== 쉼 · 마지막 질의응답. check2 바로 뒤 ==== -->
   <section class="slide pause" id="qa">
     <h2>질의응답</h2>
   </section>
+  <!-- ==== 부록: A 키로 연다. 합계에 넣지 않는다 ==== -->
   <section class="slide appendix" id="a01">
-    <h2>남겨 둔 퀴즈</h2>
-    <div class="quiz" data-qid="placeholder-1"><div class="q">자리표 첫째 문제</div></div>
-    <div class="quiz" data-qid="placeholder-2"><div class="q">자리표 둘째 문제</div></div>
+    <h2>부록은 질문이 나올 때만 펼칩니다</h2>
+    <ul class="toc">
+      <li>a02 · 프레임워크를 바꿔도 남는 것</li>
+      <li>a03 · a04 · DevTools 점검 카드</li>
+      <li>a05 · 지표 사전</li>
+      <li>a06 · a07 · 브라우저의 한계</li>
+      <li>a08 · 무대에 올리지 않은 데모</li>
+      <li>a09 · a10 · a11 · 남은 퀴즈</li>
+    </ul>
+  </section>
+  <section class="slide appendix" id="a02">
+    <h2>프레임워크를 바꿔도 앞 장의 내용은 대부분 그대로 적용됩니다</h2>
+    <table>
+      <colgroup><col style="width:24%"><col style="width:38%"><col></colgroup>
+      <thead><tr><th>앞 막</th><th>그대로 적용되는 것</th><th>달라지는 것</th></tr></thead>
+      <tbody>
+        <tr><td>1막 연결과 캐시</td><td>TTFB, 왕복, 압축, 캐시 헤더</td><td>CSR이면 API 왕복이 첫 화면 앞에 붙는다</td></tr>
+        <tr><td>2막 문서와 스크립트</td><td>파서, 스캐너, 렌더 차단, 폰트, defer</td><td>문서를 쓰는 쪽이 프레임워크로 옮겨 간다</td></tr>
+        <tr><td>3막 이미지</td><td>srcset, 포맷, fetchpriority</td><td>CSR이면 LCP 이미지가 첫 HTML에 없어 발견이 늦다</td></tr>
+        <tr><td>5막 JS의 비용</td><td>Long Task, 코드 분할, 양보, 고빈도 이벤트</td><td>CSR의 렌더링이나 SSR의 하이드레이션이 더해진다</td></tr>
+        <tr><td>4막 · 6막</td><td>파이프라인, 큰 DOM, 서드파티, 자리 예약</td><td>적을 근거가 없다</td></tr>
+      </tbody>
+    </table>
+    <p>오른쪽 열에는 근거가 있는 차이만 적었다. 적을 근거가 없다는 칸이 곧 차이가 없다는 뜻은 아니다</p>
+  </section>
+  <section class="slide appendix" id="a03">
+    <h2>DevTools 점검 카드 ①: 흰 화면과 늦은 이미지</h2>
+    <p>순서: 실사용 데이터 → CPU·Network 스로틀로 조건 고정 → 패널 → 고치고 같은 조건에서 다시 잰다</p>
+    <table>
+      <colgroup><col style="width:20%"><col style="width:38%"><col></colgroup>
+      <thead><tr><th>증상</th><th>볼 곳</th><th>판단</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="2">흰 화면</td><td>Network 문서 요청의 Timing</td><td>DNS, 연결, 서버 대기, 다운로드 가운데 긴 구간</td></tr>
+        <tr><td>Render-blocking 열, FCP 표시선</td><td>FCP 표시선이 차단 요청이 끝난 뒤에 오는가</td></tr>
+        <tr class="build" data-beat="1"><td rowspan="2">늦은 이미지</td><td>Insights의 LCP breakdown</td><td>Resource load delay와 Element render delay 가운데 큰 쪽</td></tr>
+        <tr class="build" data-beat="1"><td>Elements의 img 크기</td><td>Rendered size 폭 × DPR이 Intrinsic size 폭보다 훨씬 작은가</td></tr>
+      </tbody>
+    </table>
+    <p>패널과 항목의 이름은 2026년 11월 Chrome 기준이고 버전에 따라 다를 수 있다</p>
+  </section>
+  <section class="slide appendix" id="a04">
+    <h2>DevTools 점검 카드 ②: 안 먹는 클릭과 밀리는 화면</h2>
+    <table>
+      <colgroup><col style="width:20%"><col style="width:38%"><col></colgroup>
+      <thead><tr><th>증상</th><th>볼 곳</th><th>판단</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="2">안 먹는 클릭</td><td>CPU 스로틀을 걸고 Interactions 트랙</td><td>200ms를 넘은 상호작용의 세 구간 가운데 긴 쪽</td></tr>
+        <tr><td>Main 트랙의 Long Task</td><td>입력 지연이 길면 그 앞의 Long Task, 처리 시간이 길면 핸들러</td></tr>
+        <tr class="build" data-beat="1"><td rowspan="2">밀리는 화면</td><td>Rendering 탭의 Layout shift regions</td><td>어디가 밀리는지. 로드 뒤에도 스크롤하며 본다</td></tr>
+        <tr class="build" data-beat="1"><td>Insights의 Layout shift culprits</td><td>Unsized image element. 추정 목록이라 비어 있어도 원인은 있다</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="slide appendix" id="a05">
+    <h2>지표 사전: 기준이 있는 값과 원인을 찾는 값</h2>
+    <table>
+      <colgroup><col style="width:12%"><col style="width:44%"><col style="width:22%"><col></colgroup>
+      <thead><tr><th>지표</th><th>재는 것</th><th>좋음</th><th>증상</th></tr></thead>
+      <tbody>
+        <tr><td>TTFB</td><td>이동 시작부터 첫 바이트까지</td><td>0.8초 이하</td><td>흰 화면</td></tr>
+        <tr><td>FCP</td><td>글자, 이미지, svg 등이 처음 그려진 시점</td><td>1.8초 이하</td><td>흰 화면</td></tr>
+        <tr><td><b>LCP</b></td><td>보이는 가장 큰 이미지, 텍스트 블록, 동영상이 그려진 시점</td><td>2.5초 이하</td><td>이미지가 늦다</td></tr>
+        <tr><td><b>INP</b></td><td>클릭, 탭, 키 입력 뒤 다음 화면까지</td><td>200ms 이하</td><td>클릭이 안 먹는다</td></tr>
+        <tr><td><b>CLS</b></td><td>합이 가장 큰 세션 윈도우의 이동 점수</td><td>0.1 이하</td><td>화면이 밀린다</td></tr>
+        <tr><td>TBT</td><td>FCP 뒤 Long Task가 50ms를 넘긴 부분의 합. 랩의 INP 대리 지표</td><td>200ms 미만</td><td>클릭이 안 먹는다</td></tr>
+      </tbody>
+    </table>
+    <p>굵은 셋이 Core Web Vitals · 판정은 필드 데이터의 75퍼센타일</p>
+  </section>
+  <section class="slide appendix" id="a06">
+    <h2>브라우저의 한계 ①: 이미지는 픽셀 수만큼 메모리를 쓰는 것으로 계산됩니다</h2>
+    <table>
+      <colgroup><col style="width:34%"><col style="width:30%"><col></colgroup>
+      <thead><tr><th>이미지 크기</th><th>픽셀 수</th><th>픽셀당 4바이트로 계산</th></tr></thead>
+      <tbody>
+        <tr><td>3000×2000</td><td>6,000,000</td><td>약 24MB</td></tr>
+        <tr><td>1000×1000</td><td>1,000,000</td><td>약 4MB</td></tr>
+        <tr><td>400×400</td><td>160,000</td><td>약 0.64MB</td></tr>
+      </tbody>
+    </table>
+    <p>계산값이다. 브라우저가 디코딩 결과를 얼마나 오래 유지하는지는 반영하지 않았다</p>
+  </section>
+  <section class="slide appendix" id="a07">
+    <h2>브라우저의 한계 ②: 화면 밖의 렌더링을 건너뛸 수 있고, 숨은 탭의 타이머는 늦게 돕니다</h2>
+    <ul>
+      <li class="build" data-beat="1"><code>content-visibility: auto</code>: 화면 밖 요소의 렌더링을 미룬다. Chrome·Edge 85, Firefox 125, Safari 18. 자리 크기는 <code>contain-intrinsic-size</code>로 준다</li>
+      <li class="build" data-beat="2">숨은 탭의 타이머: Chrome은 초당 1회 검사, 조건이 맞으면 분당 1회. Firefox 데스크톱은 최소 1초. 틱을 세지 말고 시각의 차이로 계산한다</li>
+    </ul>
+  </section>
+  <section class="slide appendix" id="a08">
+    <h2>무대에 올리지 않은 데모 셋은 가이드에서 열 수 있습니다</h2>
+    <ul class="more">
+      <li><a href="frontend_performance.html#triageDemo">1장 증상 분기기</a><span>화면에서 가장 먼저 눈에 띈 모습을 골라 증상을 가른다</span></li>
+      <li><a href="frontend_performance.html#thrashDemo">10장 스래싱 측정</a><span>읽기와 쓰기의 순서를 바꿔 같은 행을 실제로 고친다</span></li>
+      <li><a href="frontend_performance.html#scriptDemo">12장 스크립트 타임라인</a><span>head의 스크립트 하나를 세 방식으로 바꿔 파서가 멈춘 시간을 본다</span></li>
+    </ul>
+  </section>
+  <section class="slide appendix" id="a09">
+    <h2>남은 퀴즈 ①: 증상부터 첫 픽셀까지</h2>
+    <!-- 출처: frontend_performance.html 의 퀴즈 블록 그대로. 한 비트에 한 문제(wireQuizBank). -->
+    <div class="quiz" data-qid="q-triage" data-answer="c">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">헤더와 상품명은 떠 있는데 상품 사진 자리만 오래 비어 있습니다. 가장 먼저 볼 것은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 서버 로그의 처리 시간</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> Performance의 Long Task</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> LCP 요소와 그 요청이 시작된 시점</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> Layout shift regions 표시</button>
+      <div class="explain"><b>정답 C.</b> 뼈대가 떴다면 문서는 이미 도착했고, 늦은 것은 이미지입니다.
+      이미지가 언제 요청되었는지 보면 늦게 발견되었는지, 받는 데 오래 걸렸는지가 구분됩니다. Long Task는
+      클릭이 안 먹을 때, Layout shift regions 표시는 화면이 밀릴 때 먼저 봅니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-field" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">클릭이 안 먹는다는 피드백을 받고 Lighthouse를 돌렸는데 INP 값이 없습니다. 왜일까요?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> INP가 Core Web Vitals에서 빠졌다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 랩에는 사용자 입력이 없어서 INP를 재지 못한다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 페이지에 문제가 없어서 값이 나오지 않았다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 모바일에서만 재는 지표다</button>
+      <div class="explain"><b>정답 B.</b> INP는 실제 입력이 있어야 나오는 값입니다. 사용자 없이
+      페이지를 로드하는 도구는 재지 못하고, 랩에서는 TBT를 대리 지표로 봅니다. INP 자체는 필드
+      데이터에서 확인합니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-ttfb" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">상품목록 JSP의 head 뒤에 flush를 넣었더니 TTFB가 줄었습니다. 이 결과로 말할 수 있는 것은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 서버의 상품 조회가 빨라졌다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 첫 바이트가 일찍 나갔을 뿐, 서버 처리 시간은 따로 봐야 한다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 앞으로도 상품 조회가 실패하면 오류 페이지로 보낼 수 있다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> DNS와 TLS 왕복이 사라졌다</button>
+      <div class="explain"><b>정답 B.</b> 일찍 보낸 head도 첫 바이트로 잡히므로 TTFB만으로는 서버가 빨라졌는지 모릅니다.
+      서버 안의 시간은 Server-Timing으로 봅니다. flush로 응답이 커밋되면 오류 페이지로 보내는 일은 오히려 어려워지고, 연결 왕복은 그대로입니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-connection" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">페이지는 <code>www.example.com</code>에 있고 첫 화면 이미지는 <code>img.example.com</code>에서, 그 밖의 태그 다섯 개는 서로 다른 호스트에서 옵니다. preconnect는 어디에 걸까요?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> www.example.com</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> img.example.com에 걸고, 나머지는 dns-prefetch로 둔다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 여섯 호스트 모두</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> HTTP/2라면 필요 없다</button>
+      <div class="explain"><b>정답 B.</b> 같은 출처에는 이미 연결이 있어서 효과가 없고, 많이 걸면 다른 리소스를 늦출 수 있습니다.
+      다른 호스트의 연결은 HTTP/2여도 대개 새로 열어야 하므로, 곧 쓸 중요한 호스트만 preconnect로 둡니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-parser" data-answer="c">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">파서가 head의 동기 스크립트 앞에 멈춰 있습니다. 이 동안 일어나는 일로 맞는 것은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 브라우저 전체가 멈추고 네트워크 요청도 나가지 않는다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 프리로드 스캐너가 뒤쪽 마크업으로 DOM을 대신 만든다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> DOM은 자라지 않지만 스캐너가 뒤쪽 리소스를 미리 요청할 수 있다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 스크립트를 건너뛰고 파서가 다음 줄로 간다</button>
+      <div class="explain"><b>정답 C.</b> 스캐너는 문서와 파서의 상태를 바꾸지 않습니다. DOM은 스크립트가
+      끝나야 다시 자라고, 그 사이에 나가는 것은 마크업에서 찾은 리소스의 요청입니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-cssblock" data-answer="d">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">파일을 이미 다 받은 동기 스크립트가 앞선 CSS가 끝나기 전에는 돌지 않습니다. 이유는?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 네트워크 연결을 CSS가 차지하고 있어서</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> CSS 파일이 스크립트보다 우선순위가 높아서</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 스크립트는 렌더 트리가 생겨야 파싱되므로</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 스크립트가 스타일을 읽을 수 있어서, CSS가 오기 전에 돌면 틀린 값을 보기 때문에</button>
+      <div class="explain"><b>정답 D.</b> 스크립트 실행을 막는 것은 네트워크가 아니라 스타일의 정확성입니다.
+      그 스크립트를 기다리는 동안 파서도 서므로, CSS 대기가 DOM 구성까지 늦출 수 있습니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-rendertree" data-answer="a">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">렌더 트리에서 빠지는 요소는?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> <code>display: none</code>인 요소와 그 자손</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> <code>visibility: hidden</code>인 요소의 자리</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 뷰포트 아래쪽의 요소</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 이미지가 아직 도착하지 않은 <code>&lt;img&gt;</code></button>
+      <div class="explain"><b>정답 A.</b> <code>display: none</code>은 요소를 렌더 트리에서 없앱니다.
+      <code>visibility: hidden</code>은 안 보일 뿐 레이아웃의 자리를 차지합니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-critical" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">CSS 파일은 일찍 끝나는데 FCP가 head의 동기 스크립트 실행이 끝난 뒤에 옵니다. Critical CSS를 적용하면?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> CSS를 받지 않으니 FCP가 CSS 전송 시간만큼 반드시 줄어든다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 막는 줄이 스크립트라서 FCP는 거의 움직이지 않을 수 있다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 인라인 CSS는 렌더링을 막지 않으므로 스크립트도 무시된다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> FCP는 CSS와 무관한 지표라서 변하지 않는다</button>
+      <div class="explain"><b>정답 B.</b> head의 동기 스크립트도 렌더 차단 리소스입니다. 먼저 끝나는 CSS를 줄여도 그 스크립트가 남으면 첫 픽셀은 거의 그대로입니다. 그래서 고치기 전에 FCP 앞에 무엇이 끝나는지부터 봅니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-fontshift" data-answer="c">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">"<code>font-display: swap</code>을 켜면 폰트 교체로 CLS가 생기니 끄자"는 제안을 받았습니다. 맞는 판단은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 맞다. <code>swap</code>을 끄면 폰트 교체 이동이 사라진다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 맞다. 안 보이는 글자는 레이아웃에 자리를 차지하지 않는다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 틀리다. 안 보이는 글자도 대체 글꼴로 배치되므로 이동은 같고, 글자만 늦어진다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 틀리다. 폰트 교체는 CLS에 전혀 영향을 주지 않는다</button>
+      <div class="explain"><b>정답 C.</b> FOIT와 FOUT의 CLS 영향은 같습니다. 이동을 줄이려면 폰트를 일찍 받거나,
+      <code>optional</code>을 쓰거나, 대체 글꼴의 크기를 맞춥니다.</div>
+    </div>
+  </section>
+  <section class="slide appendix" id="a10">
+    <h2>남은 퀴즈 ②: 파이프라인부터 서드파티까지</h2>
+    <!-- 출처: frontend_performance.html 의 퀴즈 블록 그대로. 한 비트에 한 문제(wireQuizBank). -->
+    <div class="quiz" data-qid="q-willchange" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">"상품 카드 전부에 <code>will-change: transform</code>을 걸면 빨라지지 않을까요?"에 대한 맞는 답은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 빨라진다. 레이어가 많을수록 합성이 싸진다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 메모리를 쓰고 레이어가 많으면 오히려 느릴 수 있다. 문제를 확인한 요소에, 바뀌기 직전에 쓴다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 아무 영향이 없다. <code>will-change</code>는 주석과 같다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 메인 스레드가 하는 일이 모두 컴포지터로 옮겨 간다</button>
+      <div class="explain"><b>정답 B.</b> <code>will-change</code>는 최후 수단입니다. 많이 걸면 메모리를 많이 쓰고, 브라우저가 요소가 많다고 판단해 승격하지 않을 수도 있습니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-inpparts" data-answer="c">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">느린 클릭을 기록했더니 핸들러는 5ms에 끝났고, 입력 지연이 300ms입니다. 먼저 볼 곳은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 그 클릭 핸들러의 코드</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 서버 응답 시간</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 클릭 직전부터 메인 스레드를 차지한 다른 태스크</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 스크롤 핸들러의 <code>passive</code> 설정</button>
+      <div class="explain"><b>정답 C.</b> 입력 지연이 길다는 것은 콜백이 시작되기 전에 다른 메인 스레드 작업에 밀렸다는 뜻입니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-decodemem" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">200KB로 압축한 2000×2000 JPEG와 800KB인 1000×1000 PNG가 있습니다. 픽셀당 4바이트로 계산하면 디코딩 뒤 메모리가 큰 쪽은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> PNG. 파일이 크기 때문이다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> JPEG. 약 16MB 대 약 4MB다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 같다. 디코딩하면 크기가 맞춰진다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> JPEG는 디코딩이 필요 없다</button>
+      <div class="explain"><b>정답 B.</b> 디코딩 뒤의 크기는 파일 크기가 아니라 픽셀 수로 계산합니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-unused" data-answer="a">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">로드 직후 Coverage에서 <code>Unused bytes</code>가 60%인 파일이 있습니다. 먼저 할 일은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 페이지를 실제로 써 보며 값이 줄어드는지 보고, 첫 화면 뒤로 보낼 코드를 고른다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 그 60%를 삭제한다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 파일 전체에 <code>async</code>를 붙인다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 파일을 <code>preload</code>한다</button>
+      <div class="explain"><b>정답 A.</b> 이 값은 기록하는 동안 아직 실행되지 않은 코드입니다. 클릭 뒤에 쓰는 코드일 수 있으니 지우기 전에 언제 쓰이는지 봅니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-thirdtrade" data-answer="d">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">이 장의 모델에서 서드파티 지연만 켰습니다. 맞는 설명은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 모든 시점이 당겨지고 모델 CLS도 내려간다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 모델 CLS만 내려간다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 배너가 더 일찍 도착한다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 첫 픽셀, LCP, 첫 입력은 당겨지고 배너는 늦어지며 모델 CLS는 그대로다</button>
+      <div class="explain"><b>정답 D.</b> 서드파티 실행이 앞에서 빠지는 대신 뒤로 옮겨 갑니다. 모델 CLS를 내리는 것은 자리 예약입니다.</div>
+    </div>
+  </section>
+  <section class="slide appendix" id="a11">
+    <h2>남은 퀴즈 ③: 이미지부터 마지막 장까지</h2>
+    <!-- 출처: frontend_performance.html 의 퀴즈 블록 그대로. 한 비트에 한 문제(wireQuizBank). -->
+    <div class="quiz" data-qid="q-srcsetpick" data-answer="c">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">슬롯이 300px이고 DPR이 3입니다. 후보는 400w, 600w, 900w, 1200w입니다. srcset 선택기의 규칙으로 고르면?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 400w. 슬롯 300 이상인 첫 후보다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 600w</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 900w. 300 × 3 = 900 이상인 후보 중 가장 작다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 1200w. 언제나 가장 큰 후보를 고른다</button>
+      <div class="explain"><b>정답 C.</b> CSS 폭에 DPR을 곱해 필요한 폭을 구합니다. 실제 브라우저의 선택은 구현이 정하므로 다를 수 있습니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-nosizes" data-answer="a">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">목록의 작은 칸에 <code>srcset</code>의 <code>w</code> 후보만 적고 <code>sizes</code>를 뺐습니다. 어떤 일이 생길 수 있나요?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 슬롯을 <code>100vw</code>로 보고 칸보다 큰 후보를 고를 수 있다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 브라우저가 CSS를 읽어 정확한 칸 폭을 쓴다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> <code>src</code>의 파일만 쓴다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 이미지를 받지 않는다</button>
+      <div class="explain"><b>정답 A.</b> <code>sizes</code>가 없으면 <code>100vw</code>로 봅니다. 브라우저가 CSS를 읽기 전에 고르기 시작하므로 슬롯 폭은 HTML로 알려 줍니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-varyaccept" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">서버가 <code>Accept</code>를 보고 같은 주소에서 AVIF나 JPEG를 줍니다. 공유 캐시를 거치는데 응답에 <code>Vary</code>가 없습니다. 어떤 일이 생길 수 있나요?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 캐시가 <code>Accept</code>를 알아서 키에 넣는다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 저장된 AVIF가 AVIF를 못 읽는 브라우저에게 갈 수 있다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 브라우저가 <code>picture</code>로 폴백한다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 캐시 적중률이 내려간다</button>
+      <div class="explain"><b>정답 B.</b> 키가 주소뿐이면 캐시는 두 응답을 구별하지 못합니다. <code>Vary: Accept</code>가 키를 넓히고, 오히려 이 헤더를 보내면 적중률이 내려갈 수 있습니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-picturefallback" data-answer="d">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q"><code>picture</code> 안에 AVIF, WebP <code>source</code>와 JPEG <code>img</code>가 차례로 있습니다. WebP만 지원하는 브라우저는?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> AVIF를 받아 보고 실패하면 다음으로 간다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 세 파일을 모두 받는다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> <code>img</code>의 JPEG를 쓴다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> AVIF <code>source</code>를 <code>type</code>으로 건너뛰고 WebP를 쓴다</button>
+      <div class="explain"><b>정답 D.</b> 지원하지 않는 <code>type</code>의 <code>source</code>는 건너뜁니다. 지원하는 <code>type</code>의 첫 <code>source</code>를 택합니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-csr" data-answer="c">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">빈 문서에서 시작하는 CSR 화면입니다. API는 빠르게 응답하는데 상품 이미지가 늦습니다. 왜일까요?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> API 응답이 빠르면 이미지가 늦을 수 없으니 측정이 틀렸다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 프리로드 스캐너가 API 응답을 읽어 이미지를 찾는 시간이 걸린다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> JS가 도착해 실행되고, API 응답이 DOM이 된 뒤에야 이미지 요청이 나간다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> CSR에서는 이미지가 항상 낮은 우선순위로 고정된다</button>
+      <div class="explain"><b>정답 C.</b> 요청이 앞 단계에 묶여 있습니다. API 로그의 시계는 JS가 실행된 뒤에 돌기 시작하고, JS가 만든 이미지는 스캐너가 보지 못합니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-hydrate" data-answer="a">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">SSR로 옮긴 뒤 화면은 일찍 뜨는데 버튼이 한동안 눌리지 않습니다. 먼저 볼 곳은?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> FCP 뒤 Main 트랙의 Long Task. 하이드레이션이 끝나기 전일 수 있다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 서버 로그의 처리 시간</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> Layout shift regions</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 이미지의 <code>srcset</code> 후보</button>
+      <div class="explain"><b>정답 A.</b> 서버가 보낸 HTML은 아직 정적입니다. 스크립트가 돌아 리스너가 달려야 버튼이 동작하므로, 원인은 메인 스레드 쪽에서 찾습니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-recapsum" data-answer="b">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">모델에서 개선을 하나씩만 켰을 때 줄어드는 LCP를 합치면 3160ms인데, 전부 켜면 1668ms만 줄어듭니다. 왜일까요?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> 모델에 오류가 있어 합이 맞지 않는다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> 한 구간이 줄면 그다음으로 늦은 구간이 LCP를 정해서 효과가 더해지지 않는다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 개선을 많이 켤수록 서버 처리 시간이 늘어난다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 일부 개선은 LCP가 아니라 CLS만 줄인다는 뜻이다</button>
+      <div class="explain"><b>정답 B.</b> 개선들은 같은 시간을 나눠 줄이기도 하고, 서로의 뒤에 있던 구간을 드러내기도 합니다. 그래서 개선별 효과를 더해 전체를 예상할 수 없고, 하나씩 넣고 다시 잽니다. 모두 모델값입니다.</div>
+    </div>
+    <div class="quiz" data-qid="q-recapfield" data-answer="d">
+      <div class="q-head">✅ 체크포인트</div>
+      <div class="q">시뮬레이터에서 전부 켰더니 LCP가 1381ms입니다. 보고서에 어떻게 적어야 할까요?</div>
+      <button class="opt" data-opt="a"><span class="mk">A</span> LCP가 2.5초 안에 들어와 Core Web Vitals를 통과했다</button>
+      <button class="opt" data-opt="b"><span class="mk">B</span> LCP가 1668ms 개선되었다</button>
+      <button class="opt" data-opt="c"><span class="mk">C</span> 사용자의 75%가 1381ms 안에 LCP를 본다</button>
+      <button class="opt" data-opt="d"><span class="mk">D</span> 가정으로 계산한 모델값이고, 효과는 배포 뒤 실사용 데이터로 확인한다</button>
+      <div class="explain"><b>정답 D.</b> 판정은 실사용자의 75퍼센타일로 합니다. 로드 한 번의 계산은 그 대상이 아닙니다.</div>
+    </div>
   </section>
 <!-- ==== /SLIDES ==== -->
 
@@ -1652,36 +2389,328 @@ button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2p
  "s51": [
   "받기 단계의 이미지 칸이 채워졌습니다. 이미지가 늦다는 증상이 이 칸에 있습니다. picture의 자세한 쓰임과 decoding은 가이드의 16장부터 18장에 있습니다. 1부는 여기까지이고 2부는 그리기와 반응을 봅니다. 다음 장에서 질문을 받습니다. 쉬는 시간 전에 물음 하나를 남깁니다. 로드가 끝나면 브라우저의 일도 끝날까요."
  ],
- "s52": [
-  "자리표 52번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
- ],
- "s56": [
-  "자리표 56번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
- ],
- "s66": [
-  "자리표 66번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
- ],
- "s83": [
-  "자리표 83번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
- ],
- "s89": [
-  "자리표 89번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
- ],
- "s99": [
-  "자리표 99번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
- ],
  "q1": [],
  "break": [],
+ "s52": [
+  "쉬는 시간 전에 남긴 물음은 로드가 끝나면 브라우저의 일도 끝나는가였습니다. 2부는 그 답으로 시작합니다. 상품목록 위쪽의 캐러셀이 넘어갈 때마다 화면이 끊깁니다. 그 순간 Network 패널에는 새 요청이 하나도 없습니다.",
+  "캐러셀의 모션은 디자이너가 정했고 개발자가 구현했습니다. 코드는 슬라이드의 left 값을 프레임마다 바꾸고 있었습니다. 프레임은 화면이 한 번 새로 그려진 한 장면입니다. 이 막은 디자이너와 개발자가 함께 고친 이야기입니다."
+ ],
+ "s53": [
+  "2막에서 본 레이아웃과 페인트는 첫 화면만의 일이 아닙니다. 스타일이 바뀌면 브라우저는 결과를 다시 화면에 표시해야 하고, 그때 지나는 순서는 첫 픽셀 때와 같습니다.",
+  "Style은 어떤 CSS 규칙이 어떤 요소에 적용되는지 계산해 요소마다 최종 스타일을 구하는 단계입니다.",
+  "Layout은 요소의 크기와 위치를 계산합니다.",
+  "Paint는 글자, 색, 이미지, 테두리, 그림자를 어떻게 그릴지 정하고 픽셀을 채웁니다.",
+  "Composite는 여러 레이어를 맞는 순서로 겹쳐 화면에 표시합니다. 레이어는 페이지를 따로 그려 둔 판으로 나눈 한 장이고, 컴포지터는 그 판을 겹치는 일을 메인 스레드 밖에서 맡는 쪽입니다. 메인 스레드는 스크립트와 스타일, 레이아웃이 모여 차례로 처리되는 곳이고 5막에서 자세히 봅니다. 앞 단계의 결과가 뒤 단계의 입력이라서, 한 단계가 다시 돌면 그 뒤의 단계도 영향받은 부분을 다시 합니다."
+ ],
+ "s54": [
+  "화면은 1초에 정해진 횟수만큼 새로 그립니다. 이 횟수가 주사율이고, 주사율이 프레임 사이의 간격을 정합니다. 곧 볼 데모가 재는 것도 이 간격입니다.",
+  "60Hz라면 프레임 간격은 약 16.7ms입니다. 브라우저 자체의 부담을 빼면 작업에 쓸 수 있는 시간은 약 10ms라고 2023년 web.dev 글은 적습니다.",
+  "120Hz면 약 8.3ms이고, 같은 코드에 주어진 시간이 절반입니다. 다만 표준은 이 주기를 강제하지 않습니다. 60Hz를 맞추려는 브라우저가 그 속도를 지키지 못하면 초당 30회로 낮출 수도 있다는 것이 표준이 드는 예입니다."
+ ],
+ "s55": [
+  "그렇다면 값을 바꿀 때마다 네 단계를 전부 도는 걸까요. 그렇지는 않습니다. 어디서 출발하는지는 바꾼 속성이 정합니다.",
+  "크기나 위치에 영향을 주는 속성은 네 단계를 다 지납니다. top, left, width, height, margin, font-size가 여기에 듭니다. 캐러셀의 left가 이 줄에 있었습니다.",
+  "모양만 바꾸는 속성은 레이아웃을 건너뛰고 다시 칠합니다. color, background-image, box-shadow가 그 예이고, background-color도 같은 종류입니다.",
+  "자기 레이어에 있고 레이아웃도 페인트도 필요 없는 transform과 opacity는 Style 다음에 바로 합성으로 갑니다.",
+  "첫째 줄이 비싼 까닭은 웹의 레이아웃 모델에 있습니다. 한 요소가 다른 요소에 영향을 줄 수 있어서, 슬라이드 하나의 left를 바꿔도 브라우저는 다른 요소를 확인해야 합니다. 그래서 레이아웃의 범위는 거의 언제나 문서 전체입니다. 레이아웃을 다시 계산하는 일은 리플로우, 다시 칠하는 일은 리페인트라고도 부릅니다."
+ ],
+ "s56": [
+  "이제 네 속성을 이 브라우저에서 직접 움직여 봅니다. 모델이 아니라 실제 실행이라서 값에는 이 기기의 측정값이라고 적혀 있습니다. 속성은 비트로 넘기고, 실행은 제가 단추를 눌러서 합니다. 지금은 단계 네 칸만 보입니다. 불이 들어오는 경로는 컴포지터 처리 조건을 만족할 때를 기준으로 합니다.",
+  "top을 고르면 네 칸이 다 켜집니다. 실행을 누르면 상자를 2초 동안 실제로 움직이고 프레임 사이의 간격을 잽니다.",
+  "background-color는 모양만 바꾸는 쪽과 같은 종류라 Layout이 꺼집니다. 실행해서 top의 간격과 견줘 봅니다.",
+  "transform은 Style과 Composite만 켜집니다.",
+  "opacity도 같습니다. 이 데모가 재는 것은 프레임마다 부르는 콜백 사이의 간격이고, 단계별 시간은 아닙니다. 값은 JS가 프레임마다 쓰므로 네 속성 모두 JS와 스타일 계산은 메인 스레드에서 돕니다. 상자 하나를 옮기는 일은 빠른 기기에서 프레임 예산 안에 들어가기 쉬워서 네 간격이 비슷하게 나올 수 있습니다. 경로의 차이는 DevTools로 보는 편이 확실합니다. Rendering 탭에서 Paint flashing을 켜면 다시 칠한 곳이 초록으로 번쩍이고, Layer borders를 켜면 레이어의 경계가 보입니다."
+ ],
+ "s57": [
+  "디자이너와 개발자가 모션을 다시 봤습니다. 보이는 움직임은 그대로 두고, 위치는 left 대신 transform으로 옮기고, 움직임은 CSS 전환에 맡기기로 했습니다. 코드는 이 한 조각입니다. 값은 슬라이드를 넘길 때 한 번만 씁니다. 화면에 보이는 모션은 같고, 브라우저가 지나는 단계가 달라집니다. 다만 transform으로 바꾸기만 하면 끝나는 것은 아닙니다. 다음 장에서 그 조건을 봅니다."
+ ],
+ "s58": [
+  "transform으로 움직이면 이미 그려 둔 레이어를 옮겨 새 프레임을 합성할 수 있습니다. 그렇다고 transform이라고 적기만 하면 저절로 그렇게 되지는 않습니다. 대표적인 조건이 셋입니다.",
+  "레이아웃과 페인트가 필요 없는 변경이어야 합니다. 같은 애니메이션에 width가 섞여 있으면 그 속성은 네 단계를 다 지납니다.",
+  "요소가 자기 레이어에 있어야 합니다. 레이어를 나누는 일은 보통 브라우저가 잘 합니다.",
+  "값을 누가 바꾸는지도 봅니다. JS가 프레임마다 transform 값을 쓰면 그 JS와 스타일 계산은 메인 스레드에서 돕니다. CSS 애니메이션과 Web Animations는 컴포지터 스레드가 맡는 경우가 많아서 메인 스레드가 바빠도 계속될 수 있습니다."
+ ],
+ "s59": [
+  "그렇다면 움직일 만한 요소마다 레이어를 주면 될까요. 레이어를 미리 만들어 달라고 브라우저에 알리는 속성이 will-change입니다. 이 속성을 다룬 문서들은 모두 조심하라고 적습니다.",
+  "레이어에는 메모리와 관리 비용이 듭니다. 2015년 web.dev 문서는 메모리가 적은 기기에서 손해가 이득보다 클 수 있다고 적습니다.",
+  "2018년 Chrome 팀 글은 레이어가 지나치게 많으면 작은 영역의 픽셀을 프레임마다 다시 채우는 쪽보다 느릴 수 있다고 적습니다.",
+  "그래서 will-change는 이미 있는 성능 문제에 쓰는 최후 수단입니다. 답은 쓰지 말라가 아니라, 느린 것을 확인한 뒤 움직이기 직전에만 쓰라는 것입니다."
+ ],
+ "s60": [
+  "DOM의 요소가 많으면 스타일과 레이아웃이 다뤄야 할 대상이 많아집니다. 렌더링 일은 DOM 크기와 함께 늘어나는 경향이 있고, 관계가 선형은 아닙니다. 기준 숫자로는 2023년 web.dev 문서의 Lighthouse 값이 있습니다. 800노드에서 경고가 시작되고 1,400노드를 넘으면 과도하다고 봅니다. 다만 넘었다고 곧 느린 것은 아닙니다.",
+  "비용이 나타나는 때는 둘입니다. 첫 렌더링에서는 페이지의 첫 상태를 만드는 데 일이 많습니다.",
+  "상호작용 뒤에는 렌더링 갱신이 비싸져서 다음 프레임이 늦습니다. Chrome의 Optimize DOM size 인사이트도 크기만 보지 않고, 40ms를 넘는 큰 레이아웃이나 스타일 재계산이 있을 때 실패로 표시합니다."
+ ],
+ "s61": [
+  "요소의 box-shadow를 애니메이션하면 프레임마다 어느 단계를 지날까요. 카드에 마우스를 올리면 그림자가 커지는 효과를 생각하시면 됩니다. 보기는 네 단계 전부, Composite만, Style과 Paint와 Composite, Style과 Layout입니다.",
+  "정답은 C입니다. box-shadow는 크기와 위치를 바꾸지 않으므로 레이아웃은 건너뛰지만 다시 칠해야 합니다. 같은 인상을 이동이나 투명도로 낼 수 있는지는 디자이너와 개발자가 함께 볼 질문입니다."
+ ],
+ "s62": [
+  "디자이너에게는 이 움직임이 크기와 위치를 바꾸는지, 모양만 바꾸는지를 묻습니다. 이동과 투명도만으로도 같은 인상을 줄 수 있는지도 묻습니다.",
+  "퍼블리셔에게는 효과가 top이나 left로 움직이고 있는지, transform으로 옮길 수 있는지를 묻습니다. 수백 개의 항목이 첫 화면부터 모두 렌더링될 필요가 있는지도 묻습니다.",
+  "개발자에게는 값을 JS가 프레임마다 쓰고 있는지, CSS 전환에 맡길 수 있는지를 묻습니다. will-change를 걸기 전에 정말 느린지 확인했는지도 묻습니다. 움직임은 시안에서 정해지고, 그 움직임이 어느 단계부터 다시 도는지는 마크업과 코드에서 정해집니다."
+ ],
+ "s63": [
+  "그리기 단계에 파이프라인 칸이 채워졌습니다. 이 칸에는 증상이 붙지 않습니다. Rendering 탭과 Layers 패널로 경로와 레이어를 확인하는 순서는 가이드 8장에, 화면 밖의 렌더링을 건너뛰는 방법은 11장에, 프레임 간격과 렌더링 기회는 9장에 있습니다. 다음 물음입니다. 슬라이드는 부드러워졌는데 버튼은 왜 안 눌릴까요."
+ ],
+ "s64": [
+  "캐러셀을 CSS 전환으로 바꾸자 슬라이드는 부드럽게 넘어갑니다. 바뀐 화면을 확인하던 디자이너가 다른 것을 발견했습니다. 시안에서 정한 필터 동작을 보려고 버튼을 눌렀는데, 슬라이드가 도는 동안에는 반응이 한참 뒤에 옵니다. 화면이 계속 움직이니 페이지가 멈췄다고 생각하기도 어렵습니다.",
+  "화면은 움직이는데 버튼은 눌리지 않습니다. 둘을 처리하는 곳이 다르다는 뜻일지도 모릅니다. 이 막에서는 무엇이 먼저 눌려야 하는가를 계속 묻습니다."
+ ],
+ "s65": [
+  "4막의 컴포지터는 메인 스레드 밖에 있었습니다. 클릭 핸들러는 메인 스레드에서 돕니다. Chromium에서 메인 스레드는 렌더러 프로세스마다 하나이고, 스크립트, 스타일, 레이아웃, 이벤트 전달이 모두 이 스레드에 모입니다.",
+  "브라우저가 하는 일 하나하나를 태스크라고 부릅니다. 스크립트 실행, 클릭 같은 이벤트, 타이머 콜백이 모두 태스크입니다. 메인 스레드는 한 번에 태스크 하나만 처리합니다. 줄은 하나가 아니고 어느 줄을 먼저 고를지는 브라우저가 정해서, 먼저 넣은 일이 먼저 돈다고 믿을 수도 없습니다.",
+  "진행 중인 태스크는 끊을 수 없습니다. 클릭 자체도 태스크라서, 앞의 태스크가 도는 동안 클릭은 처리되지 못하고 기다립니다. 화면을 다시 그리는 렌더링 갱신도 같은 줄에서 기다립니다.",
+  "50ms를 넘는 태스크를 Long Task라고 합니다. Long Task가 도는 동안 클릭과 화면 갱신이 함께 기다립니다. 필터 버튼이 늦게 반응한 까닭을 이 줄에서 찾을 수 있습니다."
+ ],
+ "s66": [
+  "이번에는 모델이 아니라 지금 이 발표 화면의 메인 스레드를 실제로 막습니다. 오늘 탭을 실제로 막는 장면은 이것 하나입니다. 막는 시간은 한 번에 최대 1초이고, 누르기 전에는 돌지 않습니다. 100ms를 고르고 막기를 누른 뒤, 막혀 있는 동안 반응 재기를 누릅니다. 값은 이 기기의 측정값이라 기기와 그 순간의 부하에 따라 달라집니다.",
+  "300ms로 다시 막습니다. 막기 직전에 넣은 0ms 타이머가 실제로 돈 시점을 보십시오. 타이머 콜백도 태스크라서 막는 일이 끝나야 돌 수 있습니다. 클릭부터 핸들러 시작까지의 값은 INP의 입력 지연에 가까운 값이고, INP 전체는 아닙니다. INP는 클릭에서 다음 화면까지의 시간을 재는 지표이고, 두 장 뒤에서 자세히 봅니다.",
+  "1000ms로 막고, 누른 뒤 바로 아래 상자에서 휠을 굴려 봅니다. 막혀 있는 동안 상자의 내용이 움직였다면 그 스크롤은 메인 스레드 밖에서 처리되었을 가능성이 큽니다. Chrome에서 스크롤은 컴포지터 스레드가 처리할 수 있습니다. 움직이지 않아도 이상한 일은 아닙니다. 결과는 기기와 브라우저, 입력 방식에 따라 달라집니다. 이 상자에는 입력 핸들러가 붙어 있지 않습니다. 입력 핸들러가 걸린 영역에서는 컴포지터가 메인 스레드를 기다릴 수 있습니다. 그리고 스크롤은 INP가 재는 대상이 아닙니다."
+ ],
+ "s67": [
+  "이제 디자이너가 본 장면을 설명할 수 있습니다. 화면의 줄 그림은 시간 값이 없는 모형입니다. 슬라이드 전환은 컴포지터가 돌릴 수 있는 일이었습니다.",
+  "버튼은 메인 스레드의 줄 뒤에 서 있었습니다. 화면이 움직인다고 해서 메인 스레드가 한가한 것은 아닙니다. 움직이는 화면은 페이지가 살아 있다는 표시가 아니었고, 버튼이 눌리는지는 메인 스레드의 줄이 정합니다."
+ ],
+ "s68": [
+  "INP는 클릭, 탭, 키 입력 뒤 다음 화면이 그려지기까지의 시간을 재는 지표입니다. 좋음 기준은 200ms 이하이고 스크롤은 재지 않습니다. INP의 시간은 세 구간으로 나눠 봅니다.",
+  "입력 지연은 입력한 순간부터 핸들러가 시작할 때까지입니다. 길다면 다른 작업에 밀린 것이고, 이 클릭의 코드가 직접 원인이 아닐 수 있습니다.",
+  "처리 시간은 핸들러가 도는 시간입니다. 길다면 이 핸들러가 원인입니다.",
+  "표시 지연은 핸들러가 끝난 뒤 결과가 담긴 프레임이 나올 때까지입니다. 핸들러가 짧아도 그 뒤의 스타일과 레이아웃이 길면 INP가 늘어납니다. 4막의 파이프라인이 INP 안에 들어 있는 셈입니다."
+ ],
+ "s69": [
+  "모델에서 앱 JS의 마지막 바이트는 1128ms에 도착합니다. 그런데 첫 입력이 처리되는 것은 2328ms입니다. 파일은 다 왔는데 1200ms 동안 무엇을 기다린 것일까요.",
+  "그 1200ms 동안 메인 스레드는 쉬지 않습니다. 앱 JS 실행 400ms, 서드파티 실행 240ms, HTML 파싱 80ms, 화면 초기화 480ms입니다. 모두 모델값이고, Network 패널로는 보이지 않는 구간입니다. 이 막의 나머지는 이 시간을 어떻게 줄이고 나눌지를 봅니다. 먼저 스크립트 한 파일의 비용부터 나눠 봅니다."
+ ],
+ "s70": [
+  "스크립트 한 파일의 비용은 세 구간으로 나눠 봅니다.",
+  "전송은 1막의 연결과 캐시가 정합니다. 압축은 전송하는 크기를 줄입니다. 압축을 푼 뒤의 파싱과 실행 시간은 그대로 남습니다.",
+  "파싱과 컴파일은 문법을 검사하고 실행할 수 있는 형태로 바꾸는 일입니다. V8은 2019년까지 이 일의 상당 부분을 메인 스레드 밖으로 옮겼습니다. 그래도 사라진 구간은 아닙니다.",
+  "실행은 메인 스레드에서 돕니다. 2019년 V8 팀이 꼽은 지배적인 비용은 다운로드와 실행입니다. script 요소 하나가 평가 태스크 하나를 만드는 경향이 있어서, 전부 묶은 큰 번들은 긴 태스크 하나가 되기 쉽습니다. 목표치로는 2023년 글의 스크립트당 100KB, 2019년 V8 글의 50~100KB가 있습니다. 다만 기기가 다양해 한계를 정하기 어렵다는 단서가 붙어 있고, 큰 파일이 압축은 더 잘 되므로 쪼갤수록 무조건 좋은 일은 아닙니다."
+ ],
+ "s71": [
+  "파일을 잘게 나누는 것보다 앞선 질문이 있습니다. 그 코드가 첫 화면에 필요할까요.",
+  "첫 화면에 필요 없는 코드는 처음 쓰는 순간에 받도록 뒤로 보낼 수 있습니다. 이것을 코드 분할이라고 합니다. 예를 들어 비교하기 기능의 코드는 비교 버튼을 처음 누른 뒤에 받습니다.",
+  "시뮬레이터는 코드 분할이 첫 화면 JS를 380KB에서 140KB로 줄이고 초기화도 줄인다고 가정합니다. 모델값으로 첫 입력 처리는 2328ms에서 1672ms가 됩니다.",
+  "대가도 있습니다. 처음 누르는 사용자는 파일을 받는 동안 기다립니다. 그래서 로드 직후 바로 눌려야 하는 버튼이 무엇인지는 화면을 설계한 사람이 함께 답해야 합니다. 자를 곳의 후보는 DevTools의 Coverage 패널이 보여 줍니다. 기록하는 동안 아직 실행되지 않은 코드의 양이므로, 지울 목록이 아니라 첫 화면 뒤로 보내도 되는지 물어볼 후보입니다."
+ ],
+ "s72": [
+  "남은 코드가 첫 화면에 꼭 필요해도 한 태스크로 돌 이유는 없습니다. 태스크를 끊으려면 이어지는 일을 새 태스크로 보내야 합니다. 이렇게 메인 스레드를 잠시 내주는 일을 양보라고 합니다.",
+  "함수를 세 개로 나누는 것만으로는 끊기지 않습니다. 한 호출 안이라 태스크는 여전히 하나입니다. 이미 풀린 프라미스를 기다리는 방법도 이어지는 코드가 다음 태스크 전에 곧바로 돌아서 클릭이 끼지 못합니다.",
+  "타이머로 넘기면 새 태스크가 되어 양보는 됩니다. 다만 줄 맨 뒤로 가서, 먼저 선 태스크가 다 돈 뒤에 이어집니다.",
+  "scheduler.yield()는 양보하고 곧 이어지는 방법입니다. 2026년 11월 기준으로 Safari에는 없어서 폴백이 필요하고, 코드는 가이드 13장에 있습니다. 여기서 정할 것은 판단입니다. 어느 일이 클릭보다 뒤로 가도 되는지는 화면을 아는 사람이 답합니다."
+ ],
+ "s73": [
+  "필터 버튼의 Long Task를 펼쳐 보면 스크립트 막대 안쪽에 Layout 막대가 촘촘하게 들어 있을 수 있습니다. 레이아웃은 원래 스크립트가 끝난 뒤에 돕니다. 왜 스크립트 한가운데서 돌았을까요.",
+  "핸들러가 카드의 높이 값을 바꿉니다. 이것이 쓰기입니다. 스크립트가 값을 몇 번 바꾸든 계산은 보통 뒤에서 한 번이면 됩니다.",
+  "그런데 바로 이어서 그 카드의 높이를 읽으면, 방금 바꾼 뒤의 높이를 물어보는 셈입니다.",
+  "맞는 값을 돌려주려면 브라우저는 스크립트를 세워 둔 채 그 자리에서 스타일과 레이아웃을 돌려야 합니다. 이것이 강제 동기 레이아웃입니다. 비싼 것은 읽기 자체가 아니라 값을 바꾼 뒤의 읽기입니다. 반복문 안에서 되풀이되면 카드 수만큼 계산이 늘어납니다. 처방은 읽기를 먼저 모으고 쓰기를 그 뒤에 두는 것입니다."
+ ],
+ "s74": [
+  "스크롤 이벤트는 손가락이 움직이는 만큼 쉴 새 없이 오지는 않습니다. 표준은 화면을 갱신할 때마다 대상당 한 번까지 보내도록 적습니다. Chromium 156에서 휠을 굴려 재 보아도 프레임 사이에 두 번 온 일은 없었습니다. 그래도 60Hz에서 1초를 스크롤하면 계산상 60번까지 돕니다.",
+  "120Hz면 120번입니다. 핸들러가 돌 때마다 프레임 예산을 씁니다. 그래서 묻습니다. 이 값이 매 프레임 필요한가요."
+ ],
+ "s75": [
+  "횟수를 줄이는 방법은 둘이고, 둘은 요구가 다릅니다.",
+  "디바운스는 호출이 일정 시간 멈춘 뒤 한 번 돕니다. 검색어 입력이 끝난 뒤의 추천처럼, 마지막 값 하나만 있으면 되는 일에 맞습니다.",
+  "스로틀은 호출이 이어지는 동안 정한 최대 빈도로 돕니다. 스크롤 위치를 따라가야 하는 값에 맞습니다. 디바운스를 스크롤 내내 바뀌어야 할 헤더에 걸면 손을 뗄 때까지 헤더가 그대로입니다. 스로틀은 구현에 따라 맨 끝 값을 놓칠 수 있어서 앞뒤 양쪽에서 돌리기도 합니다. 기다리는 시간은 화면마다 다르니 재 보고 정합니다."
+ ],
+ "s76": [
+  "화면에 들어온 카드를 찾으려고 스크롤할 때마다 카드의 위치를 묻는 코드가 있습니다.",
+  "그 대신 브라우저에게 보이면 알려 달라고 할 수 있습니다. 보이는 상태가 바뀔 때만 알려 주므로, 스크롤 진행 막대처럼 매 프레임의 값이 필요한 코드를 대신하지는 못합니다. 지연 로드, 무한 스크롤, 광고 노출 판정이 이 방법의 쓰임입니다. 알림을 받는 콜백도 메인 스레드에서 돌므로 가볍게 끝내야 합니다. API와 코드는 가이드 14장에 있습니다.",
+  "이미지 하나를 늦게 받으려는 것이라면 이 코드 없이 loading=\"lazy\"로 충분할 수 있습니다. 판단할 것은 보이는 순간만 알면 충분한지입니다."
+ ],
+ "s77": [
+  "앞의 데모가 이 노트북에서 빠르게 끝났다고 사용자에게도 빠른 것은 아닙니다. V8 팀의 2019년 예를 보면 한 사이트의 JS를 실행하는 데 중간급 휴대폰은 고사양 기기의 3~4배가 걸렸습니다.",
+  "저사양 기기는 6배 넘게 걸렸습니다. 사이트 하나의 7년 전 값이니 지금의 배수로 읽을 수는 없습니다. 그래도 DevTools에서 CPU를 느리게 하는 스로틀을 걸고 다시 재 볼 이유로는 충분합니다. 저사양과 중간급 모바일 프리셋은 DevTools 설정에서 이 기기에 맞춰 만들 수 있습니다."
+ ],
+ "s78": [
+  "검색창의 추천 요청은 입력이 끝난 뒤 한 번만 보내고 싶습니다. 스크롤 내내 갱신되는 진행 표시는 초당 몇 번만 돌면 됩니다. 맞는 짝은 무엇일까요. 보기는 디바운스와 스로틀의 두 조합, 둘 다 프레임마다 부르는 rAF, 둘 다 passive입니다. 앞 장의 표에서 두 요구를 떠올려 보시면 됩니다.",
+  "정답은 A입니다. 검색창은 디바운스, 진행 표시는 스로틀입니다. 기능이 무엇을 요구하는지 알면 코드를 읽지 않아도 고를 수 있습니다. 디바운스를 진행 표시에 걸면 손을 뗄 때까지 갱신되지 않습니다."
+ ],
+ "s79": [
+  "디자이너에게는 첫 화면의 버튼 가운데 로드 직후 바로 눌려야 하는 것, 처음 누를 때 조금 기다려도 되는 기능을 묻습니다. 검색 추천이 입력이 끝난 뒤 한 번이면 충분한지도 묻습니다.",
+  "퍼블리셔에게는 스크롤에 맞춰 나타나는 효과 가운데 매 프레임의 값이 필요한 것과, 보이는지 판정을 브라우저에게 맡길 수 있는 것을 묻습니다.",
+  "개발자에게는 느린 클릭의 세 구간 가운데 어디가 긴지, 이 코드가 첫 화면에 필요한지, CPU 스로틀을 걸어도 같은 결과가 나오는지를 묻습니다. 이 막의 개념은 JS 쪽에 많았지만, 무엇이 먼저 눌려야 하는지에 대한 답은 화면을 설계한 사람에게 있습니다. 디자이너가 정한 우선순위가 코드 분할과 양보를 어디에 넣을지 정합니다."
+ ],
+ "s80": [
+  "반응 단계에 메인 스레드와 JS 칸이 채워졌습니다. 클릭이 안 먹는다는 증상이 이 칸에 있습니다. 이벤트 루프의 자세한 순서와 양보 코드, passive 리스너는 가이드 9장부터 14장에 있고, 숨은 탭의 타이머와 기기 격차는 11장에, 디바운스와 스로틀의 코드는 14장에 있습니다. 다음 물음입니다. 이미지를 빨리 받으면 자리도 저절로 잡힐까요."
+ ],
+ "s81": [
+  "이미지를 일찍 받을 방법을 찾는 동안 다른 피드백이 들어옵니다. 구매 버튼을 누르려는데 내려가서 옆의 광고가 눌렸다는 것입니다.",
+  "팀이 돌아보니 늦게 들어오는 배너의 자리는 시안에도, 마크업에도, 코드에도 정해져 있지 않았습니다. 정할 차례가 어느 한 사람에게 있지 않았던 자리입니다. 이미지를 빨리 받는 일과 이미지가 올 자리를 아는 일은 다른 문제입니다. 이 막은 그 자리를 누가 언제 정하는지를 봅니다."
+ ],
+ "s82": [
+  "화면이 밀린 정도에는 점수가 있습니다. CLS는 그 점수로 만든 지표이고 좋음 기준은 0.1 이하입니다. 보이던 요소의 위치가 두 프레임 사이에 바뀌면 이동이 하나 생깁니다. 새로 끼어든 배너 자신은 세지 않고, 배너에 밀린 아래쪽 내용이 점수를 만듭니다.",
+  "이동 한 번의 점수는 영향 비율 곱하기 거리 비율입니다. 영향 비율은 밀린 요소가 앞뒤 두 프레임에서 덮는 면적을 합쳐 뷰포트 면적으로 나눈 값이고, 거리 비율은 가장 멀리 움직인 거리를 뷰포트의 긴 변으로 나눈 값입니다.",
+  "web.dev의 예에서는 뷰포트 절반을 차지한 요소가 뷰포트 높이의 25%만큼 내려갑니다. 0.75 곱하기 0.25로 0.1875이고, 이동 한 번만으로 좋음 기준을 넘습니다.",
+  "이름에 누적이 들어 있어서 이동을 다 더하는 줄 알기 쉽습니다. 실제로는 앞 이동과 1초 미만 간격으로 이어지는 이동을 한 세션 윈도우로 묶고, 윈도우는 최대 5초입니다. CLS는 합이 가장 큰 윈도우의 값이고, 윈도우끼리는 더하지 않습니다."
+ ],
+ "s83": [
+  "상품목록의 첫 화면입니다. 단계를 넘기며 구매 버튼이 어떻게 움직이는지 봅니다. 시점은 0막의 시뮬레이터와 같은 로드 모델에서 읽고, 점수를 매기는 비율은 이 페이지를 위해 정한 가정입니다. 지금은 첫 픽셀이 나온 때입니다.",
+  "2108ms에 폰트가 바뀌며 글자 상자가 움직입니다. 2막에서 본 swap의 글자 교체이고, 점수는 0.03입니다.",
+  "2300ms에 배너가 자리 없이 끼어들어 아래를 밉니다. 이 모델에서 배너는 서드파티 태그가 돈 뒤 광고 서버를 거쳐 옵니다. 0.12로 가장 큽니다.",
+  "2562ms에 목록 이미지가 도착해 크기가 드러나며 또 밉니다. 0.06입니다. 구매 버튼은 세 번 밀렸습니다. 세 이동의 간격이 모두 1초 미만이라 한 윈도우로 묶여 0.21이 됩니다.",
+  "이미지와 배너의 자리를 예약하면 도착 시점은 바뀌지 않고, 배너와 이미지의 이동이 빠져 0.03이 남습니다. 남은 0.03은 폰트 교체의 몫인데, 브라우저가 늘 만드는 값으로 읽으면 안 됩니다. 폰트가 첫 페인트에 맞춰 도착하면 이 이동은 없습니다. 이 모델은 단순화해서 글자 상자가 먼저 그려졌다고 둡니다. 이 장의 두 단추는 이 데모 안에서만 쓰이고 다른 장의 시뮬레이터와 이어지지 않습니다."
+ ],
+ "s84": [
+  "크기를 모르는 이미지의 처음 크기는 0×0입니다. 파일이 와서 크기가 드러나면 아래 내용이 밀립니다. 반응형으로 바꾸면서 width와 height를 지운 페이지가 이 경우입니다. 3막의 코드에 두 속성을 남겨 둔 이유가 여기 있습니다.",
+  "두 속성은 픽셀을 고정하지 않습니다. 폭은 CSS가 정하고, 브라우저는 두 값으로 기본 비율을 만들어 높이를 계산합니다. 파일이 오면 파일의 실제 비율을 씁니다. 이미지가 아닌 칸은 CSS의 aspect-ratio로 잡습니다."
+ ],
+ "s85": [
+  "배너, 추천 상품, 쿠키 알림처럼 늦게 오는 내용도 자리를 미리 잡습니다. 내용이 오기 전에 자리를 차지하는 뼈대 화면을 스켈레톤이라고 부릅니다.",
+  "크기가 달라지는 내용은 min-height로 잡고, 큰 내용이 올 때는 어느 정도의 이동을 받아들입니다.",
+  "내용이 안 올 수도 있다면 자리를 접지 말고 자리 표시자를 둡니다. 자리를 없애는 것도 이동입니다.",
+  "자리를 잡을 수 없다면 아래쪽에 넣습니다. 위쪽에 끼울수록 이동은 대개 큽니다. 내용이 없을 때 그 자리가 어떤 모습인지는 시안에서 정해져야 마크업과 코드가 따를 수 있습니다."
+ ],
+ "s86": [
+  "우리 코드는 많이 가벼워졌습니다. 그런데 Main 트랙을 다시 보면 저장소를 아무리 뒤져도 나오지 않는 파일의 막대가 남아 있습니다. 개발자가 찾아보니 광고 태그, 분석 태그, 지난달 캠페인이 넣은 추적 코드입니다. 이렇게 다른 회사가 만들어 우리 페이지에서 도는 코드를 서드파티라고 부릅니다.",
+  "팀이 쓴 줄은 하나도 없고 지울 권한도 없습니다. 제목의 가장 느리다는 말은 잰 순위가 아닙니다. 모델에서도 서드파티 실행은 앱 JS보다 짧습니다. 우리 코드를 줄인 뒤에도 남고, 우리 손으로 줄일 수 없는 막대라는 뜻입니다."
+ ],
+ "s87": [
+  "서드파티 코드의 비용은 우리 JS와 같은데, 대개 우리가 직접 고칠 수 없는 곳에 있습니다. 쓰는 자원을 넷으로 나눠 봅니다.",
+  "연결입니다. 다른 출처라서 1막의 DNS, TCP, TLS를 새로 합니다.",
+  "파서입니다. 동기로 넣으면 그 뒤 문서의 파싱이 늦어지고, 서버가 답하지 않으면 시간 초과까지 렌더링이 막힐 수 있습니다.",
+  "메인 스레드입니다. 평가와 실행이 클릭과 같은 줄에 섭니다.",
+  "레이아웃입니다. 주변이 그려진 뒤에 끼워 넣은 요소가 내용을 밉니다. 앞에서 본 배너가 이것입니다."
+ ],
+ "s88": [
+  "이런 코드가 들어오는 길은 대개 태그 관리자입니다. 태그 관리자는 마케팅과 분석용 태그를 페이지 코드와 따로 넣고 관리하는 도구입니다. web.dev는 이 태그를 마케팅 조직이 소유하는 경우가 많다고 적습니다.",
+  "태그 관리자 자체도 대역폭과 메인 스레드를 쓰고, 담긴 태그가 다른 태그를 부릅니다. 옛 광고 스니펫에는 document.write로 스크립트를 넣는 줄이 남아 있기도 합니다. 여기에 2막의 async만 붙이면 광고가 사라질 수 있습니다. async와 defer 스크립트 안의 document.write는 무시되기 때문입니다.",
+  "서드파티 대부분에는 비동기 방식이 있으니 제공 업체의 비동기 스니펫을 먼저 찾습니다."
+ ],
+ "s89": [
+  "Hero와 같은 상품목록 모델입니다. 서드파티를 이미지와 폰트 뒤로 미루는 것과, 이미지와 배너의 자리 예약을 켜고 끕니다. 지금은 둘 다 꺼진 기본 로드이고 배너는 2300ms에 옵니다.",
+  "지연을 켜면 첫 픽셀, LCP, 첫 입력 처리가 240ms씩 당겨집니다. 서드파티 실행 240ms가 앞에서 빠진 만큼입니다. 대신 배너는 2300ms에서 4013ms로 늦습니다. 사라진 일이 아니라 옮겨 간 일입니다.",
+  "지연을 끄고 자리 예약만 켭니다. 시점은 하나도 움직이지 않고 CLS만 0.21에서 0.03으로 내려갑니다. 두 개선이 고치는 증상이 다릅니다. 조합에 따라 효과가 뒤집히기도 합니다. 다른 개선을 다 켠 상태에서 서드파티 지연만 끄면 첫 픽셀은 961ms에서 1312ms로 늦어지지만, LCP는 1381ms에서 1372ms로 오히려 조금 빨라집니다. 모델에서 페인트가 태스크 사이에서만 일어나기 때문입니다.",
+  "둘 다 켜면 시점도 당겨지고 CLS도 0.03입니다. 짚을 것이 하나 있습니다. 이 화면의 CLS는 세 이동을 단순히 더한 값이라서, 지연만 켠 둘째 비트에서도 0.21이었습니다. 앞에서 본 세션 윈도우로 계산하면 같은 조건이 0.12입니다. 값이 다른 이유는 다음 장에서 봅니다."
+ ],
+ "s90": [
+  "기본 로드에서는 세 이동이 1초 안쪽으로 이어져 한 윈도우에 들어갑니다. 그래서 단순 합과 세션 계산이 같은 0.21입니다. 서드파티 지연만 켜면 배너가 4013ms에 와서 앞의 두 이동과 1초 넘게 떨어지고, 윈도우가 둘로 갈라집니다.",
+  "가장 큰 윈도우는 배너 하나의 0.12이고, 세션 계산은 0.12로 내려갑니다. 그런데 사용자가 본 이동은 세 번 그대로입니다. 내려간 것은 지표입니다. 이동을 벌려 놓아 내린 값은 고친 값으로 치기 어렵습니다."
+ ],
+ "s91": [
+  "채팅 위젯이나 영상 플레이어는 대부분의 방문에서 눌리지 않을지도 모릅니다.",
+  "파사드는 겉모양만 닮은 정적 요소입니다. 로드 때는 파사드만 놓고, 마우스가 올라오면 연결을 미리 시작하고, 클릭하면 진짜로 바꿉니다.",
+  "대가는 진짜로 바꾸기 전까지 그 기능을 쓸 수 없다는 것입니다. 2020년 Chrome 문서의 예로는 채팅 버튼의 새 메시지 표시가 늦게 나옵니다."
+ ],
+ "s92": [
+  "늦추는 방법을 알아도 어느 태그를 얼마나 늦출지는 정해지지 않습니다. 잃을 수 있는 것이 코드에서 보이지 않기 때문입니다.",
+  "분석과 측정 태그를 늦추면 앞선 시점이 당겨질 수 있지만, 일찍 떠난 사용자의 데이터가 빠질 수 있습니다. 2019년 web.dev 글은 데이터를 놓치지 않으려고 분석 스크립트를 보통 일찍 넣는다고 적습니다.",
+  "광고를 늦추면 본문이 먼저 오지만, 광고가 늦게 뜨고 그사이 나가 버린 사용자가 생길 수 있습니다.",
+  "동의 전까지 태그를 보류하면 그동안은 비용이 없지만, 거절한 사용자는 쿠키에 기대는 측정에 잡히지 않고, 동의를 누르는 순간 태그가 한꺼번에 들어와 INP를 키울 수 있습니다. 빠진 데이터의 영향은 기획이 알고, 당겨진 시점은 개발이 잽니다. 그래서 이 표는 함께 채웁니다."
+ ],
+ "s93": [
+  "이동이 0초에 0.05, 3초에 0.1, 3.5초에 0.1, 9초에 0.15 생겼습니다. CLS는 얼마일까요. 세션 윈도우 규칙으로 직접 더해 보십시오. 1초 미만 간격이면 같은 윈도우입니다.",
+  "정답은 B, 0.2입니다. 간격이 1초 이상이면 윈도우가 나뉩니다. 윈도우별 합은 0.05, 0.2, 0.15이고 가장 큰 값을 씁니다. 전부 더한 0.4나 가장 큰 이동 하나인 0.15를 고르셨다면, 이름의 누적이라는 말과 이동 하나의 점수를 CLS로 읽은 것입니다."
+ ],
+ "s94": [
+  "디자이너에게는 늦게 오는 배너, 추천 상품, 쿠키 알림의 자리가 내용이 오기 전에 어떤 모습인지 묻습니다. 내용이 오지 않으면 그 자리를 어떻게 둘지도 묻습니다.",
+  "퍼블리셔에게는 모든 img에 width와 height가 남아 있는지, 광고 슬롯의 높이가 가장 자주 오는 크기로 잡혀 있는지를 묻습니다.",
+  "개발자에게는 이 태그를 늦추면 무엇이 언제로 옮겨 가는지, 빠질 수 있는 데이터를 기획과 함께 확인했는지를 묻습니다. 이 막의 결정은 한 직군 안에서 끝나지 않습니다. 시안이 자리를 그리고, 마크업이 그 자리를 잡고, 코드가 늦출 것을 함께 정합니다. 자리를 그리지 않은 시안을 탓하자는 것이 아닙니다. 늦게 오는 내용이 있다는 사실을 시안을 그리는 때부터 서로 알리자는 것입니다."
+ ],
+ "s95": [
+  "그리기 단계에 자리 예약과 서드파티 칸이 채워졌습니다. 화면이 밀린다는 증상이 이 칸에 있습니다. 광고 크기가 정해지지 않을 때 자리를 잡는 방법과, iframe이나 worker로 서드파티를 격리할 때 남는 한계는 가이드 15장에 있습니다. 다음 장에서 질문을 받고 마지막 막으로 갑니다. 고칠 목록을 회의에 올리면 무슨 말이 나올까요."
+ ],
  "q2": [],
- "qa": [],
+ "s96": [
+  "고칠 목록을 회의에 올리자 이런 말이 나왔습니다. JSP라서 느린 것 아닐까요, 이참에 Vue나 React로 바꾸면요. 프레임워크를 바꾸면 달라지는 것은 화면을 어디서 만드느냐이고, 그에 따라 요청의 순서가 달라집니다.",
+  "지금 상품목록은 서버가 상품까지 넣은 HTML을 보냅니다. 문서가 오면 프리로드 스캐너가 곧바로 img를 찾습니다.",
+  "CSR은 브라우저에서 JS로 화면을 만들고 데이터도 브라우저가 가져오는 방식입니다. 첫 문서가 빈 뼈대라면 JS를 받아 실행해야 API 요청이 나가고, 응답이 DOM이 된 뒤에야 이미지 요청이 나갑니다. 화살표마다 앞 단계가 끝나야 뒤가 시작합니다. 그래도 CSR이 늘 느린 것은 아닙니다. web.dev는 JS 예산을 빠듯하게 잡고 왕복을 줄이면 서버 렌더링의 성능에 가까워질 수 있다고 적습니다."
+ ],
+ "s97": [
+  "그러면 서버에서 그리면 되지 않을까요. SSR은 서버가 HTML을 만들어 보내는 방식이고, Vue와 React도 같은 컴포넌트로 할 수 있습니다. 여기까지는 JSP가 하던 일과 같아 보입니다.",
+  "달라지는 시점은 HTML이 도착한 뒤입니다. 서버가 보낸 화면은 아직 정적이고, 브라우저가 같은 앱을 다시 실행해 이벤트 리스너를 달아야 버튼이 동작합니다. 이 일을 하이드레이션이라고 합니다. 끝나기 전의 화면은 보여도 입력에 반응하지 못할 수 있습니다. web.dev는 SSR로 FCP가 나아져도 INP는 나빠질 수 있다고 적습니다.",
+  "어느 방식을 고르든 브라우저가 받는 것은 HTML, CSS, JS, 이미지입니다. 오늘 본 내용은 대부분 그대로 적용되고, 같은 점과 다른 점은 부록 표에 있습니다. 상품목록의 동기 스크립트와 lazy가 붙은 LCP 이미지는 프레임워크가 없어서 생긴 문제가 아니었습니다."
+ ],
+ "s98": [
+  "처음의 물음으로 돌아갑니다. 서버 로그에는 200ms가 찍혔고 동료 자리에서는 약 3초가 걸렸습니다. Hero 시뮬레이터의 기본 로드를 구간으로 나누면 이렇습니다. 흰 화면이 2108ms까지 이어지고, 화면 초기화가 끝나는 2328ms까지 클릭이 밀리고, 2300ms에 배너가 목록을 밀고, 이미지는 3049ms에야 그려집니다.",
+  "3049ms 가운데 서버 처리는 200ms입니다. 남은 2849ms가 로그 밖에 있었습니다. 네 증상은 서로 다른 구간에 있었고, 고칠 곳도 네 갈래로 나뉩니다. 모두 모델값입니다."
+ ],
+ "s99": [
+  "같은 페이지를 증상별로 고쳐 다시 엽니다. 개선은 오늘 막마다 본 것들이고, 증상 하나씩 묶어 차례로 켭니다. 0막의 Hero 시뮬레이터는 고치기 전 그대로 남겨 두었습니다. 지금은 고치기 전입니다. 첫 픽셀 2108ms, LCP 3049ms, 첫 입력 처리 2328ms, CLS 0.21입니다.",
+  "흰 화면을 위해 head를 먼저 보내는 flush, Critical CSS, font-display의 swap, 앱 JS defer를 켭니다. 첫 픽셀이 1372ms로 당겨지고, LCP와 첫 입력도 함께 앞당겨집니다.",
+  "이미지를 위해 preconnect, LCP 이미지의 lazy 제거와 우선순위, 표시 크기에 맞춘 이미지, 새 포맷을 켭니다. LCP가 2453ms에서 1432ms로 당겨지고 다른 값은 그대로입니다.",
+  "밀림을 위해 자리 예약을 켭니다. CLS만 0.03으로 내려갑니다. 자리는 서드파티를 늦추기 전에 잡습니다. 순서가 바뀌면 방금 본 것처럼 이동을 벌려 놓기만 한 값이 나오기 때문입니다.",
+  "클릭을 위해 앱 JS 코드 분할과 서드파티 지연을 켭니다. 첫 픽셀 961ms, LCP 1381ms, 첫 입력 처리 1301ms, CLS 0.03입니다. 클릭을 위해 켠 두 개선이 첫 픽셀까지 1372ms에서 961ms로 당겼습니다. 모두 모델값입니다."
+ ],
+ "s100": [
+  "방금 켠 순서에서 이미지와 자리 예약은 자기 증상의 값만 움직였고, 나머지 두 묶음은 다른 값도 움직였습니다.",
+  "그래서 효과는 더해지지 않습니다. 개선 열두 개를 하나씩만 켰을 때 줄어드는 LCP를 합치면 3160ms인데, 전부 켜서 줄어든 LCP는 1668ms입니다. 같은 구간을 겹쳐 줄이고, 한 구간이 줄면 다른 구간이 LCP를 정하기 때문입니다.",
+  "화면이 보인 뒤 눌리지 않는 시간은 220ms에서 760ms로 늘었습니다. 첫 픽셀이 첫 입력보다 더 많이 당겨졌기 때문이고, 전부 켠 뒤의 340ms도 고치기 전보다 깁니다.",
+  "첫 입력 1301ms는 화면 초기화가 끝나는 시점이라 그 뒤의 일을 보지 못합니다. 서드파티 태그의 실행 240ms는 1800~2040ms로 옮겨 간 Long Task이고, 이때 들어온 클릭은 태그가 끝나기를 기다립니다."
+ ],
+ "s101": [
+  "열두 개를 어떤 순서로 넣을지는 모델이 정해 주지 않습니다. 한 번에 다 배포하면 어느 개선이 효과를 냈는지 가릴 수 없습니다.",
+  "증상부터 고릅니다. 실사용 데이터에서 나쁜 지표와 기기를 확인합니다.",
+  "속성 몇 개로 끝나는 것을 먼저 넣습니다. LCP 이미지의 lazy 제거, 이미지의 width와 height, swap, 앱 JS defer가 여기에 듭니다. defer를 넣을 때는 스크립트의 실행 순서와 첫 입력을 함께 확인합니다.",
+  "다른 사람과 정할 것은 일찍 논의를 시작하고 나중에 넣습니다. 어느 단계든 하나씩 넣고 같은 조건으로 다시 잽니다."
+ ],
+ "s102": [
+  "고친 뒤의 숫자도 모델값입니다.",
+  "가정한 네트워크와 CPU에서 로드 한 번을 계산한 값이라, 75퍼센타일로 판정하는 Core Web Vitals의 어느 칸에도 들어가지 않습니다.",
+  "첫 입력 처리 시점도 INP가 아닙니다. INP는 방문 전체의 상호작용을 봅니다.",
+  "실제 효과는 배포한 뒤 실사용 데이터로 확인합니다. PageSpeed Insights의 필드 값은 지난 28일 동안의 집계라서 배포한 날 곧바로 달라지지 않습니다."
+ ],
+ "s103": [
+  "배포를 앞두고 개발자는 처음의 피드백에 답글을 씁니다. 처음에 쓰려던 말은 서버는 빠른데요였습니다. 로그를 다시 열면 이 줄은 고친 뒤에도 200ms 그대로입니다. 열두 개 가운데 서버 처리 시간을 줄이는 개선은 없습니다. 지도는 이제 모든 칸이 찼습니다.",
+  "답글에는 로그 대신 네 장면을 적었습니다. 흰 화면과 늦은 이미지, 안 눌리던 버튼, 밀리던 목록을 무엇으로 고쳤는지 쓰고, 실사용 값은 배포 뒤에 다시 보겠다고 덧붙였습니다. 같은 피드백이 여러분의 화면에 달린다면, 200ms 뒤의 몇 초가 어느 장면에 들어 있는지부터 나눠 보시면 됩니다."
+ ],
  "check1": [
-  "자리표 check1번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+  "마지막 3분은 자기 점검입니다. 화면의 개념마다 세 단계 가운데 어디에 해당하는지 스스로 골라 보십시오. 남에게 설명할 수 있다, 들어 봤다, 처음 듣는다입니다. 아래는 오늘 다 채운 지도입니다. 남에게 설명할 수 있다는 그 개념으로 내 화면의 문제를 동료에게 설명할 수 있다는 뜻입니다. 들어 봤다는 이름은 알지만 그 개념으로 판단해 본 적은 없다는 뜻입니다.",
+  "첫 장은 받기와 해석입니다. 랩 데이터와 필드 데이터, TTFB, 왕복과 슬로 스타트, 재검증과 파일명 해시, 프리로드 스캐너, 렌더 블로킹, 크리티컬 렌더링 패스, font-display, async와 defer, 슬롯 폭 곱하기 DPR, 이미지 포맷과 picture입니다. 직군마다 결과가 다르게 나오는 것이 자연스럽습니다. 디자이너에게 async와 defer가 처음 듣는 개념이어도 이상하지 않습니다. 다만 슬롯 폭과 DPR처럼 내 결정과 바로 이어지는 개념은 짚어 두시면 좋습니다.",
+  "개념마다 가이드의 장이 붙어 있습니다. 덱 주소 끝에 #check1을 붙이면 강의 뒤에도 이 장을 바로 열 수 있습니다. 처음 듣는다를 고른 개념이 오늘 찾은 공백이고, 그 장부터 열어 보시면 됩니다."
  ],
  "check2": [
-  "자리표 check2번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+  "둘째 장은 이미지의 순서부터 마지막 막까지입니다. LCP의 네 구간, 발견과 우선순위, 렌더링 파이프라인, 메인 스레드와 Long Task, INP의 세 구간, 강제 동기 레이아웃, 코드 분할과 양보, 디바운스와 스로틀, CLS와 자리 예약, 서드파티의 비용, CSR과 하이드레이션입니다. 5막의 개념은 코드 쪽에 많았지만, 무엇이 먼저 눌려야 하는지는 디자이너가 답하는 질문이었습니다. CLS와 자리 예약은 세 직군이 모두 자기 일로 들어 본 개념이면 좋겠습니다.",
+  "들어 봤다를 고른 개념은 옆 사람에게 설명해 보면 막히는 자리가 드러납니다. 그 자리가 가이드의 어느 장에 있는지 찾는 데서 다음 공부를 시작하시면 됩니다. 오늘 강의의 목적은 모두 외우는 것이 아니라, 일하면서 어떤 개념으로 생각할지와 내 공백이 어디인지를 아는 것이었습니다. 강의 뒤에 이 두 장의 링크로 가이드를 열면, 장마다 끝에 내 페이지에서 확인하는 순서와 체크포인트 문제가 있습니다. 공백을 찾은 개념에서 그 확인 순서를 내 페이지에 한 번 따라 해 보시면 됩니다. 이것으로 본편을 마치고 질문을 받겠습니다."
  ],
+ "qa": [],
  "a01": [
-  "자리표 a01번 장입니다. 슬라이드 수에 기대는 엔진 계약 테스트가 돌도록 세워 둔 임시 장이고, 여섯째 작업이나 일곱째 작업이 대장을 따라 실제 슬라이드와 대본으로 바꿉니다. 이 문단은 장 길이 하한인 스물다섯 초를 넘기려고 넣었습니다. 강의 내용이 아니므로 발표에 쓰지 않고, 어떤 사실도 주장하지 않습니다. 실제 장이 들어오면 이 문단은 남김없이 사라져야 합니다."
+  "부록은 질문이 나올 때만 펼칩니다. 프레임워크를 바꿔도 남는 것, 증상별 DevTools 점검 카드, 지표 사전, 브라우저의 한계, 무대에 올리지 않은 데모, 남은 퀴즈가 있습니다. A 키를 누르면 언제든 이 목차로 옵니다. 본편에서 다룬 내용의 근거와 확인 방법을 더 보고 싶을 때 엽니다. 부록의 숫자와 문장도 본편처럼 가이드 본문에서 옮겼습니다."
+ ],
+ "a02": [
+  "프레임워크를 바꿔도 결과물은 브라우저가 받는 HTML, CSS, JS, 이미지입니다. 그래서 앞 막의 내용은 대부분 그대로 적용됩니다. 오른쪽 열에는 근거가 있는 차이만 적었습니다. 마지막 줄처럼 적을 근거가 없다는 칸이 곧 차이가 없다는 뜻은 아닙니다.",
+  "달라지는 곳이 하나 더 있다면 측정입니다. SPA의 화면 전환은 문서를 새로 받지 않아서, 초기의 Core Web Vitals는 이 전환을 새 페이지로 치지 않았습니다. 이런 전환을 소프트 내비게이션이라고 부르고, 2026년 11월 현재 CrUX에는 실험 지표로 나옵니다. Chromium 밖의 엔진은 전체 페이지 로드만 잽니다. SPA는 한 페이지에 오래 머무는 구조라서 시간이 지날수록 쌓이는 지표에는 더 불리할 수 있습니다."
+ ],
+ "a03": [
+  "어느 증상이든 순서는 같습니다. 실사용 데이터를 확인하고, CPU와 Network 스로틀로 조건을 고정하고, 패널을 본 뒤, 고치고 같은 조건에서 다시 잽니다. 흰 화면이라면 Network의 문서 요청 Timing에서 어느 구간이 긴지 비교합니다. Render-blocking 열로 차단 요청을 찾고, FCP 표시선이 그 요청이 끝난 뒤에 오는지 봅니다.",
+  "이미지가 늦다면 Insights의 LCP breakdown에서 Resource load delay와 Element render delay 가운데 큰 쪽을 봅니다. 앞쪽은 발견과 출발, 뒤쪽은 받은 뒤의 지연입니다. Elements에서 img의 Rendered size 폭에 DPR을 곱한 값이 Intrinsic size 폭보다 훨씬 작으면 과대 이미지입니다."
+ ],
+ "a04": [
+  "클릭이 안 먹는다면 CPU 스로틀을 건 상태로 기록하면서 느린 클릭을 직접 재현합니다. 클릭이 없으면 표시도 없습니다. Interactions 트랙에서 200ms를 넘은 상호작용의 세 구간을 보고, 입력 지연이 길면 그 앞의 Long Task를, 처리 시간이 길면 핸들러의 호출 스택을 봅니다.",
+  "화면이 밀린다면 Rendering 탭의 Layout shift regions로 어디가 밀리는지 눈으로 찾습니다. 로드 뒤에도 스크롤하며 봅니다. Insights의 Layout shift culprits에 크기 없는 이미지가 나오면 width와 height를 넣습니다. 추정 목록이라 비어 있어도 원인은 있을 수 있고, 랩 값만 낮다면 로드 뒤의 이동을 의심합니다."
+ ],
+ "a05": [
+  "Core Web Vitals는 LCP, INP, CLS 셋이고, 판정은 필드 데이터의 75퍼센타일을 모바일과 데스크톱으로 나눠서 합니다. TTFB, FCP, TBT는 Core Web Vitals가 아니고 원인을 찾는 데 쓰는 값입니다.",
+  "TBT는 FCP 뒤의 Long Task마다 50ms를 넘긴 부분을 더한 값입니다. 입력이 없는 랩에서는 INP를 잴 수 없어서 대리 지표로 씁니다. 기준은 평균적인 모바일 기기에서 200ms 미만입니다. INP의 값은 방문 동안 가장 긴 상호작용이고, 상호작용 50회마다 가장 긴 것 하나를 뺍니다. 나쁨의 경계는 LCP 4초, INP 500ms, CLS 0.25를 넘는 값입니다."
+ ],
+ "a06": [
+  "web.dev의 2018년 글은 전송 형식과 상관없이 디코딩된 픽셀 하나가 4바이트를 차지한다고 적습니다. 이 기준으로 계산하면 메모리를 정하는 것은 파일 크기가 아니라 픽셀 수입니다. 잘 압축한 JPEG도 크기가 3000×2000이면 약 24MB입니다.",
+  "이 표는 계산값이고, 브라우저가 디코딩 결과를 얼마나 오래 유지하는지는 반영되어 있지 않습니다. 큰 이미지와 메모리가 적은 기기에서 이 용량이 제약이 될 수 있습니다."
+ ],
+ "a07": [
+  "상품이 수백 개인 목록에서 사용자가 처음 보는 것은 몇 줄뿐인데, 브라우저는 보이지 않는 줄까지 스타일과 레이아웃을 계산합니다.",
+  "content-visibility: auto는 화면 밖 요소의 렌더링을 뒤로 미룹니다. 건너뛰는 동안 요소가 내용만큼의 높이를 갖지 않아 스크롤바가 흔들릴 수 있어서, contain-intrinsic-size로 자리 크기를 줍니다.",
+  "숨은 탭에서는 타이머가 늦게 돕니다. Chrome은 초당 1회 검사하고, 5분 넘게 숨어 있는 등 조건이 맞으면 분당 1회로 줄입니다. 그래서 1초마다 1을 빼는 카운트다운은 탭을 비운 사이 어긋날 수 있습니다. 틱을 세지 말고 남은 시간을 시각의 차이로 다시 계산합니다."
+ ],
+ "a08": [
+  "무대에 올리지 않은 데모 셋은 가이드에서 열 수 있습니다. 증상 분기기, 읽기와 쓰기의 순서를 바꿔 보는 스래싱 측정, 스크립트 방식을 비교하는 타임라인입니다. 강의 뒤에 이 링크로 가이드를 열면 같은 데모를 직접 조작할 수 있습니다. 스래싱 측정은 이 브라우저에서 실제로 행을 바꾸므로 단추를 눌러야만 돌고, 한 번에 1초까지입니다."
+ ],
+ "a09": [
+  "0막부터 2막까지의 남은 퀴즈 아홉 개입니다. 한 비트에 한 문제씩 나옵니다. 증상 고르기, 랩과 필드, TTFB, 연결, 파서, CSS의 차단, 렌더 트리, Critical CSS, 폰트 교체를 다룹니다.",
+  "보기를 누르면 정답과 해설이 바로 나옵니다. 청중에게 먼저 손을 들게 한 뒤 누르면 됩니다. 해설이 길면 해설 상자 안에서 굴립니다. 문제는 가이드의 체크포인트를 그대로 옮겼으므로, 강의 뒤에는 가이드의 해당 장에서 같은 문제를 다시 풀 수 있습니다.",
+  "발표자용 정답은 차례로 C, B, B, B, C, D, A, B, C입니다. 해설은 보기를 누르면 나오므로, 청중의 답을 먼저 듣고 누릅니다."
+ ],
+ "a10": [
+  "4막부터 6막까지의 남은 퀴즈 다섯 개입니다. will-change를 많이 걸면 어떻게 되는지, 느린 클릭에서 먼저 볼 곳, 디코딩 뒤의 메모리, Coverage의 미사용 바이트, 서드파티 지연의 효과를 다룹니다.",
+  "보기를 누르면 정답과 해설이 바로 나옵니다. 모두 코드를 읽지 않고 풀 수 있도록 고른 문제입니다. 코드나 API 지식이 필요한 나머지 문제는 가이드에만 남겼습니다. 가이드의 9장, 11장, 13장, 15장에서 같은 문제와 앞뒤 설명을 함께 볼 수 있습니다.",
+  "발표자용 정답은 차례로 B, C, B, A, D입니다. 해설은 보기를 누르면 나오므로, 청중의 답을 먼저 듣고 누릅니다."
+ ],
+ "a11": [
+  "3막과 7막의 남은 퀴즈 여덟 개입니다. srcset이 고르는 후보, sizes를 뺐을 때, Accept와 Vary, picture의 대체 이미지, CSR의 요청 순서, 하이드레이션, 효과가 더해지지 않는 이유, 모델값을 보고서에 적는 법을 다룹니다.",
+  "보기를 누르면 정답과 해설이 바로 나옵니다. 마지막 두 문제는 모델값을 실사용 값처럼 읽지 않는 연습입니다. 시뮬레이터의 숫자를 보고서에 옮길 때 어떤 말을 붙여야 하는지 함께 이야기해 보기에 좋습니다.",
+  "발표자용 정답은 차례로 C, A, B, D, C, A, B, D입니다. 해설은 보기를 누르면 나오므로, 청중의 답을 먼저 듣고 누릅니다."
  ]
 }
 </script>
@@ -3549,9 +4578,23 @@ function wireQuiz(slideId){
   };
 }
 
+/* 부록의 퀴즈 은행. wireQuizBank 가 한 비트에 한 문제를 세우고, 이 함수는 보기를 누르면 막의 퀴즈처럼
+   고른 보기와 정답, 해설을 보인다. 은행의 문제는 비트로 정답을 열지 않는다. 질문이 나올 때 펼치는 장이라
+   발표자가 청중의 답을 듣고 누른다. */
+function wireBankReveal(slideId){
+  $$('#' + slideId + ' .quiz').forEach(q => {
+    const good = $(`.opt[data-opt="${q.dataset.answer}"]`, q), explain = $('.explain', q);
+    $$('.opt', q).forEach(btn => btn.addEventListener('click', () => {
+      if(btn !== good) btn.classList.add('wrong');
+      good.classList.add('correct'); explain.classList.add('show');
+    }));
+  });
+}
+
 function registerAssets(){
-  /* 지도는 비트를 세기 전에 그린다. 0막의 지도는 길과 증상 줄이 비트다. */
-  $$('.map').forEach(el => renderMap(el, Number(el.id.slice(3))));
+  /* 지도는 비트를 세기 전에 그린다. 0막의 지도는 길과 증상 줄이 비트다.
+     자기 점검의 작은 지도(.map.mini)는 id 대신 data-acts 로 채울 막 수를 받는다. */
+  $$('.map').forEach(el => renderMap(el, Number(el.dataset.acts || el.id.slice(3))));
   /* 1부 데모. 자리는 대장의 자산 칸이 정했다. */
   registerBeats('s02', wireLoad('heroSim', {
     frozen: 'base', beats: [{ at: 'ttfb' }, { at: 'fcp' }, { at: 'firstInput' }, { at: 'lcp' }],
@@ -3560,14 +4603,16 @@ function registerAssets(){
   registerBeats('s22', wireScan('scanDemo'));
   registerBeats('s30', wireBlock('blockDemo'));
   registerBeats('s40', wireSrcset('srcsetDemo'));
-  ['s16', 's33', 's49'].forEach(id => registerBeats(id, wireQuiz(id)));
-  /* 2부 데모. 대장의 장(s56 · s66 · s83 · s89 · s99)에 있지만 그 장은 아직 자리표다. 7번 작업이 쓴다. */
+  /* 막의 퀴즈. 대장 「퀴즈 선정」의 여섯 장이다. */
+  ['s16', 's33', 's49', 's61', 's78', 's93'].forEach(id => registerBeats(id, wireQuiz(id)));
+  /* 2부 데모. 자리는 대장의 자산 칸이 정했다. */
   registerBeats('s56', wirePipe('pipeDemo'));
   registerBeats('s66', wireBusy('busyDemo'));
   registerBeats('s83', wireShift('shiftDemo'));
   registerBeats('s89', wireThird('thirdDemo'));
   registerBeats('s99', wireRecap('recapSim'));
-  registerBeats('a01', wireQuizBank('a01'));
+  /* 부록의 남은 퀴즈 셋 */
+  ['a09', 'a10', 'a11'].forEach(id => { registerBeats(id, wireQuizBank(id)); wireBankReveal(id); });
 }
 
 function wireDemos(){

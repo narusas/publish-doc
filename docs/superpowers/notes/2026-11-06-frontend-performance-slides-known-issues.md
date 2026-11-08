@@ -39,31 +39,31 @@
 - 카운트다운은 들어올 때마다 `data-countdown` 값에서 다시 시작한다. 쉬는 시간 중에 `←`로 나갔다 돌아오면 10:00으로 돌아간다.
 - `openFromHash()`는 처음 열 때만 읽는다. `hashchange`는 듣지 않으므로 열린 덱에서 주소만 바꾸면 움직이지 않는다.
 
-## 3. 임시로 넣은 것: Task 6, 7이 바꿀 자리
+## 3. 임시로 넣은 것: 모두 걷어 냄 (Task 7)
 
-엔진 계약 테스트(`deck` 픽스처)가 요구해서 넣었다. 강의 내용이 아니다. 실제 장이 같은 성질을 갖게 되면 지운다.
+뼈대는 엔진 계약 테스트(`deck` 픽스처)가 요구하는 성질을 세우려고 자리표 장과 대본을 넣었다.
+Task 6이 1부 자리표(`s01`~`s36`)를, Task 7이 나머지를 실제 장으로 바꿨다. 지금 덱에 자리표는 없다.
+`test_no_placeholder_slides_remain`이 제목, 대본, `placeholder` 퀴즈, `#placeholderSelect`를 본다.
 
-| 임시 항목 | 요구하는 테스트 | 실제 장이 갖춰야 할 것 |
+| 임시 항목 | 요구하던 테스트 | 바뀐 것 |
 |---|---|---|
-| 자리표 장 `s56`, `s66`, `s83`, `s89`, `s99`와 대본 (Task 6이 `s31`~`s35`에서 옮김) | `test_frontend_slides_behavior`의 2부 데모 테스트 | 대장의 제목과 대본. 데모 마운트는 이미 제자리에 있다 |
-| `s52`의 `#placeholderSelect` (Task 4가 `s02`에서, Task 6이 `s03`에서 옮김) | `test_form_controls_keep_the_keys_they_use` | id가 있는 `<select>`가 든 장. 실제 데모에 없으면 지울 수 없다 |
-| `a01`의 퀴즈 둘과 `registerAssets`의 등록 | `test_appendix_quiz_bank_shows_exactly_one_question_per_beat` | 퀴즈가 둘 이상인 부록 장(설계 4절의 남겨 둔 퀴즈) |
+| 자리표 장 `s52`, `s56`, `s66`, `s83`, `s89`, `s99`와 대본 | `test_frontend_slides_behavior`의 2부 데모 테스트 | 대장의 제목, 대본, `data-act`를 단 실제 장. 데모 마운트는 그대로다 |
+| `s52`의 `#placeholderSelect` | `test_form_controls_keep_the_keys_they_use` | 지웠다. 강의 내용에 `<select>`가 없다. 테스트의 요구를 바꿨다: `NO_SELECT_DECKS`의 덱은 테스트가 본편 둘째 장에 `select#probeSelect`를 심고 같은 키 계약을 잰다. 재는 것은 내용이 아니라 엔진의 `onKey`다 |
+| `a01`의 퀴즈 둘과 `wireQuizBank('a01')` | `test_appendix_quiz_bank_shows_exactly_one_question_per_beat` | `a01`은 부록 목차다. 퀴즈 은행은 `a09`(9문제), `a10`(5문제), `a11`(8문제)이 맡는다 |
 | `check1`, `check2`, `a01`의 자리표 대본 | `check_slides`의 대본과 장 길이 규칙 | 실제 대본 |
-
-Task 6이 1부 실제 장(`s00`~`s51`)을 세우면서 자리표 `s01`~`s36`과 `s00`의 자리표 비트·문단을 지웠다.
-그 자리표가 세우던 성질(개요가 넘칠 장 수, 비트가 둘 이상인 장, 서랍을 넘치는 대본)은 1부 실제 장이 갖는다.
-2부 자리표는 쉬는 시간(`break`) 뒤, `q2` 앞에 대장 순서대로 둔다. `data-act`는 붙이지 않았다. 7번 작업이 내용과 함께 붙인다.
 
 `q1`, `break`, `q2`, `qa`의 대본은 `deck-script`에 빈 목록으로 둔다. 키를 지우면
 `test_the_deck_and_the_checker_agree_on_every_slide_time`이 `KeyError`로 실패한다. 이 빈 목록은 임시가 아니다.
+`q2`는 대장대로 6막(`s95`)과 7막(`s96`) 사이로 옮겼다. 뼈대는 `check1` 바로 앞에 두었었다.
 
 ## 4. 뒤 작업이 알아야 할 것
 
-- `check_slides`의 대본 합계는 Task 7까지 실패한다. 지금은 나머지 검사만 통과한다.
-- `check_dead_css`는 지금 실패한다. `DECK:STAGE:CSS`를 그대로 복사해서 템플릿 데모의 규칙(`.asm-*`, `.jcard`, `.slide#s04` 등)이 남아 있다. Task 7의 전체 검사 전에 정리해야 한다.
+- `check_slides`는 Task 7부터 통과한다(본편 110장, 대본 92:07).
+- `check_dead_css`는 Task 7부터 통과한다. `DECK:STAGE:CSS`에 남아 있던 템플릿 데모의 규칙(`.asm-*`, `.jcard`, `.dia*`, `.todo`, `.kv`, 전과 후의 `.before`·`.after`·`.chg`, Prism의 `pre[class*=language-]` 등)과 그 주석을 걷어 냈다.
 - Prism은 넣지 않았다(`prism-theme`, `prism-src`). 코드 판을 하이라이트할 장이 생기면 템플릿에서 가져오고 `wireDemos`에서 부른다. `wireDemos`는 지금 비어 있다.
-- `wireQuizzes`도 옮기지 않았다. 자리표 퀴즈에는 보기 단추가 없다. 실제 퀴즈를 넣을 때 함께 옮긴다.
-- `tools/test_check_slides.py`의 `DECK_FILES`, `SHIPPED`에는 이 덱을 넣지 않았다.
+- `wireQuizzes`는 옮기지 않았다. 막의 퀴즈는 `wireQuiz`(Task 6), 부록의 은행은 `wireBankReveal`(Task 7)이 보기 단추를 맡는다.
+- `tools/test_check_slides.py`의 `DECK_FILES`에는 Task 7이 이 덱을 넣었다. `SHIPPED`(검사기 전부를 통과해야 하는 덱)는 Task 8의 몫으로 남겼다. 지금도 검사기는 전부 통과한다.
+- `check_slides.check_banned_words`의 금지어 `지터`(방어적 프로그래밍 덱의 부록 용어)가 이 덱의 `컴포지터`를 잡았다. `(?<!컴포)지터`로 좁혔다. `검사 예외`의 `(?<!비)`와 같은 방식이다.
 
 ## 5. 1부 데모 (Task 4)
 
@@ -93,7 +93,7 @@ Task 6이 1부 실제 장(`s00`~`s51`)을 세우면서 자리표 `s01`~`s36`과 
 
 대장의 장(`s56`, `s66`, `s83`, `s89`, `s99`)이 뼈대에 없어서 비어 있던 자리표 장 `s31`~`s35`에 대장 순서대로 얹었다.
 Task 6이 1부 실제 장에 그 id를 쓰면서, 다섯 데모를 대장의 최종 id를 단 자리표 장으로 옮겼다. `registerAssets`와 테스트의 `DEMOS`도 함께 고쳤다.
-Task 7은 그 자리표 장의 제목과 대본만 쓰면 된다.
+Task 7이 그 장의 제목, 대본, `data-act`를 썼다.
 
 | 마운트 | 지금 장 | 대장의 장 | 컨트롤러 | 비트 |
 |---|---|---|---|---|
@@ -122,9 +122,23 @@ Task 7은 그 자리표 장의 제목과 대본만 쓰면 된다.
   Task 7은 `#map4`~`#map7`을 같은 방식으로 놓으면 된다.
 - 막의 퀴즈(`s16`, `s33`, `s49`)는 `wireQuiz`가 비트 둘로 묶는다. 비트 1이 정답과 해설이다. 보기를 누르면 가이드처럼 바로 정답을 보인다.
   퀴즈의 기본 모양(`.quiz` 일가)은 가이드에서 `ASSET:CSS`로 옮겼다.
-- 막 번호는 `data-act`다. `test_act_seconds_match_the_plan`이 막별 대본 초를 대장의 목표 ±60초와 대조한다. 지금은 0~3막만 본다.
+- 막 번호는 `data-act`다. `test_act_seconds_match_the_plan`이 막별 대본 초를 대장의 목표 ±60초와 대조한다. Task 7부터 0~7막을 본다.
 - 무대에서 숨긴 비용(5절)은 대본이 말한다. `s30`은 Critical CSS와 swap의 대가를, `s31`은 defer의 대가를, `s10`은
   "데운 연결의 4배는 출처가 없는 모델값"과 "RFC 6928은 실험 문서"를 말한다.
 - 한글 제목과 표가 음절 하나를 다음 줄로 넘기지 않게 `word-break:keep-all`을 준다. 데모 안은 가이드 배치를 지키려고 건드리지 않는다.
 - `test_deck_behavior.py`의 `non_overflowing_notes_slide`는 비트가 하나인 장만 고른다. 1부의 둘째 장(`s01`)은 대본이 서랍에 들어가는데
   비트가 둘이라, PageDown이 장 대신 비트를 넘기는 정상 동작이 "키를 먹었다"로 잡혔다. 잴 수 있는 장을 고르는 전제를 적은 것이고 계약은 그대로다.
+
+## 8. 2부 슬라이드, 자기 점검, 부록 (Task 7)
+
+- 4~7막 52장(`s52`~`s103`), `check1`, `check2`, 부록 11장(`a01`~`a11`)을 대장대로 세웠다. 제목, 순서, id, 비트 수는 대장과 같다.
+  막별 대본 초는 4막 605, 5막 819, 6막 707, 7막 589이고 본편 합계는 92:07이다.
+- 막의 퀴즈 셋(`s61` `q-pipeline`, `s78` `q-debounce`, `s93` `q-clswindow`)은 1부와 같이 `wireQuiz`로 비트 둘에 묶었다.
+- 부록의 퀴즈 은행(`a09`~`a11`)은 `wireQuizBank`로 한 비트에 한 문제를 세우고, `wireBankReveal`이 보기를 누르면 정답과 해설을 보인다.
+  은행은 비트로 정답을 열지 않는다. 발표자가 청중의 답을 듣고 누른다. 블록은 가이드와 글자까지 같다(`test_appendix_quizzes_are_the_guide_blocks_and_reveal_on_click`).
+- 자기 점검 두 장은 세 단계 줄(`.levels`), 개념 열한 개(`.concepts`, 두 열), 다 채운 작은 지도(`.map.mini`)를 24px로 한 장에 세운다.
+  작은 지도는 id 대신 `data-acts="6"`으로 채울 막 수를 받고, 증상 줄을 감춘다. `registerAssets`의 `renderMap` 호출이 `data-acts`를 먼저 본다.
+- 코드 조각은 4막 `s57`(CSS 전환), 6막 `s84`(img의 width·height와 CSS 한 줄)뿐이다. 5막과 7막에는 코드가 없다. 5막의 JS는 가이드 링크로 보낸다.
+- 6막의 CLS 두 값: `s83`의 자리 예약 데모는 세션 윈도우 계산을, `s89`의 서드파티 격납고(LoadView)는 세 이동의 단순 합을 보인다.
+  기본 로드는 세 이동이 한 윈도우라 둘 다 0.21이다. 서드파티 지연만 켜면 배너가 4013ms로 가서 윈도우가 갈라지고 세션 계산은 0.12, 단순 합은 0.21이다.
+  `s89` 대본의 마지막 비트가 차이를 짚고, `s90`이 그 이유와 "사용자가 본 이동은 세 번 그대로"를 말한다.

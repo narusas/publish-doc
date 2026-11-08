@@ -847,6 +847,11 @@ def test_the_position_bar_and_the_counter_read_the_same_coordinate_system(page, 
         == pytest.approx(100, abs=0.5)
 
 
+# 강의 내용에 <select> 가 없는 덱. 뼈대는 자리표 장에 <select> 를 두어 이 테스트를 돌렸는데,
+# 실제 장으로 바꾸면서 그 자리표를 지웠다(known-issues 3절). 이 덱에서는 테스트가 select 를 심는다.
+NO_SELECT_DECKS = {'frontend_performance_slides.html'}
+
+
 def test_form_controls_keep_the_keys_they_use(page, deck):
     """<select> 에 포커스가 있을 때 ↓ 는 값을 바꾸지, 슬라이드를 넘기지 않는다.
 
@@ -854,6 +859,13 @@ def test_form_controls_keep_the_keys_they_use(page, deck):
     select 를 한 번 클릭한 뒤로 O·P·A·Escape 가 전부 죽는다 — 원래 버그보다 나쁘다."""
     page.goto('file://' + deck)
     sel = page.evaluate('Deck.slides.findIndex(s => s.querySelector("select"))')
+    if sel < 0 and os.path.basename(deck) in NO_SELECT_DECKS:
+        # 강의 내용에 <select> 가 없는 덱이다. 재려는 것은 내용이 아니라 엔진의 onKey 이므로
+        # 본편 둘째 장에 하나를 심어서 잰다. 남은 비트는 아래의 → 검사가 센다.
+        sel = page.evaluate('''() => {
+          const s = Deck.slides[1], el = document.createElement('select');
+          el.id = 'probeSelect'; el.innerHTML = '<option>첫째</option><option>둘째</option>';
+          s.appendChild(el); return 1; }''')
     if sel < 0:
         pytest.fail(MUST_EXIST % '<select> 가 있는 슬라이드')
     goto(page, sel)
