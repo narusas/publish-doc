@@ -46,7 +46,7 @@
 | 자리표 장 `s01`~`s36`과 대본 | `test_arrow_keys_scroll_the_open_overview_instead_of_the_deck` | 11장 이상, 개요가 넘칠 만큼의 장 수(44장이면 8줄로 넘친다) |
 | `s00`의 자리표 비트 둘 | `first_multi_beat_slide`를 쓰는 테스트, `test_builds_are_visible_exactly_up_to_the_current_beat` | `.build`가 둘 이상인 장 |
 | `s00`의 짧은 문단 아홉 개 | `overflowing_notes_slide`를 쓰는 테스트 | 노트 서랍(273px)을 넘치는 대본 |
-| `s02`의 `#placeholderSelect` | `test_form_controls_keep_the_keys_they_use` | id가 있는 `<select>`가 든 장. 실제 데모에 없으면 지울 수 없다 |
+| `s03`의 `#placeholderSelect` (Task 4가 `s02`에서 옮김) | `test_form_controls_keep_the_keys_they_use` | id가 있는 `<select>`가 든 장. 실제 데모에 없으면 지울 수 없다 |
 | `a01`의 퀴즈 둘과 `registerAssets`의 등록 | `test_appendix_quiz_bank_shows_exactly_one_question_per_beat` | 퀴즈가 둘 이상인 부록 장(설계 4절의 남겨 둔 퀴즈) |
 | `check1`, `check2`, `a01`의 자리표 대본 | `check_slides`의 대본과 장 길이 규칙 | 실제 대본 |
 
@@ -60,3 +60,25 @@
 - Prism은 넣지 않았다(`prism-theme`, `prism-src`). 코드 판을 하이라이트할 장이 생기면 템플릿에서 가져오고 `wireDemos`에서 부른다. `wireDemos`는 지금 비어 있다.
 - `wireQuizzes`도 옮기지 않았다. 자리표 퀴즈에는 보기 단추가 없다. 실제 퀴즈를 넣을 때 함께 옮긴다.
 - `tools/test_check_slides.py`의 `DECK_FILES`, `SHIPPED`에는 이 덱을 넣지 않았다.
+
+## 5. 1부 데모 (Task 4)
+
+엔진 블록 `LoadModel`, `LoadView`, `Scanner`, `Srcset`은 가이드와 글자까지 같다. `Sim`은 저장소 두 줄을 뺐고 상태가 메모리에만 있다.
+가이드의 화면 배선(즉시 실행 함수 셋과 `LoadView.mount` 네 줄)은 마운트 id를 받는 `wireRtt`, `wireScan`, `wireSrcset`, `wireLoad`, `wireBlock`으로 바꿨다. id 대신 마운트 안의 클래스와 `data-*`로 찾는다.
+`tools/test_frontend_slides_behavior.py`가 두 문서를 함께 열어 비교한다.
+
+데모는 자리표 장에 얹었다. Task 6이 실제 장을 세울 때 아래 자리를 바꾼다.
+
+| 마운트 | 지금 장 | 대장의 장 | 컨트롤러 | 비트 |
+|---|---|---|---|---|
+| `#heroSim` | `s02` | `s02` | `wireLoad(..., {frozen:'base', beats})` | 4: 첫 바이트, 첫 픽셀, 첫 클릭, LCP (시간순) |
+| `#slowDemo` | `s10` | `s10` | `wireRtt` (`RTT_BEATS`) | 5: 60KB, 380KB, 500KB, 10KB, 데운 연결 500KB |
+| `#scanDemo` | `s22` | `s22` | `wireScan` (`SCAN_BEATS`) | 6: 단계 1, 3, 4, 5, 10, 12 |
+| `#blockDemo` | `s30` | `s30` | `wireBlock` (`BLOCK_BEATS`) | 5: 없음, Critical CSS, defer, 둘 다, swap까지 |
+| `#srcsetDemo` | `s36` | `s40` | `wireSrcset` (`SRCSET_BEATS`) | 4: DPR 1, 2, 3, `100vw`에 DPR 2 |
+
+- `#srcsetDemo`는 뼈대에 `s40`이 없어서 `s36`에 있다. 옮기면 `registerAssets`와 테스트의 `DEMOS`를 함께 고친다.
+- `wireLoad`의 비트는 `{fixes?, at?}`이다. `fixes`는 그 비트 뒤 `Sim`에 켜져 있을 개선 전부이고, 다른 장에서 켠 개선도 지운다. 그래서 `s30`의 값은 어느 길로 와도 대장의 값이다. Task 5의 장이 앞 장의 개선을 이어받아야 하면 그 장의 `fixes`에 같이 적는다.
+- 무대에서는 LoadView의 켠 개선의 대가 목록과 가정 목록(`details`)을 감춘다. 24px로 올리면 시뮬레이터와 한 장에 서지 못한다. 대가는 대본이 말해야 한다(`s31`의 defer 대가가 그 예다). 모델값 한 문장은 늘 보인다.
+- 가이드의 `button`, `.pick`은 `transition:all`이라 장에 들어온 직후 0.15초 동안 버튼이 안 보인다. 무대에서는 `transition-property`를 색과 위치로 좁혔다.
+

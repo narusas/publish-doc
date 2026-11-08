@@ -334,6 +334,69 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
 .slide .countdown{font-family:var(--mono);font-size:140px;line-height:1.1;font-weight:800;
   color:var(--accent);margin:12px 0 0}
 .slide .countdown.over{color:var(--warn)}
+/* ---- 1부 데모 (Task 4) ----
+   가이드 데모의 글자는 11~13.5px 다. 내용을 나르는 글자는 전부 하한(24/20)으로 올린다.
+   이름표 띠(.demo-tag)와 안내 문단은 마크업에서 뺐다. 발표자가 말한다.
+   무대에서 감추는 것 둘: 모델값 표시 안의 가정 목록(details)과 켠 개선의 대가 목록이다.
+   24px 로 올리면 대가 세 줄만으로 340px 안팎이라 시뮬레이터와 한 장에 서지 못한다.
+   대가는 대본이 말한다(대장 s31). 모델값이라는 한 문장은 늘 보인다.
+   데모가 있는 장은 도해 장과 같이 패딩을 줄이고 제목을 34px 로 낮춘다. */
+.slide:has(.demo){padding:32px 40px 36px}
+.slide:has(.demo) h2{font-size:34px;margin:0 0 12px}
+.slide .demo button{font-size:24px;line-height:1.2;padding:8px 16px}
+/* 가이드의 버튼은 transition:all 이라 visibility 까지 0.15초에 걸쳐 바뀐다. 장에 들어온 직후
+   그 사이에는 버튼만 안 보인다. 무대에서는 색과 위치만 옮긴다. */
+.slide .demo button,.slide .demo .pick{transition-property:border-color,color,background,transform}
+.slide .demo button.sm{font-size:24px;padding:6px 14px}
+.slide .demo .pick{font-size:24px;padding:8px 18px;line-height:1.3}
+.slide .demo .picker{gap:10px;margin:0 0 8px}
+/* 코어의 .slide code 가 하늘색이라, 켜진 버튼(하늘색 바탕) 안의 sizes 값이 바탕에 묻힌다. */
+.slide .pick.on code{color:inherit}
+.slide .model-note{font-size:24px;line-height:1.4;padding:6px 14px;margin:10px 0 0}
+.slide .model-note > ul,.slide .model-note details{display:none}
+.slide .lv-net{font-size:24px;gap:6px 24px;margin:0 0 8px}
+.slide .lv-net output{font-size:20px}
+.slide .lv-others{font-size:24px;margin:6px 0 0}
+/* D1 로드 시뮬레이터. 레인 이름을 막대 위에 두면 이름 한 줄(24px)이 레인마다 세로를 먹는다.
+   이름을 막대 왼쪽 바깥에 세운다. 표시선(.lv-mark)과 재생선은 .lv-time 의 폭을 % 로 쓰므로
+   이름이 들어갈 자리는 .lv-time 바깥(왼쪽 여백)에 둬야 표시선이 막대와 맞는다. */
+.slide .lv{margin:0}
+.slide .lv-strip{gap:10px;margin:0 0 10px}
+.slide button.lv-frame{padding:4px;line-height:1.2}
+.slide .lv-shot{height:64px}
+.slide .lv-cap{font-size:24px}
+.slide .lv-at{font-size:20px}
+.slide .lv-time{margin-left:330px;overflow:visible}
+.slide .lv-lane{position:relative;margin:0 0 6px}
+.slide .lv-lane-name{position:absolute;right:calc(100% + 12px);top:50%;transform:translateY(-50%);
+  font-size:24px;line-height:1.2;white-space:nowrap}
+.slide .lv-track{height:26px}
+.slide .lv-bar-row{font-size:24px;margin:6px 0 0}
+.slide .lv-now,.slide .lv-cls{font-size:20px}
+/* D3 첫 왕복 계산기. 목록 규칙(.slide li 26px · .slide ol 의 들여쓰기)을 걷는다. */
+.slide .cw-out{font-size:20px;line-height:1.5;margin:4px 0 0}
+.slide .cw-rounds{padding:0;margin:6px 0 0;font-size:20px}
+.slide .cw-rounds li{font-size:20px;line-height:1.4;margin:0 0 4px;grid-template-columns:260px minmax(0,1fr)}
+.slide .cw-rounds i{height:18px}
+/* D4 파서와 스캐너. 코드와 목록을 두 열로 세운다. 한 줄로 쌓으면 열 줄 코드와 여섯 줄 목록이
+   720 을 넘는다. 설명 문장과 단추 줄은 두 열을 가로지른다. */
+.slide .demo:has(.sc-code){display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 20px;align-items:start}
+.slide .demo:has(.sc-code) > .sc-note,.slide .demo:has(.sc-code) > .lv-bar-row{grid-column:1 / -1}
+.slide .sc-note{font-size:24px;line-height:1.4;margin:0 0 10px;min-height:2.8em}
+.slide .sc-code{padding:6px 10px;margin:0;font-size:20px;line-height:1.4}
+.slide .sc-code li{font-size:20px;line-height:1.4;margin:0;padding:1px 4px}
+.slide .sc-num{flex-basis:26px}
+.slide .sc-tag{font-size:24px;line-height:1.1;padding:0 6px}
+.slide .sc-res{padding:0;margin:0;font-size:24px}
+.slide .sc-res li{font-size:24px;line-height:1.3;margin:0;padding:6px 0}
+/* D11 srcset 선택기 */
+.slide .ss-list{padding:0;margin:6px 0;font-size:20px}
+.slide .ss-list li{font-size:20px;line-height:1.3;margin:0 0 6px;grid-template-columns:110px minmax(0,1fr)}
+.slide .ss-track{height:18px}
+.slide .mx-list{padding:0;margin:4px 0 0;font-size:24px}
+.slide .mx-list li{font-size:24px;line-height:1.3;margin:0;padding:4px 0}
+.slide .mx-v{font-size:20px}
+.slide .measure-note{font-size:24px;line-height:1.4;padding:6px 14px;margin:10px 0 0}
 /* ==== /DECK:STAGE:CSS ==== */
 
 /* ==== ASSET:CSS ← frontend_performance.html ==== */
@@ -361,6 +424,132 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
   --radius-sm: 9px;
   --shadow:    0 10px 30px rgba(0,0,0,.35);
 }
+
+/* 출처: frontend_performance.html 의 버튼 · 데모 · D1 로드 시뮬레이터 · 선택 버튼 · D4 · 측정 표시 · D11 규칙.
+   1부 데모(Task 4)가 쓰는 것만 글자 그대로 옮겼다. 무대 크기는 DECK:STAGE:CSS 의 「1부 데모」가 정한다. */
+button{
+  font-family:var(--sans); font-size:13.5px; font-weight:600; cursor:pointer;
+  background:var(--panel-2); color:var(--text); border:1px solid var(--border-2);
+  border-radius:9px; padding:9px 15px; transition:all .15s; line-height:1;
+}
+button:hover{border-color:var(--accent); color:#fff; transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button:disabled{opacity:.4; cursor:not-allowed; transform:none}
+button.ghost{background:transparent}
+button.sm{padding:6px 11px; font-size:12.5px}
+
+/* 데모 */
+.demo{
+  background:linear-gradient(180deg,var(--bg-soft),var(--panel));
+  border:1px solid var(--border-2); border-radius:var(--radius);
+  padding:20px; margin:20px 0; position:relative; overflow:hidden;
+}
+/* 모델값 표시. 계산한 값이 실측처럼 읽히면 안 된다. 판정이 아니라 상황 라벨이라 --warn 을 쓴다. */
+.model-note{
+  margin:12px 0 0; padding:8px 12px; border-radius:var(--radius-sm); background:var(--bg);
+  border:1px solid var(--border); border-left:3px solid var(--warn);
+  font-size:13px; line-height:1.6; color:var(--text-dim);
+}
+.model-note ul{margin:6px 0 0; padding-left:18px; color:inherit}
+.model-note li{margin:3px 0}
+.model-note details{margin:6px 0 0}
+.model-note summary{cursor:pointer; color:var(--text)}
+
+/* D1 로드 시뮬레이터. 값은 판정이 아니므로 --ok·--bad 를 쓰지 않는다. */
+.lv{margin:12px 0 0}
+.lv-net{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px 16px; margin:10px 0;
+  font-size:13px; color:var(--text-dim)}
+.lv-net output{font-family:var(--mono); color:var(--text)}
+.lv-net input, .lv-scrub{display:block; width:100%; margin:4px 0 0; accent-color:var(--accent)}
+
+/* 필름스트립. 장면이 곧 단계 버튼이다. 360px 폭에서도 다섯 장이 한 줄에 들어가야 한다. */
+.lv-strip{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:12px 0}
+button.lv-frame{display:flex; flex-direction:column; align-items:stretch; gap:2px; min-width:0; padding:3px;
+  background:var(--bg); border-radius:var(--radius-sm); line-height:1.25; font-weight:500; text-align:center}
+.lv-frame[data-past="0"]{opacity:.5}
+.lv-cap{font-size:11px; color:var(--text)}
+.lv-at{font-family:var(--mono); font-size:10.5px; color:var(--text-dim)}
+.lv-shot{display:flex; flex-direction:column; gap:2px; height:72px; padding:3px; overflow:hidden;
+  border-radius:5px; background:#f4f6fa}
+.lv-shot i{display:block; flex:none; visibility:hidden; border-radius:2px}
+.lv-shot[data-s~="text"] i{visibility:visible}
+.lv-txt{height:5px; background:#8492af}
+.lv-pic{height:22px; border:1px solid #c6cedb}
+.lv-shot[data-s~="img"] .lv-pic{border-color:transparent; background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+.lv-ad{height:0}
+.lv-shot[data-s~="slot"] .lv-ad{height:9px; border:1px dashed #c6cedb}
+.lv-shot[data-s~="banner"] .lv-ad{height:9px; background:var(--warn); visibility:visible}
+.lv-row{height:12px; background:#dfe4ec}
+.lv-shot[data-s~="thumbs"] .lv-row{background:linear-gradient(90deg,#9fd6f5 45%,#dfe4ec 45%)}
+.lv-cta{height:7px; width:60%; background:#c6cedb}
+.lv-shot[data-s~="ready"] .lv-cta{background:var(--accent)}
+
+/* 타임라인. 폭은 전부 %라서 좁은 화면에서도 줄어들 뿐 넘치지 않는다. 레인 이름은 막대 위에 둔다. */
+.lv-time{position:relative; overflow:hidden; padding:2px 0}
+.lv-lane{margin:0 0 5px}
+.lv-lane-name{display:block; font-size:11px; color:var(--text-mut); line-height:1.5}
+.lv-track{position:relative; height:12px; border-radius:3px; background:var(--bg)}
+.lv-bar{position:absolute; top:0; bottom:0; min-width:2px; background:var(--accent); opacity:.75;
+  border-right:1px solid var(--bg)}
+.lv-bar[data-lane="main"]{background:var(--accent-2)}
+.lv-bar[data-lane="third"]{background:var(--text-mut)}
+.lv-bar[data-id="server"]{background:var(--warn); opacity:1}
+.lv-mark{position:absolute; top:0; bottom:0; width:1px; background:var(--border-2)}
+.lv-headbox{position:absolute; inset:0; overflow:hidden; pointer-events:none}
+.lv-head{position:absolute; top:0; bottom:0; left:0; width:100%}
+.lv-head::before{content:""; position:absolute; top:0; bottom:0; left:0; width:2px; background:var(--text)}
+.lv-bar-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:8px 0 0; font-size:13px}
+.cw-out{margin:10px 0 0; font-family:var(--mono); font-size:13px; color:var(--text-dim)}
+.cw-out b{color:var(--text)}
+.cw-rounds{list-style:none; margin:8px 0 0; padding:0; font-family:var(--mono); font-size:12px; color:var(--text-dim)}
+.cw-rounds li{display:grid; grid-template-columns:minmax(0,120px) minmax(0,1fr); gap:8px; align-items:center; margin:3px 0}
+.cw-rounds i{display:block; height:10px; min-width:2px; border-radius:3px; background:var(--accent)}
+.lv-others{margin:8px 0 0; font-size:12px; color:var(--text-dim)}
+.lv-now{flex:1 1 160px; min-width:0; font-family:var(--mono); font-size:12px; color:var(--text-dim)}
+.lv-cls{font-family:var(--mono); font-size:12px; color:var(--text)}
+
+/* 선택 버튼과 판정 줄 */
+.picker{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 4px}
+.pick{padding:8px 14px; border-radius:99px; border:1px solid var(--border-2); background:var(--panel-2);
+  color:var(--text-dim); font-weight:600; font-size:13.5px; line-height:1.4; cursor:pointer; transition:all .15s}
+.pick:hover{border-color:var(--accent); color:#fff}
+.pick.on{background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:#06121c; border-color:transparent}
+
+/* D4 파서와 스캐너. 위치는 색이 아니라 글자 표지로도 읽히게 한다. */
+.sc-code{list-style:none; margin:12px 0; padding:8px 10px; border-radius:var(--radius-sm);
+  background:#0a0f18; border:1px solid var(--border); font-family:var(--mono); font-size:12.5px; line-height:1.6}
+.sc-code li{display:flex; align-items:flex-start; gap:8px; margin:0; padding:2px 4px; border-radius:5px}
+.sc-num{flex:0 0 18px; text-align:right; color:var(--text-mut)}
+.sc-src{flex:1 1 0; min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text-dim)}
+.sc-code li[data-on]{background:var(--panel-2)}
+.sc-code li[data-on] .sc-src{color:var(--text)}
+.sc-tag{flex:none; padding:0 6px; border:1px solid var(--border-2); border-radius:6px; font-size:11px; font-family:var(--sans)}
+.sc-tag[data-who="parser"]{color:var(--accent-2)}
+.sc-tag[data-who="scanner"]{color:var(--accent)}
+.sc-note{margin:0 0 10px; color:var(--text)}
+.sc-res{list-style:none; margin:10px 0; padding:0; font-size:13.5px}
+.sc-res li{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; margin:0; padding:5px 0;
+  border-bottom:1px solid var(--border)}
+.sc-res li[data-state="none"] .sc-state{color:var(--text-mut)}
+.sc-res li[data-state="scanner"] .sc-state{color:var(--accent)}
+.sc-res li[data-state="late"] .sc-state{color:var(--warn)}
+
+/* D6~D8 실제 실행 데모. 모델값이 아니므로 .model-note 의 경고색을 쓰지 않는다. */
+.measure-note{margin:12px 0 0; padding:8px 12px; border-radius:var(--radius-sm); background:var(--bg);
+  border:1px solid var(--border); border-left:3px solid var(--accent); font-size:13px; line-height:1.6; color:var(--text-dim)}
+.mx-list{list-style:none; margin:10px 0 0; padding:0; font-size:13.5px}
+.mx-list li{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 12px; margin:0; padding:5px 0;
+  border-bottom:1px solid var(--border)}
+.mx-v{font-family:var(--mono); font-size:12.5px; color:var(--text)}
+/* D11 srcset 선택기. 막대 길이는 후보의 폭, 세로 표시는 필요한 폭이다. */
+.ss-list{list-style:none; margin:10px 0; padding:0; font-size:12.5px}
+.ss-list li{display:grid; grid-template-columns:96px minmax(0,1fr); gap:8px; align-items:center; margin:0 0 4px}
+.ss-name{font-family:var(--mono); color:var(--text-dim)}
+.ss-list li[data-on] .ss-name{color:var(--text); font-weight:700}
+.ss-track{position:relative; height:12px; border-radius:3px; background:var(--bg); overflow:hidden}
+.ss-bar{position:absolute; top:0; bottom:0; left:0; background:var(--border-2)}
+.ss-list li[data-on] .ss-bar{background:var(--accent)}
+.ss-need{position:absolute; top:0; bottom:0; width:2px; background:var(--warn)}
 /* ==== /ASSET:CSS ==== */
 </style>
 </head>
@@ -394,10 +583,13 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
   </section>
   <section class="slide" id="s02">
     <h2>자리표 02번 장</h2>
-    <select id="placeholderSelect"><option>자리표 첫째 값</option><option>자리표 둘째 값</option></select>
+    <div id="heroSim" class="demo" data-model="1">
+      <div class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 가정으로 계산한 값입니다.</div>
+    </div>
   </section>
   <section class="slide" id="s03">
     <h2>자리표 03번 장</h2>
+    <select id="placeholderSelect"><option>자리표 첫째 값</option><option>자리표 둘째 값</option></select>
   </section>
   <section class="slide" id="s04">
     <h2>자리표 04번 장</h2>
@@ -419,6 +611,21 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
   </section>
   <section class="slide" id="s10">
     <h2>자리표 10번 장</h2>
+    <div class="demo" id="slowDemo" data-model="1">
+      <div class="picker" data-presets></div>
+      <div class="lv-net">
+        <label>RTT <output data-show="rtt"></output>
+          <input type="range" data-cw="rtt"></label>
+        <label>파일 크기 <output data-show="kb"></output>
+          <input type="range" data-cw="kb" min="10" max="1000" step="10"></label>
+      </div>
+      <div class="picker"><button class="pick" data-cw="warm" aria-pressed="false"></button></div>
+      <p class="cw-out" aria-live="polite">왕복 <b data-out="rounds"></b> · 첫 바이트 뒤 <b data-out="after"></b> ·
+        요청부터 마지막 바이트까지 <b data-out="arrive"></b></p>
+      <ol class="cw-rounds"></ol>
+      <div class="model-note"><b>모델값</b> · 이 계산기의 수치는 실측이 아니라 가정으로 계산한 값입니다.
+        <details><summary>가정 자세히 보기</summary><ul></ul></details></div>
+    </div>
   </section>
   <section class="slide" id="s11">
     <h2>자리표 11번 장</h2>
@@ -455,6 +662,17 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
   </section>
   <section class="slide" id="s22">
     <h2>자리표 22번 장</h2>
+    <div class="demo" id="scanDemo">
+      <p class="sc-note" aria-live="polite"></p>
+      <ol class="sc-code"></ol>
+      <ul class="sc-res"></ul>
+      <div class="lv-bar-row">
+        <button class="sm ghost" data-scan="prev">◀ 이전</button>
+        <button class="sm" data-scan="next">다음 ▶</button>
+        <button class="sm ghost" data-scan="play">▶ 재생</button>
+        <span class="lv-now" data-scan="pos"></span>
+      </div>
+    </div>
   </section>
   <section class="slide" id="s23">
     <h2>자리표 23번 장</h2>
@@ -479,6 +697,9 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
   </section>
   <section class="slide" id="s30">
     <h2>자리표 30번 장</h2>
+    <div class="demo" id="blockDemo" data-model="1">
+      <div class="model-note"><b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 가정으로 계산한 값입니다.</div>
+    </div>
   </section>
   <section class="slide" id="s31">
     <h2>자리표 31번 장</h2>
@@ -497,6 +718,15 @@ body{font-family:var(--sans);color:var(--text);-webkit-font-smoothing:antialiase
   </section>
   <section class="slide" id="s36">
     <h2>자리표 36번 장</h2>
+    <div class="demo" id="srcsetDemo">
+      <div class="lv-net"><label>뷰포트 폭 <output></output>
+        <input type="range" min="320" max="1600" step="10"></label></div>
+      <div class="picker" data-pick="sizes" role="group" aria-label="sizes 값"></div>
+      <div class="picker" data-pick="dpr" role="group" aria-label="DPR"></div>
+      <ul class="ss-list"></ul>
+      <ul class="mx-list"></ul>
+      <div class="measure-note">이 계산은 단순화한 규칙입니다. 실제 브라우저의 결과는 다를 수 있습니다. 메모리는 4:3 사진을 픽셀당 4바이트로 계산한 값입니다.</div>
+    </div>
   </section>
   <section class="slide pause" id="q1">
     <h2>1부 질문</h2>
@@ -1137,7 +1367,912 @@ function wireQuizBank(slideId){
   return { n:qs.length, go(k){ show(Math.max(0,Math.min(qs.length-1,k))); } };
 }
 
+
+/* 출처: frontend_performance.html 의 유틸. $ · $$ 는 DECK:CORE:JS 의 것을 쓴다. */
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* 아래 엔진 블록(LoadModel · Sim · LoadView · Scanner · Srcset)은 가이드의 같은 이름 블록을 글자 그대로
+   옮겼다. Sim 만 저장소 두 줄을 뺐다. tools/test_frontend_slides_behavior.py 가 대조한다.
+   가이드의 LoadView.mount 네 줄과 화면 배선 즉시 실행 함수는 옮기지 않고 아래 wireX 가 맡는다. */
+/* ==== D1 · 로드 모델 =================================================
+   Hero·7·15·21장이 같은 모델을 다른 조작으로 본다. 입력이 같으면 출력이 같고, 난수와 시계를 쓰지 않는다.
+   수치는 전부 가상 상품목록의 모델값이다. 초기 윈도우만 RFC 6928의 값이다.
+
+   시간은 정수 ms 다. transfer 와 cpu 에서 반올림하고 그 뒤로는 더하기만 하므로, 서버 시간을
+   바꾸면 그만큼만 뒤의 모든 시점이 밀린다. Hero의 논지가 이 성질에 기대고 있다.
+   ==================================================================== */
+const LoadModel = (() => {
+  const DEFAULTS = { rttMs: 100, mbps: 10, cpuX: 4, serverMs: 200 };
+
+  /* 조작 범위. Sim 은 이 범위를 벗어난 값을 버린다. */
+  const NET_FIELDS = [
+    { key: 'rttMs',    label: 'RTT',     unit: 'ms',   min: 10, max: 400,  step: 10 },
+    { key: 'mbps',     label: '대역폭',  unit: 'Mbps', min: 1,  max: 100,  step: 1 },
+    { key: 'cpuX',     label: 'CPU 배수', unit: '×',    min: 1,  max: 6,    step: 1 },
+    { key: 'serverMs', label: '서버 처리', unit: 'ms',   min: 0,  max: 2000, step: 50 },
+  ];
+
+  const FIXES = [
+    { id: 'earlyFlush',      label: 'head 먼저 flush',         chapter: 'ttfb' },
+    { id: 'preconnect',      label: '이미지 호스트 preconnect', chapter: 'connection' },
+    { id: 'criticalCss',     label: 'Critical CSS 인라인',      chapter: 'firstpaint' },
+    { id: 'fontSwap',        label: 'font-display: swap',       chapter: 'firstpaint' },
+    { id: 'deferJs',         label: '앱 JS defer',              chapter: 'jspdoc' },
+    { id: 'splitJs',         label: '앱 JS 코드 분할',          chapter: 'jscost' },
+    { id: 'deferThirdParty', label: '서드파티 지연 로드',       chapter: 'thirdparty' },
+    { id: 'reserveSlots',    label: '이미지·배너 자리 예약',    chapter: 'layoutshift' },
+    { id: 'responsiveImg',   label: '표시 크기에 맞춘 이미지',  chapter: 'imgsize' },
+    { id: 'modernFormat',    label: '새 이미지 포맷',           chapter: 'imgformat' },
+    { id: 'lcpPriority',     label: 'LCP 이미지 우선순위',      chapter: 'lcpimage' },
+    { id: 'noLazyLcp',       label: 'LCP 이미지 lazy 제거',     chapter: 'lcpimage' },
+  ];
+
+  /* 가상 상품목록의 리소스 표. cpuMs 는 CPU 배수 1일 때의 실행 시간이다. */
+  const RESOURCES = {
+    html:       { label: 'HTML',      bytes: 60000 },
+    css:        { label: 'CSS',       bytes: 80000 },
+    js:         { label: '동기 JS',   bytes: 380000, cpuMs: 100 },
+    thirdParty: { label: '서드파티',  bytes: 30000,  cpuMs: 60 },
+    font:       { label: '폰트',      bytes: 120000 },
+    lcpImage:   { label: 'LCP 이미지', bytes: 500000 },
+    thumbs:     { label: '목록 이미지', bytes: 120000 },
+    banner:     { label: '배너',      bytes: 40000 },
+  };
+
+  /* 리소스가 아닌 나머지 가정 */
+  const PAGE = { parseCpuMs: 20, initCpuMs: 120, paintCpuMs: 5, decodeCpuMs: 15, adServerMs: 400 };
+  const SHIFT = { banner: 0.12, images: 0.06, font: 0.03 };
+  const FIXED = {
+    flushShare: 0.1,            // 서버 처리의 10% 시점에 head 가 나간다
+    inlineCssBytes: 10000,      // HTML 에 얹는 Critical CSS
+    splitJsBytes: 140000, splitJsCpuMs: 40, splitInitCpuMs: 60,
+    responsiveScale: 0.5, modernScale: 0.6,
+  };
+
+  const LANES = [
+    { id: 'doc',    label: '문서 · 노란 막대가 서버 처리' },
+    { id: 'origin', label: '같은 출처 CSS·JS·폰트' },
+    { id: 'image',  label: '이미지 호스트' },
+    { id: 'third',  label: '서드파티' },
+    { id: 'main',   label: '메인 스레드' },
+  ];
+
+  const APP_TASKS = 4;
+  const SEGMENT = 1460, INIT_SEGMENTS = 10, WARM_FACTOR = 4;
+
+  /* 첫 바이트가 도착한 뒤 마지막 바이트까지의 시간. 윈도우 하나를 보내고 ACK를 기다린다.
+     윈도우를 보내는 시간이 RTT를 넘으면 그때부터는 대역폭이 시간을 정한다. */
+  function transfer({ bytes, rttMs, mbps, warm }){
+    const perMs = Math.max(mbps, 0.01) * 125;     // Mbps → 바이트/ms
+    const sizes = windowSizes(bytes, warm);
+    const ms = sizes.reduce((sum, sent, i) =>
+      sum + (i < sizes.length - 1 ? Math.max(rttMs, sent / perMs) : sent / perMs), 0);
+    return { rounds: sizes.length, ms: Math.round(ms) };
+  }
+  /* 왕복마다 보내는 바이트. 윈도우는 왕복마다 두 배가 되고 마지막 왕복은 남은 만큼만 보낸다. */
+  function windowSizes(bytes, warm){
+    const sizes = [];
+    let left = Math.max(bytes, 0), win = SEGMENT * INIT_SEGMENTS * (warm ? WARM_FACTOR : 1);
+    while(left > 0){
+      const sent = Math.min(win, left);
+      sizes.push(sent);
+      left -= sent;
+      win *= 2;
+    }
+    return sizes;
+  }
+
+  const kb = b => `${b / 1000}KB`;
+  /* 단순화인 가정은 줄 안에 그렇게 적는다.
+     always 는 늘 성립하는 가정이고, tradeOffs 는 그 개선을 켰을 때의 대가와 조건이다. */
+  function describe(net, on){
+    const r = RESOURCES;
+    const always = [
+      `조건: RTT ${net.rttMs}ms, 대역폭 ${net.mbps}Mbps, CPU 배수 ${net.cpuX}×, 서버 처리 ${net.serverMs}ms입니다. 이 조건의 로드 한 번이고, Core Web Vitals 판정은 실사용자 분포로 하므로 이 값으로 합격 판정을 내리지 않습니다.`,
+      `리소스: ${Object.values(r).map(x => `${x.label} ${kb(x.bytes)}`).join(', ')}.`,
+      `실행 시간(CPU 배수 1 기준): 동기 JS ${r.js.cpuMs}ms, 서드파티 ${r.thirdParty.cpuMs}ms, 파싱 ${PAGE.parseCpuMs}ms, 초기화 ${PAGE.initCpuMs}ms, 디코드 ${PAGE.decodeCpuMs}ms, 페인트 ${PAGE.paintCpuMs}ms.`,
+      `순서: head는 CSS, 앱 JS, 서드파티 순입니다. 동기 스크립트는 앞선 CSS를 기다려 문서 순서대로 돌고, 그동안 파서가 멈춥니다.`,
+      '파싱: HTML이 다 도착한 뒤 한 번에 파싱하고, 파싱이 끝난 뒤 레이아웃합니다. 단순화입니다. 실제 파서는 도착하는 대로 DOM을 만들고, 그리기도 파싱 끝을 기다리지 않을 수 있습니다.',
+      `페인트: 첫 페인트는 폰트를 기다립니다. 여기서 첫 페인트는 FCP이고, 폰트 block 기간의 글자는 FCP에 들지 않습니다. 실제 브라우저는 배경과 상자를 먼저 그릴 수 있고, Chromium 계열과 Firefox는 글자를 최대 3초까지만 막습니다. 폰트는 레이아웃 뒤에 요청합니다. 근거 자료의 순서는 렌더 트리 뒤, 레이아웃 앞인데 모델은 둘을 한 시점으로 둡니다. 앱 JS와 초기화는 ${APP_TASKS}개 태스크로 나뉘고 페인트는 태스크 사이에서만 일어나므로, 개선을 조합하면 페인트가 긴 태스크 뒤로 밀려 지표가 오히려 늦어지는 경우가 있습니다.`,
+      '이미지: lazy 이미지는 레이아웃 뒤에 요청하고, 그때 이미지 호스트 연결을 시작합니다. 목록 이미지를 LCP 이미지보다 먼저 요청합니다. lazy를 뺀 LCP 이미지는 문서가 다 도착한 시점에 요청합니다. 단순화입니다. 실제 스캐너는 그보다 일찍 찾을 수 있습니다. lazy를 빼면 LCP 이미지를 앞 순서로 옮겨 우선순위까지 준다고 둡니다. 그래서 그 뒤에 LCP 이미지 우선순위를 켜도 값이 바뀌지 않습니다. 이것도 단순화입니다. LCP는 이미지 도착에 디코드와 페인트를 더한 시점입니다.',
+      '연결: 새 연결은 DNS, TCP, TLS에 1왕복씩, 요청에 1왕복을 씁니다. 같은 호스트의 요청은 연결 하나에서 차례로 전송합니다. 둘 다 단순화입니다. 실제로는 스캐너가 문서가 다 오기 전에 요청을 내보낼 수 있고, HTTP/2는 요청을 섞어 보냅니다. DNS는 캐시되면 왕복이 없고, TLS 왕복 수는 버전과 재개 여부에 따라 다릅니다.',
+      `전송: 초기 혼잡 윈도우 10세그먼트 × 1460B = 14600B에서 왕복마다 두 배로 늘어난다고 가정합니다. 초기값은 RFC 6928이 제안한 상한입니다. 이 RFC는 실험 문서이고 실제 값은 서버 구현에 따라 다릅니다. TLS와 헤더 바이트는 세지 않습니다. 같은 연결의 다음 리소스는 앞서 보낸 만큼 커진 윈도우를 이어 씁니다.`,
+      `배너: 서드파티 태그가 돈 뒤 요청 1왕복과 광고 서버 ${PAGE.adServerMs}ms를 거치고, 윈도우가 초기값의 ${WARM_FACTOR}배인 연결로 전송합니다.`,
+      `모델 CLS: 배너 ${SHIFT.banner}, 크기를 비워 둔 이미지 ${SHIFT.images}, 폰트 교체 ${SHIFT.font}를 더한 값입니다. 세션 윈도우를 따지지 않은 단순 합입니다. 자리 예약을 켜면 앞의 둘이 빠집니다. 폰트 교체 이동은 swap 여부와 상관없이 남습니다. 안 보이는 글자도 대체 글꼴로 배치되어 있다가 폰트가 오면 같은 만큼 움직이기 때문입니다. 이 값은 상자가 폰트보다 먼저 그려졌다고 두는 단순화입니다. 실제로 폰트가 첫 페인트에 맞춰 도착하면 이동이 없습니다.`,
+    ];
+    const out = [];
+    if(on.has('earlyFlush')) out.push(`head flush: 서버 처리의 ${FIXED.flushShare * 100}% 시점에 head가 나갑니다. 대신 이때 응답이 커밋되므로, 이후 처리가 실패해도 오류 페이지나 리다이렉트로 보내지 못할 수 있습니다. 앞당겨지는 것은 첫 바이트이고 서버 처리 시간은 그대로입니다.`);
+    if(on.has('criticalCss')) out.push(`Critical CSS: 나머지 CSS는 렌더링을 막지 않습니다. @font-face도 인라인에 들어 있어 폰트가 나머지 CSS를 기다리지 않는다고 둡니다. 대신 HTML이 ${kb(FIXED.inlineCssBytes)} 늘어 문서 전송이 길어지므로, 문서가 병목인 조건이나 조합에서는 첫 픽셀, LCP, 첫 입력 처리가 조금 늦어질 수 있습니다.`);
+    if(on.has('fontSwap')) out.push(`font-display: swap: 대체 글꼴로 먼저 그려 첫 픽셀은 앞당겨집니다. 폰트가 오면 글자가 바뀌며 이동이 생기지만 swap이 새로 만드는 이동은 아닙니다. 모델 CLS의 폰트 교체 ${SHIFT.font}는 켜기 전과 같고, 자리 예약으로도 빠지지 않습니다.`);
+    if(on.has('deferJs')) out.push('defer: 앱 JS는 파싱이 끝난 뒤에 실행됩니다. 파서를 막지 않아 대개 첫 픽셀이 앞당겨집니다. 대신 서드파티를 기다리는 동안 앱 JS를 미리 돌리던 시간이 사라져 첫 입력 처리가 늦어질 수 있고, 조건이나 조합에 따라 앱 JS가 페인트와 겹쳐 첫 픽셀이나 LCP도 늦어질 수 있습니다.');
+    if(on.has('deferThirdParty')) out.push('서드파티 지연: 이미지와 폰트가 모두 도착한 뒤에 태그를 받습니다. 배너도 그만큼 늦게 옵니다.');
+    if(on.has('splitJs')) out.push(`코드 분할: 첫 화면의 JS가 ${kb(FIXED.splitJsBytes)}, 실행 ${FIXED.splitJsCpuMs}ms, 초기화 ${FIXED.splitInitCpuMs}ms가 됩니다.`);
+    const img = imageScale(on);
+    if(img < 1) out.push(`이미지: LCP 이미지가 ${kb(Math.round(r.lcpImage.bytes * img))}, 목록 이미지가 ${kb(Math.round(r.thumbs.bytes * img))}가 됩니다.`);
+    return { always, tradeOffs: out };
+  }
+  function imageScale(on){
+    return (on.has('responsiveImg') ? FIXED.responsiveScale : 1) * (on.has('modernFormat') ? FIXED.modernScale : 1);
+  }
+
+  function simulate({ net, fixes } = {}){
+    const n = { ...DEFAULTS, ...net };
+    const on = new Set(fixes || []);
+    const rtt = n.rttMs, connectMs = 3 * rtt;
+    const cpu = ms => Math.round(ms * n.cpuX);
+    const send = (bytes, warm = false) => transfer({ bytes, rttMs: rtt, mbps: n.mbps, warm }).ms;
+    const spans = [];
+    const span = (id, lane, start, end, label) => { spans.push({ id, lane, start, end, label }); return end; };
+
+    /* 한 호스트의 연결. 요청은 겹쳐 보내도 바이트는 차례로 흐르고, 앞서 보낸 만큼 윈도우가
+       커져 있다. 그래서 뒤에 오는 리소스의 시간은 누적 전송 시간의 차이다. */
+    const pipe = (free, sent = 0) => ({
+      free, sent,
+      pull(id, lane, label, ready, bytes){
+        const start = Math.max(ready, this.free);
+        const ms = send(this.sent + bytes) - send(this.sent);
+        const end = Math.max(ready + rtt, this.free + (this.sent ? 0 : rtt)) + ms;
+        this.sent += bytes;
+        this.free = span(id, lane, start, end, label);
+        return end;
+      },
+    });
+
+    /* 메인 스레드. 작업은 끊기지 않고 하나씩 돈다. */
+    const tasks = [];
+    let mainFree = 0;
+    const run = (id, label, ready, ms, parts = 1) => {
+      const start = Math.max(ready, mainFree);
+      mainFree = span(id, 'main', start, start + ms, label);
+      for(let i = 0; i < parts; i++){
+        tasks.push([start + Math.round(ms * i / parts), start + Math.round(ms * (i + 1) / parts)]);
+      }
+      return mainFree;
+    };
+    /* 페인트는 태스크 사이에서만 일어난다 */
+    const afterBusy = t => { const hit = tasks.find(([s, e]) => t >= s && t < e); return hit ? hit[1] : t; };
+
+    /* 문서 */
+    span('dns', 'doc', 0, rtt, 'DNS');
+    span('tcp', 'doc', rtt, 2 * rtt, 'TCP');
+    span('tls', 'doc', 2 * rtt, connectMs, 'TLS');
+    const sent = span('request', 'doc', connectMs, connectMs + rtt, '요청 왕복');
+    const serverDone = span('server', 'doc', sent, sent + n.serverMs, '서버 처리');
+    const ttfb = on.has('earlyFlush') ? sent + Math.round(n.serverMs * FIXED.flushShare) : serverDone;
+    const htmlBytes = RESOURCES.html.bytes + (on.has('criticalCss') ? FIXED.inlineCssBytes : 0);
+    const htmlDone = span('html', 'doc', serverDone, serverDone + send(htmlBytes, false), 'HTML 전송');
+
+    /* head 를 읽는 순간 프리로드 스캐너가 CSS·JS를 찾는다 */
+    const origin = pipe(ttfb, htmlBytes);
+    const pullCss = () => origin.pull('css', 'origin', 'CSS', ttfb, RESOURCES.css.bytes);
+    const jsBytes = on.has('splitJs') ? FIXED.splitJsBytes : RESOURCES.js.bytes;
+    const pullJs = () => origin.pull('js', 'origin', 'JS', ttfb, jsBytes);
+    let cssGate, jsDone;
+    if(on.has('criticalCss')){ jsDone = pullJs(); pullCss(); cssGate = 0; }
+    else { cssGate = pullCss(); jsDone = pullJs(); }
+
+    const appMs = cpu(on.has('splitJs') ? FIXED.splitJsCpuMs : RESOURCES.js.cpuMs);
+    const tagMs = cpu(RESOURCES.thirdParty.cpuMs);
+
+    /* 서드파티 태그. 기준 상태에서는 head 의 동기 스크립트라 파서를 막는다. */
+    const thirdLoad = at => {
+      const ready = span('thirdConnect', 'third', at, at + connectMs, '서드파티 연결');
+      return pipe(ready).pull('thirdTag', 'third', '서드파티 태그', ready, RESOURCES.thirdParty.bytes);
+    };
+
+    /* 동기 스크립트는 앞선 CSS를 기다리고, 문서 순서대로 돌고, 도는 동안 파서가 멈춘다 */
+    if(!on.has('deferJs')) run('appRun', '앱 JS 실행', Math.max(jsDone, cssGate), appMs, APP_TASKS);
+    let tagEnd = null;
+    if(!on.has('deferThirdParty')) tagEnd = run('tagRun', '서드파티 실행', Math.max(thirdLoad(ttfb), cssGate), tagMs);
+    const parsed = run('parse', 'HTML 파싱', htmlDone, cpu(PAGE.parseCpuMs));
+    const layoutAt = Math.max(parsed, cssGate);
+    if(on.has('deferJs')) run('appRun', '앱 JS 실행', jsDone, appMs, APP_TASKS);
+    const initMs = cpu(on.has('splitJs') ? FIXED.splitInitCpuMs : PAGE.initCpuMs);
+    const firstInput = run('init', '화면 초기화', parsed, initMs, APP_TASKS);
+
+    /* 폰트는 레이아웃이 그 글꼴을 쓴다고 알게 된 뒤에야 요청한다 */
+    const fontDone = origin.pull('font', 'origin', '폰트', layoutAt, RESOURCES.font.bytes);
+    const paintMs = cpu(PAGE.paintCpuMs);
+    const textPaint = afterBusy(on.has('fontSwap') ? layoutAt : fontDone) + paintMs;
+
+    /* 이미지 호스트 */
+    const scale = imageScale(on);
+    const lcpBytes = Math.round(RESOURCES.lcpImage.bytes * scale);
+    const thumbBytes = Math.round(RESOURCES.thumbs.bytes * scale);
+    const lcpFound = on.has('noLazyLcp') ? htmlDone : layoutAt;
+    const connectAt = on.has('preconnect') ? ttfb : Math.min(lcpFound, layoutAt);
+    const image = pipe(span('imgConnect', 'image', connectAt, connectAt + connectMs, '이미지 호스트 연결'));
+    let imgDone, thumbsDone;
+    if(on.has('lcpPriority') || on.has('noLazyLcp')){
+      imgDone = image.pull('lcpImage', 'image', 'LCP 이미지', lcpFound, lcpBytes);
+      thumbsDone = image.pull('thumbs', 'image', '목록 이미지', layoutAt, thumbBytes);
+    } else {
+      thumbsDone = image.pull('thumbs', 'image', '목록 이미지', layoutAt, thumbBytes);
+      imgDone = image.pull('lcpImage', 'image', 'LCP 이미지', lcpFound, lcpBytes);
+    }
+    const lcp = afterBusy(Math.max(imgDone, layoutAt)) + cpu(PAGE.decodeCpuMs) + paintMs;
+    const fcp = Math.min(textPaint, lcp);
+
+    /* 지연 로드는 load 이후에 태그를 받는다. 배너는 태그가 돈 뒤 광고 서버를 거쳐 온다. */
+    if(tagEnd === null){
+      const loaded = Math.max(imgDone, thumbsDone, fontDone);
+      tagEnd = run('tagRun', '서드파티 실행', thirdLoad(loaded), tagMs);
+    }
+    const adReady = span('adServer', 'third', tagEnd, tagEnd + rtt + PAGE.adServerMs, '광고 서버');
+    span('banner', 'third', adReady, adReady + send(RESOURCES.banner.bytes, true), '배너 도착');
+
+    /* 폰트 교체 이동은 fontSwap 과 무관하다. FOIT 와 FOUT 의 CLS 영향은 같다.
+       상자가 폰트보다 먼저 그려졌다고 두는 단순화이고, 그 사실은 CLS 가정 줄이 말한다. */
+    const cls = (on.has('reserveSlots') ? 0 : SHIFT.banner + SHIFT.images) + SHIFT.font;
+    const { always, tradeOffs } = describe(n, on);
+
+    return {
+      spans,
+      marks: { ttfb, fcp, lcp, firstInput },
+      cls: Math.round(cls * 100) / 100,
+      assumptions: [...always, ...tradeOffs],
+      tradeOffs,
+    };
+  }
+
+  const WINDOW = { segment: SEGMENT, initSegments: INIT_SEGMENTS, warmFactor: WARM_FACTOR };
+  return { DEFAULTS, NET_FIELDS, FIXES, RESOURCES, SHIFT, LANES, WINDOW, transfer, windowSizes, simulate };
+})();
+window.LoadModel = LoadModel;
+
+
+/* ==== D1 · 공유 상태 =================================================
+   7·15·21장의 조작이 같은 상태를 본다. 저장값은 믿지 않고 읽을 때마다 범위로 거른다.
+
+   덱에서 바꾼 곳은 저장소 두 줄뿐이다. 상태는 메모리에만 있다. 리허설에서 가이드를 만진
+   브라우저로 덱을 열어도 기본 로드로 시작해야 하고, 덱에서 켠 개선이 가이드로 새어 나가도
+   안 된다. 가이드와 덱은 같은 출처(file://)라 같은 저장 키를 본다.
+   ==================================================================== */
+const Sim = (() => {
+  const FIX_IDS = LoadModel.FIXES.map(f => f.id);
+  const validNet = (key, v) => {
+    const f = LoadModel.NET_FIELDS.find(x => x.key === key);
+    return !!f && Number.isFinite(v) && v >= f.min && v <= f.max;
+  };
+  const pickNet = raw => Object.fromEntries(
+    Object.entries(raw && typeof raw === 'object' ? raw : {}).filter(([k, v]) => validNet(k, v)));
+  const clean = raw => {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    return {
+      net: { ...LoadModel.DEFAULTS, ...pickNet(r.net) },
+      fixes: Array.isArray(r.fixes) ? FIX_IDS.filter(id => r.fixes.includes(id)) : [],
+    };
+  };
+
+  let state = clean(null);
+  const subscribers = new Set();
+  const get = () => ({ net: { ...state.net }, fixes: [...state.fixes] });
+  const commit = next => {
+    state = next;
+    subscribers.forEach(fn => fn(get()));
+  };
+
+  return {
+    get,
+    setFix(id, on){
+      if(!FIX_IDS.includes(id) || state.fixes.includes(id) === !!on) return;
+      const fixes = on ? [...state.fixes, id] : state.fixes.filter(x => x !== id);
+      commit({ net: state.net, fixes: FIX_IDS.filter(x => fixes.includes(x)) });
+    },
+    setFixes(ids){
+      const fixes = FIX_IDS.filter(id => ids.includes(id));
+      if(fixes.length === state.fixes.length && fixes.every((id, i) => id === state.fixes[i])) return;
+      commit({ net: state.net, fixes });
+    },
+    setNet(patch){
+      const valid = pickNet(patch);
+      if(Object.keys(valid).every(k => valid[k] === state.net[k])) return;
+      commit({ net: { ...state.net, ...valid }, fixes: state.fixes });
+    },
+    reset(){ commit(clean(null)); },
+    subscribe(fn){ subscribers.add(fn); return () => subscribers.delete(fn); },
+  };
+})();
+window.Sim = Sim;
+
+
+/* ==== D1 · 화면 ======================================================
+   mount(el, {fixes, all, frozen}). fixes 는 이 자리에서 보일 토글, all 은 그 토글을 한 번에 켜는 버튼 표시 여부다.
+   되돌리기는 이 자리의 토글만 끈다. 다른 장에서 켠 개선은 .lv-others 가 보이고, 모두 끄기가 함께 끈다.
+   frozen:'base' 는 Sim 을 보지 않고 아무것도 고치지 않은 기본 조건을 그린다.
+
+   재생은 보일 때 한 번 저절로 돌고, 화면을 벗어나면 멈췄다가 돌아오면 이어 간다.
+   prefers-reduced-motion 이면 재생이 없고 필름스트립의 장면 버튼으로 진행한다.
+   ==================================================================== */
+const LoadView = (() => {
+  const PLAY_MS = 6000;
+  const MOMENTS = [
+    { id: 'ttfb',       label: '첫 바이트', name: 'TTFB' },
+    { id: 'fcp',        label: '첫 픽셀',   name: 'FCP' },
+    { id: 'lcp',        label: 'LCP',       name: 'LCP' },
+    { id: 'firstInput', label: '첫 클릭',   name: '첫 입력 처리' },
+    { id: 'banner',     label: '배너',      name: '배너 삽입' },
+  ];
+  const NOTE = '<b>모델값</b> · 이 시뮬레이터의 수치는 실측이 아니라 가정으로 계산한 값입니다.';
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pct = (t, axis) => `${(t / axis * 100).toFixed(2)}%`;
+  const spanEnd = (r, id) => r.spans.find(s => s.id === id).end;
+
+  /* 필름스트립 한 장의 상태. 값은 data-s 에 공백으로 나열해 CSS 가 ~= 로 읽는다. */
+  function shotState(r, t, reserved){
+    const m = r.marks;
+    const banner = t >= spanEnd(r, 'banner');
+    return [
+      t >= m.fcp && 'text',
+      t >= m.lcp && 'img',
+      t >= spanEnd(r, 'thumbs') && 'thumbs',
+      banner && 'banner',
+      !banner && reserved && t >= m.fcp && 'slot',
+      t >= m.firstInput && 'ready',
+    ].filter(Boolean).join(' ');
+  }
+
+  function framesHtml(r, reserved){
+    return MOMENTS
+      .map(m => ({ ...m, t: m.id === 'banner' ? spanEnd(r, 'banner') : r.marks[m.id] }))
+      .sort((a, b) => a.t - b.t)
+      .map(m => `<button class="lv-frame" data-step="${m.t}" data-mark="${m.id}" title="${esc(m.name)}">
+        <span class="lv-shot" data-s="${shotState(r, m.t, reserved)}"><i class="lv-txt"></i><i class="lv-pic"></i><i class="lv-ad"></i><i class="lv-row"></i><i class="lv-cta"></i></span>
+        <span class="lv-cap">${esc(m.label)}</span><span class="lv-at">${m.t}ms</span>
+      </button>`).join('');
+  }
+
+  function timeHtml(r, axis){
+    const lanes = LoadModel.LANES.map(lane => {
+      const bars = r.spans.filter(s => s.lane === lane.id).map(s =>
+        `<i class="lv-bar" data-lane="${s.lane}" data-id="${s.id}" title="${esc(s.label)} ${s.start}~${s.end}ms"
+            style="left:${pct(s.start, axis)};width:${pct(s.end - s.start, axis)}"></i>`).join('');
+      return `<div class="lv-lane"><span class="lv-lane-name">${esc(lane.label)}</span><div class="lv-track">${bars}</div></div>`;
+    }).join('');
+    const marks = Object.values(r.marks).map(t => `<i class="lv-mark" style="left:${pct(t, axis)}"></i>`).join('');
+    return `${lanes}${marks}<i class="lv-headbox"><i class="lv-head"></i></i>`;
+  }
+
+  function controlsHtml(opts){
+    const ids = LoadModel.FIXES.filter(f => (opts.fixes || []).includes(f.id));
+    const fixes = ids.length ? `<div class="picker">${ids.map(f =>
+      `<button class="pick" data-fix="${f.id}" aria-pressed="false">${esc(f.label)}</button>`).join('')}</div>` : '';
+    const all = opts.all ? '<button class="sm" data-all>전부 켜기</button> ' : '';
+    const reset = fixes ? '<button class="sm ghost" data-reset>↺ 되돌리기</button>' : '';
+    const others = fixes ? '<p class="lv-others" hidden><span></span> <button class="sm ghost" data-clear>모두 끄기</button></p>' : '';
+    return fixes + all + reset + others;
+  }
+
+  function mount(el, opts = {}){
+    if(el._loadView) el._loadView.destroy();
+    const frozen = opts.frozen === 'base';
+    const shown = frozen ? { ...opts, fixes: [] } : opts;
+    const shownIds = shown.fixes || [];
+
+    let note = $('.model-note', el);
+    if(!note){
+      note = document.createElement('div');
+      note.className = 'model-note';
+      note.innerHTML = NOTE;
+      el.appendChild(note);
+    }
+    /* 한 문장은 늘 보이고 가정 목록은 접는다. 켠 개선의 대가는 접으면 안 된다. */
+    const tradeOffs = document.createElement('ul');
+    const fold = document.createElement('details');
+    fold.innerHTML = '<summary>가정 자세히 보기</summary><ul></ul>';
+    const assumptions = $('ul', fold);
+    note.append(tradeOffs, fold);
+
+    const root = document.createElement('div');
+    root.className = 'lv';
+    root.dataset.running = 'false';
+    root.innerHTML = `${controlsHtml(shown)}
+      <div class="lv-strip"></div>
+      <div class="lv-time" role="img"></div>
+      <input class="lv-scrub" type="range" min="0" step="1" aria-label="타임라인 위치">
+      <div class="lv-bar-row">
+        <button class="sm ghost" data-play>▶ 재생</button>
+        <span class="lv-now"></span>
+        <span class="lv-cls"></span>
+      </div>`;
+    note.parentNode.insertBefore(root, note);
+
+    const strip = $('.lv-strip', root), time = $('.lv-time', root), scrub = $('.lv-scrub', root);
+    const now = $('.lv-now', root), cls = $('.lv-cls', root), playBtn = $('[data-play]', root);
+    playBtn.hidden = reducedMotion();
+
+    let result, axis, frames = [], head = null;
+    let pos = 0, running = false, raf = 0, last = 0, started = false, resume = false;
+
+    function setRunning(on){
+      running = on;
+      root.dataset.running = on ? 'true' : 'false';
+      playBtn.textContent = on ? '⏸ 멈춤' : '▶ 재생';
+    }
+    function stop(){
+      cancelAnimationFrame(raf);
+      setRunning(false);
+    }
+    function tick(t){
+      pos = Math.min(axis, pos + (t - last) * axis / PLAY_MS);
+      last = t;
+      paint();
+      if(pos >= axis) stop();
+      else raf = requestAnimationFrame(tick);
+    }
+    function play(){
+      if(running || reducedMotion()) return;
+      if(pos >= axis) pos = 0;
+      setRunning(true);
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+    function seek(t){
+      resume = false;
+      started = true;
+      stop();
+      pos = Math.max(0, Math.min(axis, t));
+      paint();
+    }
+
+    /* 재생 중 매 프레임 돈다. 재생선은 transform 으로 옮겨 레이아웃을 돌리지 않는다. */
+    function paint(){
+      const t = Math.round(pos);
+      head.style.transform = `translateX(calc(${pct(pos, axis)} - 1px))`;
+      scrub.value = t;
+      frames.forEach(f => { f.el.dataset.past = t >= f.t ? '1' : '0'; });
+      const active = result.spans.filter(s => s.start <= t && t < s.end).map(s => s.label);
+      now.textContent = `${t}ms · ${active.join(', ') || '대기'}`;
+    }
+
+    function render(state){
+      const net = frozen ? LoadModel.DEFAULTS : state.net;
+      const fixes = frozen ? [] : state.fixes;
+      result = LoadModel.simulate({ net, fixes });
+      /* 축은 같은 조건의 기준 로드에 맞춘다. 고칠수록 막대가 왼쪽으로 줄어드는 것이 보여야 한다. */
+      const end = r => Math.max(...r.spans.map(s => s.end), ...Object.values(r.marks));
+      axis = Math.ceil(Math.max(end(result), end(LoadModel.simulate({ net }))) / 100) * 100;
+
+      strip.innerHTML = framesHtml(result, fixes.includes('reserveSlots'));
+      frames = $$('[data-step]', strip).map(b => ({ el: b, t: Number(b.dataset.step) }));
+      time.innerHTML = timeHtml(result, axis);
+      time.setAttribute('aria-label', '로드 타임라인. ' +
+        MOMENTS.map(m => `${m.name} ${m.id === 'banner' ? spanEnd(result, 'banner') : result.marks[m.id]}ms`).join(', '));
+      head = $('.lv-head', time);
+      scrub.max = axis;
+      cls.textContent = `모델 CLS ${result.cls} · 단순 합`;
+      const lines = list => list.map(a => `<li>${esc(a)}</li>`).join('');
+      tradeOffs.innerHTML = lines(result.tradeOffs);
+      tradeOffs.hidden = !result.tradeOffs.length;
+      assumptions.innerHTML = lines(result.assumptions.filter(a => !result.tradeOffs.includes(a)));
+
+      $$('[data-fix]', root).forEach(b => {
+        const on = fixes.includes(b.dataset.fix);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      /* 상태는 장 사이에 이어지므로, 이 자리에 버튼이 없는 개선도 값에 들어 있다는 것을 보인다. */
+      const elsewhere = LoadModel.FIXES.filter(f => fixes.includes(f.id) && !shownIds.includes(f.id));
+      const others = $('.lv-others', root);
+      if(others){
+        others.hidden = !elsewhere.length;
+        $('span', others).textContent = `다른 장에서 켠 개선 ${elsewhere.length}개: ${elsewhere.map(f => f.label).join(', ')}`;
+      }
+
+      if(!running && !started) pos = reducedMotion() ? axis : 0;
+      pos = Math.min(pos, axis);
+      paint();
+    }
+
+    root.addEventListener('click', e => {
+      const hit = sel => e.target.closest(sel);
+      const step = hit('[data-step]'), fix = hit('[data-fix]');
+      if(step) seek(Number(step.dataset.step));
+      else if(fix) Sim.setFix(fix.dataset.fix, fix.getAttribute('aria-pressed') !== 'true');
+      else if(hit('[data-all]')) Sim.setFixes(opts.fixes);
+      else if(hit('[data-reset]')) Sim.setFixes(Sim.get().fixes.filter(id => !shownIds.includes(id)));
+      else if(hit('[data-clear]')) Sim.reset();
+      else if(hit('[data-play]')){
+        resume = false;
+        started = true;
+        if(running) stop(); else play();
+      }
+    });
+    root.addEventListener('input', e => {
+      if(e.target === scrub) seek(Number(scrub.value));
+    });
+
+    const unsubscribe = frozen ? () => {} : Sim.subscribe(render);
+    render(Sim.get());
+
+    const observer = new IntersectionObserver(entries => {
+      const entry = entries[entries.length - 1];   // 한 번에 여럿 오면 마지막이 현재 상태다
+      if(!entry.isIntersecting){
+        if(running){ resume = true; stop(); }
+      } else if(resume || (!started && !reducedMotion())){
+        resume = false;
+        started = true;
+        play();
+      }
+    }, { threshold: 0.2 });
+    observer.observe(root);
+
+    el._loadView = {
+      destroy(){
+        stop();
+        observer.disconnect();
+        unsubscribe();
+        root.remove();
+        tradeOffs.remove();
+        fold.remove();
+        delete el._loadView;
+      },
+    };
+    return el._loadView;
+  }
+
+  return { mount };
+})();
+window.LoadView = LoadView;
+
+
+/* ==== 5장 · 파서와 스캐너 (D4) ========================================
+   시간이 아니라 순서만 보인다.
+   line 은 스캐너가 읽은 줄, parser 는 파서가 처리 중인 줄이다.
+   discovered 는 그 단계에 스캐너가 찾은 것, late 는 CSS나 JS가 처리된 뒤에야 요청된 것이다.
+   ==================================================================== */
+const Scanner = (() => {
+  const LINES = [
+    '<head>',
+    '  <link rel="stylesheet" href="/css/list.css">',
+    '  <script src="/js/app.js"><\/script>',
+    '</head>',
+    '<body>',
+    '  <img src="/img/hero.jpg" alt="대표 상품">',
+    '  <div class="promo"></div>',
+    '  <img src="/img/item-01.jpg" alt="상품 1">',
+    '  <div class="reco"></div>',
+    '</body>',
+  ];
+  const RESOURCES = [
+    { id: 'css',      label: 'list.css',            line: 2 },
+    { id: 'js',       label: 'app.js',              line: 3 },
+    { id: 'hero',     label: 'hero.jpg',            line: 6 },
+    { id: 'css-bg',   label: '.promo의 배경 이미지', line: 7 },
+    { id: 'item',     label: 'item-01.jpg',         line: 8 },
+    { id: 'js-image', label: '.reco에 넣는 추천 이미지', line: 9 },
+  ];
+  const step = (line, parser, note, more = {}) =>
+    ({ line, parser, note, discovered: [], late: [], blocked: false, cssReady: false, ...more });
+  const STEPS = [
+    step(1, 1, '첫 조각이 도착했습니다. 파서가 토큰을 DOM 노드로 바꾸기 시작합니다.'),
+    step(2, 2, 'list.css를 요청합니다. 파서는 이 줄에서 멈추지 않고 다음 줄로 갑니다.', { discovered: ['css'] }),
+    step(3, 3, '동기 스크립트입니다. app.js가 도착해 돌 때까지 파서가 멈춥니다. 앞선 CSS가 끝나지 않았으면 실행도 그 뒤입니다.', { discovered: ['js'], blocked: true }),
+    step(6, 3, '파서는 3번 줄에 멈춰 있는데 스캐너는 앞을 읽어 hero.jpg를 찾았습니다.', { discovered: ['hero'], blocked: true }),
+    step(7, 3, '이 줄의 마크업에는 이미지 주소가 없습니다. 주소는 list.css 안에 있고, 스캐너는 CSS 파일을 읽지 않습니다.', { blocked: true }),
+    step(8, 3, 'item-01.jpg도 찾았습니다. 파서는 아직 이 줄의 존재를 모릅니다.', { discovered: ['item'], blocked: true }),
+    step(9, 3, '빈 요소입니다. 여기에 들어갈 이미지는 아직 어디에도 적혀 있지 않습니다.', { blocked: true }),
+    step(10, 3, 'CSS가 도착해 CSSOM이 준비되었습니다. 이제 app.js가 실행됩니다.', { blocked: true, cssReady: true }),
+    step(10, 6, '스크립트가 끝나 파서가 다시 움직입니다. hero.jpg는 이미 출발해 있습니다.', { cssReady: true }),
+    step(10, 7, 'CSS를 처리한 브라우저가 .promo의 배경 이미지를 요청합니다. 스캐너가 찾은 것이 아닙니다.', { late: ['css-bg'], cssReady: true }),
+    step(10, 10, '파서가 문서 끝에 닿았습니다.', { cssReady: true }),
+    step(10, 10, '문서가 준비된 뒤 app.js가 만든 이미지가 이제야 요청됩니다. 스캐너는 끝까지 이 이미지를 보지 못했습니다.', { late: ['js-image'], cssReady: true }),
+  ];
+  const clamp = i => Math.max(0, Math.min(STEPS.length - 1, i));
+  const upTo = (i, key) => STEPS.slice(0, clamp(i) + 1).flatMap(s => s[key]);
+  return { LINES, RESOURCES, STEPS, discoveredBy: i => upTo(i, 'discovered'), lateBy: i => upTo(i, 'late') };
+})();
+window.Scanner = Scanner;
+
+
+/* ==== 16장 · srcset 선택기 (D11) =====================================
+   슬롯 폭 × DPR 을 덮는 후보 중 가장 작은 것을 고르고, 없으면 가장 큰 후보를 고른다.
+   표준은 선택을 구현에 맡겼다. 이 규칙은 단순화이고 데모 안에 그렇게 적는다.
+   ==================================================================== */
+const Srcset = (() => {
+  const CANDIDATES = [400, 800, 1200, 1600].map(w => ({ name: `hero-${w}.jpg`, w }));
+  const SIZES = [
+    { id: 'list', label: '(min-width: 768px) 400px, 100vw', slot: v => (v >= 768 ? 400 : v) },
+    { id: 'half', label: '50vw', slot: v => v / 2 },
+    { id: 'full', label: '100vw', slot: v => v },
+  ];
+  const DPRS = [1, 1.5, 2, 3];
+
+  function pick({ candidates, slotPx, dpr }){
+    const neededPx = Math.ceil(slotPx * dpr);
+    const sorted = [...candidates].sort((a, b) => a.w - b.w);
+    const hit = sorted.find(c => c.w >= neededPx) || sorted[sorted.length - 1];
+    return { name: hit.name, w: hit.w, neededPx };
+  }
+  function slotPx({ sizes, viewport }){
+    return SIZES.find(s => s.id === sizes).slot(viewport);
+  }
+  return { CANDIDATES, SIZES, DPRS, pick, slotPx };
+})();
+window.Srcset = Srcset;
+
+
+/* ==== 3장 · 첫 왕복 계산기 (D3) ======================================
+   왕복 수와 시간은 LoadModel.transfer 의 값이고, 줄별 크기는 transfer 가 쓰는 LoadModel.windowSizes 의
+   값이다. 여기서 다시 계산하지 않는다. Sim 의 상태와 무관한 이 자리의 조작이다.
+   데운 연결의 배수는 모델값이다.
+
+   덱: 가이드의 즉시 실행 함수를 마운트 id 를 받는 함수로 바꿨다. #slowPresets 는 마운트 안의
+   [data-presets] 로 찾는다. 나머지 본문은 그대로이고 끝에 비트 컨트롤러를 붙였다.
+   ==================================================================== */
+/* 비트마다 고르는 파일 크기. RTT 는 모델의 기본값으로 둔다. 대장 s10 의 순서다. */
+const RTT_BEATS = [{ kb: 60 }, { kb: 380 }, { kb: 500 }, { kb: 10 }, { kb: 500, warm: true }];
+function wireRtt(mountId){
+  const root = $('#' + mountId); if(!root) return null;
+  const { segment, initSegments, warmFactor } = LoadModel.WINDOW;
+  const { rttMs, mbps } = LoadModel.DEFAULTS;
+  const PRESETS = ['html', 'css', 'js', 'lcpImage'];
+  const state = { rttMs, kb: LoadModel.RESOURCES.html.bytes / 1000, warm: false };
+  const field = name => $(`[data-cw="${name}"]`, root);
+  const out = name => $(`[data-out="${name}"]`, root);
+  const initial = segment * initSegments;
+
+  function draw(){
+    const bytes = state.kb * 1000;
+    const { rounds, ms } = LoadModel.transfer({ bytes, rttMs: state.rttMs, mbps, warm: state.warm });
+    out('rounds').textContent = `${rounds}번`;
+    out('after').textContent = `${ms}ms`;
+    out('arrive').textContent = `${state.rttMs + ms}ms`;
+    $('[data-show="rtt"]', root).textContent = `${state.rttMs}ms`;
+    $('[data-show="kb"]', root).textContent = `${state.kb}KB`;
+    const sizes = LoadModel.windowSizes(bytes, state.warm);
+    const widest = Math.max(...sizes);
+    $('.cw-rounds', root).innerHTML = sizes.map((b, i) =>
+      `<li data-bytes="${b}"><span>왕복 ${i + 1} · ${b / 1000}KB</span><i style="width:${(b / widest * 100).toFixed(1)}%"></i></li>`).join('');
+    field('rtt').value = state.rttMs;
+    field('kb').value = state.kb;
+    field('warm').setAttribute('aria-pressed', state.warm ? 'true' : 'false');
+    field('warm').classList.toggle('on', state.warm);
+    $$('[data-preset]', root).forEach(b => {
+      const on = LoadModel.RESOURCES[b.dataset.preset].bytes === bytes;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  const rtt = LoadModel.NET_FIELDS.find(f => f.key === 'rttMs');
+  Object.assign(field('rtt'), { min: rtt.min, max: rtt.max, step: rtt.step });
+  field('warm').textContent = `데운 연결 · 초기 윈도우 ${warmFactor}배 (모델값)`;
+  $('[data-presets]', root).innerHTML = PRESETS.map(id => {
+    const r = LoadModel.RESOURCES[id];
+    return `<button class="pick" data-preset="${id}" aria-pressed="false">${esc(r.label)} ${r.bytes / 1000}KB</button>`;
+  }).join('');
+  $('.model-note ul', root).innerHTML = [
+    `초기 윈도우: ${initSegments}세그먼트 × ${segment}B = ${initial}B입니다. RFC 6928이 제안한 상한입니다. 이 RFC는 실험 문서이고 실제 값은 서버 구현에 따라 다릅니다.`,
+    '증가: 왕복마다 두 배로 늘어난다고 가정합니다. RFC 5681이 정한 것은 ACK당 증가 폭의 상한입니다. 패킷 손실은 없다고 둡니다.',
+    `시간: 대역폭 ${mbps}Mbps로 계산합니다. 윈도우를 보내는 시간이 RTT보다 길면 그때부터는 대역폭이 시간을 정합니다.`,
+    '왕복 수: 요청에 답해 첫 윈도우가 오는 왕복까지 셉니다. 연결은 이미 열려 있고 서버 처리 시간은 0으로 둡니다.',
+    `데운 연결: 초기 윈도우의 ${warmFactor}배에서 시작한다고 둡니다. 이 배수는 출처가 없는 모델값입니다. 실제 값은 그 연결이 보낸 양과 쉰 시간에 따라 다릅니다.`,
+    'TLS와 헤더 바이트는 세지 않습니다.',
+  ].map(a => `<li>${esc(a)}</li>`).join('');
+
+  root.addEventListener('input', e => {
+    if(e.target === field('rtt')) state.rttMs = Number(e.target.value);
+    else if(e.target === field('kb')) state.kb = Number(e.target.value);
+    else return;
+    draw();
+  });
+  root.addEventListener('click', e => {
+    const preset = e.target.closest('[data-preset]');
+    if(preset) state.kb = LoadModel.RESOURCES[preset.dataset.preset].bytes / 1000;
+    else if(e.target.closest('[data-cw="warm"]')) state.warm = !state.warm;
+    else return;
+    draw();
+  });
+  draw();
+
+  return {
+    n: RTT_BEATS.length,
+    go(k){
+      const b = RTT_BEATS[Math.max(0, Math.min(RTT_BEATS.length - 1, k))];
+      Object.assign(state, { rttMs, kb: b.kb, warm: !!b.warm });
+      draw();
+    },
+  };
+}
+
+/* ==== 5장 · 파서와 스캐너 (D4) · 화면 ================================
+   덱: 가이드의 즉시 실행 함수를 마운트 id 를 받는 함수로 바꿨다. #scanCode 같은 id 는 마운트
+   안의 클래스와 data-scan 으로 찾는다. 나머지 본문은 그대로이고 끝에 비트 컨트롤러를 붙였다.
+   ==================================================================== */
+/* 비트마다 서는 단계(0부터). 대장 s22 의 단계 1, 3, 4, 5, 10, 12 다. */
+const SCAN_BEATS = [0, 2, 3, 4, 9, 11];
+function wireScan(mountId){
+  const PLAY_MS = 1400;
+  const root = $('#' + mountId); if(!root) return null;
+  const code = $('.sc-code', root), res = $('.sc-res', root), noteEl = $('.sc-note', root);
+  const prev = $('[data-scan="prev"]', root), next = $('[data-scan="next"]', root);
+  const playBtn = $('[data-scan="play"]', root), pos = $('[data-scan="pos"]', root);
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const last = Scanner.STEPS.length - 1;
+  let at = 0, timer = 0, running = false, resume = false;
+
+  code.innerHTML = Scanner.LINES.map((l, i) =>
+    `<li data-line="${i + 1}"><span class="sc-num">${i + 1}</span><span class="sc-src">${esc(l)}</span></li>`).join('');
+  playBtn.hidden = reduced();
+
+  function draw(){
+    const s = Scanner.STEPS[at];
+    root.dataset.step = at;
+    $$('li', code).forEach(li => {
+      const n = Number(li.dataset.line);
+      $$('.sc-tag', li).forEach(t => t.remove());
+      li.toggleAttribute('data-on', n === s.parser || n === s.line);
+      if(n === s.parser) li.insertAdjacentHTML('beforeend', `<span class="sc-tag" data-who="parser">파서${s.blocked ? ' 멈춤' : ''}</span>`);
+      if(n === s.line) li.insertAdjacentHTML('beforeend', '<span class="sc-tag" data-who="scanner">스캐너</span>');
+    });
+    noteEl.textContent = s.note;
+    const found = Scanner.discoveredBy(at), late = Scanner.lateBy(at);
+    res.innerHTML = Scanner.RESOURCES.map(r => {
+      const state = found.includes(r.id) ? 'scanner' : late.includes(r.id) ? 'late' : 'none';
+      const word = { none: '아직 요청 전', scanner: '스캐너가 찾아 요청', late: '처리 뒤에야 요청' }[state];
+      return `<li data-id="${r.id}" data-state="${state}"><span>${esc(r.label)}</span><span class="sc-state">${word}</span></li>`;
+    }).join('');
+    prev.disabled = at === 0;
+    next.disabled = at === last;
+    pos.textContent = `${at + 1} / ${last + 1}단계`;
+  }
+  function setRunning(on){
+    running = on;
+    root.dataset.running = on ? 'true' : 'false';
+    playBtn.textContent = on ? '⏸ 멈춤' : '▶ 재생';
+  }
+  function stop(){ clearTimeout(timer); setRunning(false); }
+  function tick(){
+    at = Math.min(last, at + 1);
+    draw();
+    if(at === last) stop();
+    else timer = setTimeout(tick, PLAY_MS);
+  }
+  function play(){
+    if(running || reduced()) return;
+    if(at === last){ at = 0; draw(); }
+    setRunning(true);
+    timer = setTimeout(tick, PLAY_MS);
+  }
+  function go(i){ resume = false; stop(); at = Math.max(0, Math.min(last, i)); draw(); }
+
+  prev.addEventListener('click', () => go(at - 1));
+  next.addEventListener('click', () => go(at + 1));
+  playBtn.addEventListener('click', () => { resume = false; if(running) stop(); else play(); });
+
+  /* 화면을 벗어나면 멈추고 돌아오면 이어 간다. 저절로 시작하지는 않는다. */
+  new IntersectionObserver(entries => {
+    const seen = entries[entries.length - 1].isIntersecting;
+    if(!seen && running){ resume = true; stop(); }
+    else if(seen && resume){ resume = false; play(); }
+  }, { threshold: 0.2 }).observe(root);
+
+  setRunning(false);
+  draw();
+
+  return {
+    n: SCAN_BEATS.length,
+    go: k => go(SCAN_BEATS[Math.max(0, Math.min(SCAN_BEATS.length - 1, k))]),
+  };
+}
+
+/* ==== 16장 · srcset 선택기 (D11) · 화면 ===============================
+   덱: 가이드의 즉시 실행 함수를 마운트 id 를 받는 함수로 바꿨다. #srcsetView 같은 id 는 마운트
+   안의 클래스와 data-pick 으로 찾는다. 나머지 본문은 그대로이고 끝에 비트 컨트롤러를 붙였다.
+   ==================================================================== */
+/* 대장 s40: 뷰포트 1280 에서 sizes 와 DPR 을 바꾼다. */
+const SRCSET_VIEWPORT = 1280;
+const SRCSET_BEATS = [
+  { sizes: 'list', dpr: 1 }, { sizes: 'list', dpr: 2 }, { sizes: 'list', dpr: 3 }, { sizes: 'full', dpr: 2 },
+];
+function wireSrcset(mountId){
+  const root = $('#' + mountId); if(!root) return null;
+  const { CANDIDATES, SIZES, DPRS } = Srcset;
+  const state = { viewport: 1000, sizes: 'list', dpr: 2 };
+  const view = $('.lv-net input', root), viewOut = $('.lv-net output', root);
+  const bars = $('.ss-list', root), out = $('.mx-list', root);
+  const sizesPick = $('[data-pick="sizes"]', root), dprPick = $('[data-pick="dpr"]', root);
+  const top = CANDIDATES[CANDIDATES.length - 1].w;
+  /* 4:3 사진을 픽셀당 4바이트로 계산한다. */
+  const size = w => ({ h: w * 3 / 4, mb: (w * (w * 3 / 4) * 4 / 1e6).toFixed(1) });
+
+  sizesPick.innerHTML = SIZES.map(s => `<button class="pick" data-sizes="${s.id}"><code>${esc(s.label)}</code></button>`).join('');
+  dprPick.innerHTML = DPRS.map(d => `<button class="pick" data-dpr="${d}">DPR ${d}</button>`).join('');
+
+  function draw(){
+    const slot = Srcset.slotPx(state);
+    const r = Srcset.pick({ candidates: CANDIDATES, slotPx: slot, dpr: state.dpr });
+    view.value = state.viewport;
+    viewOut.textContent = `${state.viewport}px`;
+    const mark = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+    $$('[data-sizes]', sizesPick).forEach(b => mark(b, b.dataset.sizes === state.sizes));
+    $$('[data-dpr]', dprPick).forEach(b => mark(b, Number(b.dataset.dpr) === state.dpr));
+    const need = Math.min(r.neededPx / top * 100, 100).toFixed(2);
+    bars.innerHTML = CANDIDATES.map(c => `<li${c.name === r.name ? ' data-on' : ''}><span class="ss-name">${c.w}w</span>
+      <span class="ss-track"><i class="ss-bar" style="width:${(c.w / top * 100).toFixed(2)}%"></i><i class="ss-need" style="left:calc(${need}% - 2px)"></i></span></li>`).join('');
+    const short = r.w < r.neededPx ? ' · 필요한 폭 이상인 후보가 없어 가장 큰 후보' : '';
+    const { h, mb } = size(r.w);
+    out.dataset.pick = r.name;
+    out.dataset.needed = r.neededPx;
+    out.innerHTML = `<li><span>슬롯 폭</span><span class="mx-v">${slot}px</span></li>
+      <li><span>필요한 폭 (슬롯 × DPR)</span><span class="mx-v">${r.neededPx}px</span></li>
+      <li><span>고른 후보</span><span class="mx-v">${esc(r.name)}${short}</span></li>
+      <li><span>디코딩 뒤 메모리</span><span class="mx-v">${r.w}×${h} · 약 ${mb}MB</span></li>`;
+  }
+  sizesPick.addEventListener('click', e => {
+    const b = e.target.closest('[data-sizes]');
+    if(b){ state.sizes = b.dataset.sizes; draw(); }
+  });
+  dprPick.addEventListener('click', e => {
+    const b = e.target.closest('[data-dpr]');
+    if(b){ state.dpr = Number(b.dataset.dpr); draw(); }
+  });
+  view.addEventListener('input', () => { state.viewport = Number(view.value); draw(); });
+  draw();
+
+  return {
+    n: SRCSET_BEATS.length,
+    go(k){
+      Object.assign(state, { viewport: SRCSET_VIEWPORT }, SRCSET_BEATS[Math.max(0, Math.min(SRCSET_BEATS.length - 1, k))]);
+      draw();
+    },
+  };
+}
+
+/* ==== D1 · 비트 컨트롤러 =============================================
+   LoadView 를 비트에 매단다. 가이드는 LoadView.mount 를 장마다 한 줄씩 불렀고, 덱은 그 자리를
+   wireLoad 가 맡는다. opts 의 beats 를 뺀 나머지(fixes · all · frozen)는 mount 에 그대로 간다.
+
+   beats[k] 는 {fixes?, at?} 이다.
+   - fixes: 이 비트 뒤 Sim 에 켜져 있을 개선의 전부. 덧셈이 아니라 그 비트의 상태 그 자체다.
+     비트 0 에서 fixes 를 정하지 않았으면 빈 목록에서 시작한다. 어느 비트도 fixes 를 정하지
+     않는 자리(Hero 처럼 frozen 인 자리)는 Sim 을 건드리지 않는다.
+   - at: 재생선을 세울 시점(LoadView 의 MOMENTS id: ttfb · fcp · lcp · firstInput · banner).
+     정하지 않으면 타임라인의 끝에 세워 모든 장면을 보인다.
+   go(k) 는 0 부터 k 까지 가장 최근 값을 다시 적용한다. 그래서 다른 장에서 Sim 을 바꾸고
+   돌아와도, ← 로 들어와도 화면은 그 비트의 것이다. 재생선을 세우면 LoadView 의 자동 재생도
+   멈춘다(seek 가 started 를 세운다).
+   ==================================================================== */
+function wireLoad(mountId, opts = {}){
+  const el = $('#' + mountId); if(!el) return null;
+  const { beats = [{}], ...view } = opts;
+  LoadView.mount(el, view);
+  const root = $('.lv', el), scrub = $('.lv-scrub', root);
+  const ownsSim = !view.frozen && beats.some(b => b.fixes);
+  const latest = (list, key) => { const hit = list.filter(b => b[key]).pop(); return hit && hit[key]; };
+  return {
+    n: beats.length,
+    go(k){
+      const upto = beats.slice(0, Math.max(0, Math.min(beats.length - 1, k)) + 1);
+      if(ownsSim) Sim.setFixes(latest(upto, 'fixes') || []);
+      const frame = $(`.lv-frame[data-mark="${latest(upto, 'at')}"]`, root);
+      if(frame) frame.click();
+      else { scrub.value = scrub.max; scrub.dispatchEvent(new Event('input', { bubbles: true })); }
+    },
+  };
+}
+
+/* 7장 렌더 블로킹 토글. 가이드의 LoadView.mount($('#blockDemo'), {fixes: [...]}) 자리다.
+   비트는 대장 s30 의 다섯 조합이다: 없음, Critical CSS, defer, 둘 다, swap 까지. */
+const BLOCK_FIXES = ['criticalCss', 'fontSwap', 'deferJs'];
+const BLOCK_BEATS = [
+  { fixes: [] }, { fixes: ['criticalCss'] }, { fixes: ['deferJs'] },
+  { fixes: ['criticalCss', 'deferJs'] }, { fixes: ['criticalCss', 'deferJs', 'fontSwap'] },
+];
+function wireBlock(mountId){
+  return wireLoad(mountId, { fixes: BLOCK_FIXES, beats: BLOCK_BEATS });
+}
+
 function registerAssets(){
+  /* 1부 데모. 자리는 대장의 자산 칸이 정했다. 장의 제목과 대본은 6번 작업이 쓴다. */
+  registerBeats('s02', wireLoad('heroSim', {
+    frozen: 'base', beats: [{ at: 'ttfb' }, { at: 'fcp' }, { at: 'firstInput' }, { at: 'lcp' }],
+  }));
+  registerBeats('s10', wireRtt('slowDemo'));
+  registerBeats('s22', wireScan('scanDemo'));
+  registerBeats('s30', wireBlock('blockDemo'));
+  registerBeats('s36', wireSrcset('srcsetDemo'));   // 대장의 자리는 s40. 뼈대에 아직 그 장이 없다
   registerBeats('a01', wireQuizBank('a01'));
 }
 
