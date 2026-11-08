@@ -1299,7 +1299,7 @@ def test_the_deck_and_the_checker_agree_on_every_slide_time(page, deck):
 # --- 넘치지 않는 서랍은 키를 먹지 않는다 (I1 후속) ----------------------------
 
 def non_overflowing_notes_slide(pg):
-    """대본이 서랍 안에 다 들어가는 슬라이드. 예순일곱 중 쉰한 장이 그렇다.
+    """대본이 서랍 안에 다 들어가는 슬라이드. 어느 덱이든 대부분의 장이 그렇다.
 
     앞뒤 양쪽으로 움직일 수 있어야 네 키를 다 잴 수 있으므로 첫 장과 끝 장은 뺀다.
     비트가 하나뿐인 장만 고른다. 비트가 남은 장에서 PageDown 은 장이 아니라 비트를 넘기는
@@ -1326,8 +1326,8 @@ def test_a_notes_drawer_that_fits_does_not_eat_the_navigation_keys(page, deck):
     """넘치지 않는 서랍은 굴릴 것이 없으므로 키를 가져가면 안 된다.
 
     열려 있다는 이유만으로 넘겨주면, 그 키는 창을 굴리지도 못하고 덱을 넘기지도
-    못한 채 그냥 죽는다. 서랍이 넘치는 장은 예순일곱 중 열여섯뿐이라 나머지
-    쉰한 장에서 네 키가 전부 무반응이었다. 그중 PageDown·PageUp 은 발표자용
+    못한 채 그냥 죽는다. 서랍이 넘치는 장은 일부뿐이라 나머지
+    대부분의 장에서 네 키가 전부 무반응이었다. 그중 PageDown·PageUp 은 발표자용
     리모컨이 보내는 키이고, 서랍은 발표하는 내내 열어 두는 물건이다."""
     page.goto('file://' + deck)
     i = non_overflowing_notes_slide(page)
