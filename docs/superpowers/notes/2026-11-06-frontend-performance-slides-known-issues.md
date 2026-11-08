@@ -16,12 +16,13 @@
 | `Deck.isPause(el)`, `Deck.isSpoken(el)` | 새로 추가. `isSpoken`은 본편이면서 `.pause`가 아닌 장이다 |
 | `plannedUpTo`, `plannedThrough` | `isMain` 대신 `isSpoken`으로 센다. `.pause` 장은 대본이 달려 있어도 0초다 |
 | `Deck.go` | `settleClock(slide)` 호출 추가 |
-| `startClock`, `stopClock`, `settleClock`, `resumeAfterPause` | 새로 추가. `.pause` 장에 들어가면 돌던 시계를 세우고, 대본 있는 장에 닿으면 재개한다 |
+| `startClock`, `stopClock`, `settleClock`, `resumeAfterPause` | 새로 추가. `isSpoken`이 아닌 장(`.pause` 장과 부록)에 들어가면 돌던 시계를 세우고, 본편의 대본 있는 장에 닿으면 재개한다. 처음에는 `.pause` 장만 봤고, 최종 리뷰 M1에서 부록도 멈추게 바꿨다 |
 | `toggleTimer` | 위 두 함수를 쓰고, 예약된 재개를 지운다 |
-| `createCountdown(slide)` | 새로 추가. `data-countdown`이 있는 장의 `ON_ENTER`로 `init()`이 등록한다 |
+| `createCountdown(slide)` | 새로 추가. `data-countdown`이 있는 장의 `ON_ENTER`로 `init()`이 등록한다. 끝나는 시각은 처음 들어올 때 잡고, 끝나기 전에 다시 들어오면 그대로 쓴다(최종 리뷰 M2) |
 | `toggleOverview` | `.pause` 장의 0:00을 노란색으로 칠하지 않는다 |
-| `openFromHash()` | 새로 추가. `init()`의 `Deck.go(0)`을 대신한다 |
+| `openFromHash()` | 새로 추가. `init()`의 `Deck.go(0)`을 대신한다. `init()`이 `hashchange`에도 건다(최종 리뷰 M7) |
 | `Deck.held`, `Deck.holdKeys(from, to)` | 새로 추가 (Task 5). 메인 스레드 점유 데모가 막은 구간을 받아 둔다 |
+| 주석 | 방어적 프로그래밍 덱의 장 id와 장 수(`s52`를 마지막 장으로 부른 곳, `a10`의 `<select>`, "예순일곱", 53·67·14장)를 역할로 고쳐 적거나 "코어를 처음 만든 덱에서 일어난 일"로 밝혔다(최종 리뷰 M5). 동작은 그대로다 |
 | `onKey` | 맨 앞에 한 줄 추가 (Task 5). `e.timeStamp`가 `Deck.held` 구간 안이면 그 키를 버린다. 막힌 동안 연타한 `→`가 점유 뒤 여러 장을 넘기지 않게 한다 |
 
 `DECK:STAGE:CSS`:
@@ -36,8 +37,9 @@
 ## 2. 동작 판단
 
 - 대본 없는 장에서 `T`로 시계를 켜면 그 장에서 시계가 돈다. `T`를 누르면 예약된 재개는 지워진다.
-- 카운트다운은 들어올 때마다 `data-countdown` 값에서 다시 시작한다. 쉬는 시간 중에 `←`로 나갔다 돌아오면 10:00으로 돌아간다.
-- `openFromHash()`는 처음 열 때만 읽는다. `hashchange`는 듣지 않으므로 열린 덱에서 주소만 바꾸면 움직이지 않는다.
+- 부록은 대본 없는 장처럼 시계를 멈춘다. 질의응답 장에서 `→`나 `A`로 부록에 들어가도 시계는 멈춘 채로 있고, 본편의 대본 있는 장으로 돌아오면 재개한다.
+- 카운트다운의 끝나는 시각은 처음 들어올 때 잡는다. 쉬는 시간 중에 `←`로 나갔다 돌아오면 남은 시간이 이어지고, 떠나 있던 시간도 쉬는 시간에 든다. 끝난 뒤(초과 표시 중)에 나갔다 다시 들어오면 `data-countdown` 값에서 새로 시작한다. 덱을 새로 열어도 새로 시작한다.
+- `openFromHash()`는 처음 열 때와 `hashchange` 때 읽는다. 열어 둔 탭에서 주소 끝에 `#check1`을 붙이고 Enter를 치면 그 장으로 간다. 덱은 장을 넘길 때 주소를 쓰지 않으므로 두 동작이 서로를 부르지 않는다.
 
 ## 3. 임시로 넣은 것: 모두 걷어 냄 (Task 7)
 

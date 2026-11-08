@@ -1525,8 +1525,25 @@ def test_skipping_past_a_pause_slide_resumes_the_clock(page, fe_deck):
     # 들렀다가 그다음 장들을 건너뛰어 나가는 길. ↓ 와 번호 점프가 이 길을 탄다
     goto(page, q1)
     assert not clock_running(page)
-    goto(page, index_of(page, 'a01'))
+    _go_slide(page, 's70')
     assert clock_running(page), '멈춘 장에서 멀리 건너뛰었더니 시계가 재개되지 않았다'
+
+
+def test_entering_the_appendix_from_qa_keeps_the_clock_stopped(page, fe_deck):
+    """부록은 대본 없는 장처럼 시계를 멈춘다. 질의응답 장에서 → 나 A 로 부록에 들어가도
+    시계가 다시 돌면 본편이 끝난 발표자가 늦음으로 표시된다. 본편으로 돌아오면 재개한다."""
+    for key in ('ArrowRight', 'a'):
+        page.goto('file://' + fe_deck)
+        _go_slide(page, 'check2')
+        page.keyboard.press('t')
+        assert clock_running(page)
+        _go_slide(page, 'qa')
+        assert not clock_running(page)
+        page.keyboard.press(key)
+        assert page.evaluate('Deck.slides[Deck.index].id') == 'a01'
+        assert not clock_running(page), 'qa 에서 %s 로 부록에 들어갔더니 시계가 돈다' % key
+        _go_slide(page, 'check2')
+        assert clock_running(page), '부록에서 본편으로 돌아왔는데 시계가 멈춰 있다'
 
 
 def test_a_pause_slide_entered_with_a_stopped_clock_does_not_start_it(page, fe_deck):
@@ -1598,11 +1615,14 @@ def test_break_countdown_starts_on_enter_and_shows_overrun_without_changing_plan
     page.wait_for_timeout(1300)
     assert countdown_text(page) in ('9:59', '9:58'), '들어왔는데 카운트다운이 안 간다'
 
-    # 십 분을 기다리는 대신 시작값을 줄여 다시 들어온다. 들어올 때마다 그 값에서 시작한다
     _go_slide(page, 'q1')
     left = countdown_text_hidden(page)
     page.wait_for_timeout(1300)           # 표시가 초 단위라 1초를 넘겨 기다려야 잡힌다
     assert countdown_text_hidden(page) == left, '떠난 장의 카운트다운이 화면 밖에서 돈다'
+
+    # 십 분을 기다리는 대신 시작값을 줄인 덱을 새로 열어 들어간다
+    page.goto('about:blank')
+    page.goto('file://' + fe_deck)
     page.evaluate('document.getElementById("break").dataset.countdown = "1"')
     _go_slide(page, 'break')
     assert countdown_text(page) == '0:01'
@@ -1613,6 +1633,29 @@ def test_break_countdown_starts_on_enter_and_shows_overrun_without_changing_plan
 
     assert page.evaluate('Deck.plannedTotal()') == planned, '초과가 예정 시간을 바꿨다'
     assert elapsed_now(page) == 0, '쉬는 시간이 경과에 들어갔다'
+
+
+def test_break_countdown_continues_after_leaving_and_coming_back(page, fe_deck):
+    """쉬는 시간 화면에서 ← 를 잘못 눌렀거나 질문에 답하려 앞 장을 열었다 돌아와도 남은
+    시간은 그대로 이어진다. 끝난 뒤에 다시 들어오면 새 쉬는 시간으로 처음부터 센다."""
+    page.goto('file://' + fe_deck)
+    _go_slide(page, 'break')
+    page.wait_for_timeout(1300)
+    _go_slide(page, 'q1')
+    page.wait_for_timeout(1300)           # 떠나 있는 동안에도 시간은 흐른다
+    _go_slide(page, 'break')
+    text = countdown_text(page)
+    assert text in ('9:58', '9:57'), '돌아왔더니 카운트다운이 %s 이다' % text
+
+    page.goto('about:blank')
+    page.goto('file://' + fe_deck)
+    page.evaluate('document.getElementById("break").dataset.countdown = "1"')
+    _go_slide(page, 'break')
+    page.wait_for_timeout(1300)
+    assert countdown_text(page).startswith('+')
+    _go_slide(page, 'q1')
+    _go_slide(page, 'break')
+    assert countdown_text(page) == '0:01', '끝난 쉬는 시간에 다시 들어왔는데 새로 시작하지 않는다'
 
 
 def countdown_text_hidden(pg):
@@ -1650,6 +1693,18 @@ def test_unknown_hash_opens_the_first_slide(page, fe_deck):
         errors = open_with_hash(page, fe_deck, frag)
         assert errors == [], '%r 로 열었더니 오류가 났다: %s' % (frag, errors)
         assert at(page) == (0, 0), '%r 로 열었는데 첫 장이 아니다' % frag
+
+
+def test_changing_the_hash_in_an_open_tab_moves_to_that_slide(page, fe_deck):
+    """강의 뒤 덱을 열어 둔 탭에서 주소 끝에 #check1 을 붙이고 Enter 를 치면 브라우저는
+    문서를 새로 읽지 않고 조각만 바꾼다. 그때도 그 장으로 가야 한다."""
+    open_with_hash(page, fe_deck, '')
+    assert at(page) == (0, 0)
+    page.evaluate('location.hash = "#check1"')
+    page.wait_for_function('Deck.slides[Deck.index].id === "check1"', timeout=2000)
+    page.evaluate('location.hash = "#a05"')
+    page.wait_for_function('Deck.slides[Deck.index].id === "a05"', timeout=2000)
+    assert page.evaluate('Deck.slides.filter(s => s.classList.contains("on")).length') == 1
 
 
 def test_moving_between_slides_does_not_write_the_hash(page, fe_deck):

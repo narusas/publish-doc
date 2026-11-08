@@ -344,6 +344,41 @@ def test_beats_show_the_ledger_values(deck):
     assert deck.errors == []
 
 
+# 재생선이 끝에 서 있지 않으면(비트가 시점을 짚으면) 그 시점의 값만, 끝에 서 있으면
+# 필름스트립의 모든 시점 값을 '이 비트가 보이는 값'으로 읽는다.
+POINTED_MS = r"""m => {
+  const frames = [...document.querySelectorAll('#' + m + ' .lv-frame')];
+  const ms = t => (t.match(/\d+ms/g) || []);
+  if (frames.some(f => f.dataset.past === '0'))
+    return ms(document.querySelector('#' + m + ' .lv-now').textContent).slice(0, 1);
+  return frames.flatMap(f => ms(f.querySelector('.lv-at').textContent));
+}"""
+
+
+def test_load_demo_paragraph_k_talks_about_beat_k(deck):
+    """LoadView 데모 장에서 대본 문단 k 는 비트 k 의 화면을 설명한다. 발표자는 문단마다
+    → 를 누르므로, 문단이 ms 값을 말하면 그 가운데 하나는 비트 k 가 짚는 값이어야 한다.
+    s02 에서 문단이 한 칸씩 밀려 600ms 를 말하는 동안 화면은 2108ms 를 짚은 적이 있다."""
+    load_demos = [(sid, m) for sid, m in DEMOS
+                  if deck.evaluate('m => !!document.querySelector("#" + m + " .lv")', m)]
+    assert [sid for sid, _ in load_demos] == ['s02', 's30', 's89', 's99']
+    wrong = []
+    for sid, mount in load_demos:
+        paras = deck.evaluate('sid => Deck.script[sid]', sid)
+        n = beat_count(deck, sid)
+        assert len(paras) == n, '%s: 문단 %d개, 비트 %d개' % (sid, len(paras), n)
+        for k, para in enumerate(paras):
+            named = re.findall(r'\d+ms', para)
+            if not named:
+                continue
+            go_slide(deck, sid, k)
+            shown = deck.evaluate('(%s)(%s)' % (POINTED_MS, json.dumps(mount)))
+            if not set(named) & set(shown):
+                wrong.append('%s 문단%d 은 %s 를 말하는데 비트%d 는 %s 를 짚는다'
+                             % (sid, k, named, k, shown))
+    assert wrong == [], '\n'.join(wrong)
+
+
 def test_model_values_are_marked(deck):
     """LoadView 가 놓인 장과 모델값을 내는 데모가 놓인 장에는 `모델값` 이 보인다."""
     ids = deck.evaluate('''Deck.slides.filter(s => s.querySelector('.lv, [data-model]'))
