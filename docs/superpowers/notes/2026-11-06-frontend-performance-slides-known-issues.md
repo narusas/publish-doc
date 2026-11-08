@@ -58,7 +58,7 @@ Task 6이 1부 자리표(`s01`~`s36`)를, Task 7이 나머지를 실제 장으�
 
 ## 4. 뒤 작업이 알아야 할 것
 
-- `check_slides`는 Task 7부터 통과한다(본편 110장, 대본 92:07).
+- `check_slides`는 Task 7부터 통과한다(본편 110장, 대본 92:10).
 - `check_dead_css`는 Task 7부터 통과한다. `DECK:STAGE:CSS`에 남아 있던 템플릿 데모의 규칙(`.asm-*`, `.jcard`, `.dia*`, `.todo`, `.kv`, 전과 후의 `.before`·`.after`·`.chg`, Prism의 `pre[class*=language-]` 등)과 그 주석을 걷어 냈다.
 - Prism은 넣지 않았다(`prism-theme`, `prism-src`). 코드 판을 하이라이트할 장이 생기면 템플릿에서 가져오고 `wireDemos`에서 부른다. `wireDemos`는 지금 비어 있다.
 - `wireQuizzes`는 옮기지 않았다. 막의 퀴즈는 `wireQuiz`(Task 6), 부록의 은행은 `wireBankReveal`(Task 7)이 보기 단추를 맡는다.
@@ -132,10 +132,10 @@ Task 7이 그 장의 제목, 대본, `data-act`를 썼다.
 ## 8. 2부 슬라이드, 자기 점검, 부록 (Task 7)
 
 - 4~7막 52장(`s52`~`s103`), `check1`, `check2`, 부록 11장(`a01`~`a11`)을 대장대로 세웠다. 제목, 순서, id, 비트 수는 대장과 같다.
-  막별 대본 초는 4막 605, 5막 819, 6막 707, 7막 589이고 본편 합계는 92:07이다.
+  막별 대본 초는 4막 605, 5막 826, 6막 692, 7막 600이고 본편 합계는 92:10이다.
 - 막의 퀴즈 셋(`s61` `q-pipeline`, `s78` `q-debounce`, `s93` `q-clswindow`)은 1부와 같이 `wireQuiz`로 비트 둘에 묶었다.
 - 부록의 퀴즈 은행(`a09`~`a11`)은 `wireQuizBank`로 한 비트에 한 문제를 세우고, `wireBankReveal`이 보기를 누르면 정답과 해설을 보인다.
-  은행은 비트로 정답을 열지 않는다. 발표자가 청중의 답을 듣고 누른다. 블록은 가이드와 글자까지 같다(`test_appendix_quizzes_are_the_guide_blocks_and_reveal_on_click`).
+  은행은 비트로 정답을 열지 않는다. 발표자가 청중의 답을 듣고 누른다. 비트를 옮기거나 장에 다시 들어오면 표시를 지운다. 블록은 가이드와 글자까지 같다(`test_appendix_quizzes_are_the_guide_blocks_and_reveal_on_click`).
 - 자기 점검 두 장은 세 단계 줄(`.levels`), 개념 열한 개(`.concepts`, 두 열), 다 채운 작은 지도(`.map.mini`)를 24px로 한 장에 세운다.
   작은 지도는 id 대신 `data-acts="6"`으로 채울 막 수를 받고, 증상 줄을 감춘다. `registerAssets`의 `renderMap` 호출이 `data-acts`를 먼저 본다.
 - 코드 조각은 4막 `s57`(CSS 전환), 6막 `s84`(img의 width·height와 CSS 한 줄)뿐이다. 5막과 7막에는 코드가 없다. 5막의 JS는 가이드 링크로 보낸다.

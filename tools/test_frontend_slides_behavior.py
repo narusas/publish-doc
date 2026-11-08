@@ -809,4 +809,9 @@ def test_appendix_quizzes_are_the_guide_blocks_and_reveal_on_click(guide, deck):
       return [q.querySelector('[data-opt="a"]').classList.contains('wrong'),
               q.querySelector('[data-opt="c"]').classList.contains('correct'),
               q.querySelector('.explain').classList.contains('show')]; }''') == [True, True, True]
+    # 다른 장에 갔다가 같은 비트로 돌아오면 표시는 지워져 있다. 정답이 미리 보이면 안 된다.
+    go_slide(deck, 'a09', 0)
+    go_slide(deck, 'a10', 1)
+    assert deck.evaluate('''() => [...document.querySelectorAll('#a10 .opt.correct, #a10 .opt.wrong, #a10 .explain.show')]
+      .length''') == 0, '다시 들어온 퀴즈 은행에 정답 표시가 남아 있다'
     assert deck.errors == []
