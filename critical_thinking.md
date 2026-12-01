@@ -2,7 +2,7 @@
 
 *Critical Thinking When Agents Do the Work*
 
-> 원문: Addy Osmani, "Critical Thinking When Agents Do the Work". 이 글은 원문을 한국어로 옮긴 번역이다.
+> 원문: Addy Osmani ([@addyosmani](https://x.com/addyosmani), X), "Critical Thinking When Agents Do the Work". 이 글은 원문을 한국어로 옮긴 번역이다.
 
 과거에는 비판적 사고란 겸손한 호기심과 건전한 회의적 태도로 새로운 정보를 받아들이고, 다양한 관점을 검토한 뒤 자신만의 의견을 형성하는 것이라고 배웠다. 이것은 여전히 유효하다. 하지만 이제 내 업무의 상당 부분이 에이전트를 통해 이루어지면서, 일상 업무에서 비판적 사고를 강제하는 요소가 점점 사라지고 있다.
 
