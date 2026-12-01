@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>폴더를 옮긴 브랜치에 main을 계속 머지할 수 있나</title>
+<meta name="description" content="장기 브랜치에서 디렉토리를 옮긴 뒤 main을 주기적으로 머지할 때 Git 내부에서 일어나는 일을 객체 저장소, merge-base, rename 감지 순서로 따라가는 인터랙티브 문서.">
+<style>
+:root{
+  --bg:#0b0f17; --panel:#151c2c; --panel-2:#1b2336; --border:#283149; --border-2:#3a4768;
+  --text:#e6ecf5; --dim:#9aa7bd; --mut:#6b7894;
+  --main:#38bdf8; --prj:#c084fc; --base:#fbbf24;
+  --blob:#34d399; --tree:#818cf8; --commit:#f472b6;
+  --ok:#34d399; --warn:#fbbf24; --bad:#f87171;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;line-height:1.7;font-size:16px}
+main{max-width:980px;margin:0 auto;padding:40px 16px 80px}
+h1{font-size:1.75rem;line-height:1.35;margin:0 0 8px}
+h2{font-size:1.3rem;margin:64px 0 8px;padding-top:8px;border-top:1px solid var(--border)}
+h2 .n{color:var(--mut);font-weight:500;margin-right:8px}
+p{margin:10px 0}
+.lead{color:var(--dim)}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{background:var(--panel-2);padding:1px 5px;border-radius:4px}
+.answer{background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--ok);border-radius:10px;padding:14px 18px;margin:20px 0}
+.answer b{color:var(--ok)}
+.box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin:16px 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+button{font:inherit;font-size:.9rem;background:var(--panel-2);color:var(--text);border:1px solid var(--border-2);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--main)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:#0e3a52;border-color:var(--main)}
+.note{color:var(--dim);font-size:.92rem}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.85rem;color:var(--dim);margin:6px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+pre{background:#0f1420;border:1px solid var(--border);border-radius:8px;padding:10px 12px;overflow-x:auto;font-family:var(--mono);font-size:.82rem;line-height:1.55;margin:10px 0;white-space:pre}
+.c-ok{color:var(--ok)} .c-warn{color:var(--warn)} .c-bad{color:var(--bad)} .c-main{color:var(--main)} .c-prj{color:var(--prj)} .c-base{color:var(--base)}
+
+/* ---------- 1. 객체 저장소 ---------- */
+.s1{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+@media (max-width:760px){.s1{grid-template-columns:1fr}}
+.tree-view{font-family:var(--mono);font-size:.82rem;background:#0f1420;border:1px solid var(--border);border-radius:8px;padding:10px;min-height:250px}
+.trow{display:flex;align-items:center;gap:8px;padding:2px 4px;border-radius:5px;white-space:nowrap}
+.trow .nm{flex:1;overflow:hidden;text-overflow:ellipsis}
+.chip{font-family:var(--mono);font-size:.75rem;padding:0 6px;border-radius:4px;border:1px solid;opacity:.85;transition:all .4s}
+.chip.blob{color:var(--blob);border-color:#1f5f4a}
+.chip.tree{color:var(--tree);border-color:#3b3f86}
+.chip.commit{color:var(--commit);border-color:#7a2f5a}
+.chip.fresh{background:#3a2e08;border-color:var(--base);color:var(--base);opacity:1;box-shadow:0 0 0 2px rgba(251,191,36,.25)}
+.trow.fresh{animation:flash 1.2s ease}
+@keyframes flash{0%{background:rgba(251,191,36,.35)}100%{background:transparent}}
+.store{background:#0f1420;border:1px solid var(--border);border-radius:8px;padding:10px;min-height:250px}
+.store h4{margin:0 0 6px;font-size:.88rem;color:var(--dim);font-weight:600}
+.objgrid{display:flex;flex-wrap:wrap;gap:5px}
+.obj{font-family:var(--mono);font-size:.72rem;padding:2px 6px;border-radius:4px;border:1px solid var(--border-2);color:var(--dim);transition:all .4s}
+.obj.blob{border-color:#1f5f4a;color:var(--blob)}
+.obj.tree{border-color:#3b3f86;color:var(--tree)}
+.obj.commit{border-color:#7a2f5a;color:var(--commit)}
+.obj.fresh{background:#3a2e08;border-color:var(--base);color:var(--base);transform:scale(1.06)}
+.obj.pop{animation:pop .5s ease}
+@keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1.06);opacity:1}}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+.stat div{background:var(--panel-2);border-radius:6px;padding:6px 8px;font-size:.8rem;color:var(--dim)}
+.stat b{display:block;font-size:1.1rem;color:var(--text)}
+.callout{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel-2);font-size:.9rem;min-height:3em}
+
+/* ---------- 2. 커밋 그래프 ---------- */
+#graph{width:100%;height:auto;display:block;background:#0f1420;border:1px solid var(--border);border-radius:8px}
+#graph .node{transition:opacity .5s}
+#graph text{font-family:var(--mono);font-size:11px;fill:var(--dim)}
+.stepcap{min-height:5.5em;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel-2);font-size:.93rem}
+.stepcap .tag{display:inline-block;font-size:.78rem;font-family:var(--mono);border-radius:4px;padding:0 6px;margin-right:6px;border:1px solid}
+.dots{display:flex;gap:6px;align-items:center;margin-left:auto}
+.dots span{width:8px;height:8px;border-radius:50%;background:var(--border-2)}
+.dots span.on{background:var(--main)}
+
+/* ---------- 3. 3-way 머지 ---------- */
+.merge3{position:relative}
+.cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px;position:relative;z-index:1}
+@media (max-width:760px){.cols{grid-template-columns:1fr;gap:14px}}
+.col{background:#0f1420;border:1px solid var(--border);border-radius:8px;padding:8px}
+.col h4{margin:0 0 6px;font-size:.85rem;font-weight:600}
+.col h4 small{display:block;color:var(--mut);font-weight:400;font-family:var(--mono);font-size:.75rem}
+.frow{font-family:var(--mono);font-size:.76rem;padding:5px 6px;margin:4px 0;border-radius:5px;border:1px solid transparent;background:var(--panel);transition:all .45s;position:relative;word-break:break-all}
+.frow .bd{float:right;font-size:.68rem;padding:0 5px;border-radius:3px;margin-left:6px;opacity:0;transition:opacity .4s}
+.frow.dim{opacity:.35}
+.frow.del{border-color:var(--bad);background:rgba(248,113,113,.10)}
+.frow.add{border-color:var(--ok);background:rgba(52,211,153,.10)}
+.frow.mod{border-color:var(--main);background:rgba(56,189,248,.10)}
+.frow.ren{border-color:var(--prj);background:rgba(192,132,252,.12)}
+.frow.cfl{border-color:var(--warn);background:rgba(251,191,36,.13)}
+.frow .bd.show{opacity:1}
+.bd.del{background:var(--bad);color:#200}
+.bd.add{background:var(--ok);color:#022}
+.bd.mod{background:var(--main);color:#022}
+.bd.ren{background:var(--prj);color:#203}
+.bd.cfl{background:var(--warn);color:#220}
+#links{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible}
+#links path{fill:none;stroke-width:2;stroke-dasharray:5 4}
+#links text{font-family:var(--mono);font-size:11px;font-weight:700}
+.result{margin-top:14px;background:#0f1420;border:1px dashed var(--border-2);border-radius:8px;padding:8px;transition:opacity .5s}
+.result.hidden{opacity:.15}
+
+/* ---------- 4. 유사도 ---------- */
+.lines{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin:12px 0}
+.lines span{height:26px;border-radius:3px;background:#24304a;transition:background .25s}
+.lines span.chg{background:var(--prj)}
+.slider{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0}
+.slider label{min-width:12em;font-size:.9rem;color:var(--dim)}
+.slider input{flex:1;min-width:180px;accent-color:var(--prj)}
+.meter{position:relative;height:14px;background:#24304a;border-radius:7px;margin:14px 0 6px;overflow:visible}
+.meter .fill{height:100%;border-radius:7px;transition:width .25s,background .25s}
+.meter .th{position:absolute;top:-6px;width:2px;height:26px;background:var(--base);transition:left .25s}
+.meter .th::after{content:attr(data-l);position:absolute;top:26px;left:-20px;font-size:.72rem;color:var(--base);font-family:var(--mono);white-space:nowrap}
+.verdict{margin-top:26px;padding:10px 12px;border-radius:8px;border:1px solid;font-size:.92rem;transition:all .3s}
+.verdict.ok{border-color:var(--ok);background:rgba(52,211,153,.08)}
+.verdict.bad{border-color:var(--bad);background:rgba(248,113,113,.08)}
+
+/* ---------- 5. 케이스 ---------- */
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.case{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;transition:border-color .2s}
+.case:hover{border-color:var(--border-2)}
+.case.open{border-color:var(--main)}
+.case h4{margin:0 0 4px;font-size:.95rem}
+.case .k{font-size:.78rem;font-family:var(--mono);padding:0 6px;border-radius:4px;display:inline-block;margin-bottom:6px}
+.k.ok{background:rgba(52,211,153,.15);color:var(--ok)}
+.k.warn{background:rgba(251,191,36,.15);color:var(--warn)}
+.k.bad{background:rgba(248,113,113,.15);color:var(--bad)}
+.case .more{display:none;font-size:.88rem;color:var(--dim)}
+.case.open .more{display:block}
+.case .more pre{font-size:.74rem;white-space:pre-wrap;word-break:break-all}
+.case .hint{font-size:.78rem;color:var(--mut)}
+.case.open .hint{display:none}
+ul{padding-left:1.2em} li{margin:4px 0}
+
+/* ---------- 6. 사본 ---------- */
+.copies{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:760px){.copies{grid-template-columns:1fr}}
+.cpc{background:#0f1420;border:1px solid var(--border);border-radius:8px;padding:10px;transition:all .45s}
+.cpc.gone{opacity:.3;border-style:dashed}
+.cpc.hit{border-color:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+.cpc .p{font-family:var(--mono);font-size:.8rem;word-break:break-all}
+.cpc .role{font-size:.75rem;color:var(--mut);margin-bottom:4px}
+.cpc .bar{height:8px;background:#24304a;border-radius:4px;margin:8px 0 2px;overflow:hidden}
+.cpc .bar i{display:block;height:100%;background:var(--prj);transition:width .45s}
+.cpc .sv{font-family:var(--mono);font-size:.72rem;color:var(--dim);min-height:1.2em}
+.cpc .fx{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;min-height:22px}
+.cpc .fx span{font-family:var(--mono);font-size:.72rem;padding:1px 6px;border-radius:4px;background:rgba(56,189,248,.15);color:var(--main);border:1px solid var(--main);animation:pop .5s ease}
+.cpc .fx em{font-style:normal;font-size:.72rem;color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+
+<h1>폴더를 옮긴 브랜치에 main을 계속 머지할 수 있나</h1>
+<p class="lead">상황: <code>main</code>에서 <code>PRJ_01</code>을 따서 3개월짜리 개발을 한다. 그 브랜치에서 <code>company/promotion</code>을 <code>company/components/promotion</code>으로 옮겼고, 이후 커밋이 계속 쌓인다. 그 사이 운영 쪽 <code>main</code>은 옛 경로 <code>company/promotion</code>을 그대로 쓰면서 핫픽스를 넣는다. 이 <code>main</code>을 <code>PRJ_01</code>로 주기적으로 머지해도 되는가.</p>
+
+<div class="answer">
+<b>짧은 답:</b> 된다. 다만 Git이 "옮겼다"는 사실을 기록해 두기 때문이 아니다. Git은 이동을 기록하지 않는다. 머지할 때마다 두 스냅샷을 비교해 <em>내용이 비슷한 파일끼리</em> 짝을 지어 "이건 옮겨진 파일"이라고 그때그때 추론한다. 그래서 대부분 자동으로 새 경로에 반영되고, 추론이 빗나가는 몇 가지 경우에만 손이 간다. 아래는 그 추론이 무엇을 재료로, 어떤 순서로 일어나는지를 따라간다.
+</div>
+<p class="note">아래 git 출력은 모두 git 2.55에서 같은 구조의 저장소를 만들어 실제로 돌려 본 결과다. 경로 앞의 <code>company/</code>는 일부 그림에서 생략했다.</p>
+
+<!-- ============================================================ -->
+<h2><span class="n">1</span>Git이 실제로 저장하는 것</h2>
+<p>Git 저장소의 <code>.git/objects</code>에는 세 종류의 객체만 쌓인다. 파일 내용인 <b style="color:var(--blob)">blob</b>, 디렉토리 한 단계의 목록인 <b style="color:var(--tree)">tree</b>, 그리고 최상위 tree 하나와 부모 커밋을 가리키는 <b style="color:var(--commit)">commit</b>. 각 객체의 이름은 내용의 해시다. 내용이 같으면 이름도 같으므로, 같은 객체는 한 번만 저장된다.</p>
+<p>blob에는 파일 이름이 없다. 이름은 그 blob을 가리키는 tree 쪽에 있다. 그러니 파일을 옮기면 blob은 그대로 두고 tree만 새로 만든다. 아래에서 직접 커밋을 만들어 보면 어떤 객체가 새로 생기는지 보인다.</p>
+
+<div class="box">
+  <div class="btns">
+    <button id="s1-edit">Coupon.ts 한 줄 고치고 커밋</button>
+    <button id="s1-move" class="primary">promotion → components/promotion 이동 커밋 (git mv)</button>
+    <button id="s1-reset">처음으로</button>
+  </div>
+  <div class="legend"><span><i style="background:var(--blob)"></i>blob</span><span><i style="background:var(--tree)"></i>tree</span><span><i style="background:var(--commit)"></i>commit</span><span><i style="background:var(--base)"></i>이번 커밋에서 새로 생긴 객체</span></div>
+  <div class="s1">
+    <div>
+      <div class="note" id="s1-head"></div>
+      <div class="tree-view" id="s1-tree"></div>
+    </div>
+    <div class="store">
+      <h4>.git/objects 전체</h4>
+      <div class="stat" id="s1-stat"></div>
+      <div class="objgrid" id="s1-store"></div>
+    </div>
+  </div>
+  <div class="callout" id="s1-msg">처음 커밋 상태다. 버튼을 눌러 커밋을 추가해 본다.</div>
+</div>
+
+<p>이동 커밋을 만들면 새로 생기는 건 tree 몇 개와 commit 하나뿐이다. blob은 0개다. <code>promotion</code> 디렉토리의 tree조차 내용(안에 든 이름과 해시 목록)이 같으므로 해시가 같고, 그대로 재사용된다. 실제 git에서도 그렇다.</p>
+<pre><span class="c-ok">$ git ls-tree -r HEAD~1</span>      # 이동 전
+100644 blob 45b983be36b7...  p/a.ts
+<span class="c-ok">$ git ls-tree -r HEAD</span>        # git mv p c/p 이후
+100644 blob 45b983be36b7...  c/p/a.ts     <span class="c-base">← 같은 blob</span></pre>
+<p>여기서 이 문서의 핵심이 나온다. <b>객체 어디에도 "A를 B로 옮겼다"는 기록이 없다.</b> 이동 전 커밋에는 <code>promotion/Coupon.ts</code>가 있고, 이동 후 커밋에는 <code>components/promotion/Coupon.ts</code>가 있을 뿐이다. <code>git mv</code>는 <code>mv</code> 후 <code>git rm</code> + <code>git add</code>를 한 번에 해주는 편의 명령이고, 저장소에 남는 결과는 똑같다.</p>
+
+<!-- ============================================================ -->
+<h2><span class="n">2</span>머지는 세 개의 스냅샷만 본다</h2>
+<p>커밋은 부모를 가리키므로 커밋들은 그래프를 이룬다. 머지할 때 Git은 두 브랜치 끝(<span class="c-prj">ours</span>, <span class="c-main">theirs</span>)과, 두 브랜치가 공유하는 가장 최근 조상인 <b class="c-base">merge-base</b>를 찾는다. 그리고 이 세 커밋의 스냅샷만으로 결과를 계산한다. 그 사이에 쌓인 개별 커밋들은 머지 계산에 쓰이지 않는다.</p>
+<p>3개월 동안 주기적으로 머지하면 merge-base가 어떻게 움직이는지 단계별로 본다.</p>
+
+<div class="box">
+  <svg id="graph" viewBox="0 0 700 220"></svg>
+  <div class="btns" style="align-items:center;margin-top:10px">
+    <button id="g-prev">◀ 이전</button>
+    <button id="g-next" class="primary">다음 ▶</button>
+    <div class="dots" id="g-dots"></div>
+  </div>
+  <div class="stepcap" id="g-cap"></div>
+</div>
+
+<p>요점은 두 가지다. 첫째, <code>main</code>을 한 번 머지하고 나면 merge-base가 그 머지한 <code>main</code> 커밋으로 올라온다. 다음 머지는 그 지점 이후의 <code>main</code> 변경만 가져온다. 이미 가져온 핫픽스를 다시 비교하지 않는다. 둘째, merge-base는 언제나 <code>main</code> 쪽 커밋이고, <code>main</code>에는 폴더가 옛 경로에 있다. 그래서 <b>머지할 때마다 매번</b> "base에는 <code>promotion/</code>에 있던 파일이 PRJ_01에서는 <code>components/promotion/</code>에 있다"는 상황이 다시 만들어지고, 매번 이동을 다시 추론해야 한다. 한 번 맞춰 두면 끝나는 일이 아니다.</p>
+
+<!-- ============================================================ -->
+<h2><span class="n">3</span>이동을 그때그때 추론하는 과정</h2>
+<p>Git의 기본 머지 전략(ort)은 base→ours, base→theirs 두 방향의 변경 목록을 만든 뒤 합친다. 변경 목록을 만들 때 "한쪽에서 지워지고 다른 경로에 비슷한 파일이 생긴" 쌍을 찾아 rename으로 묶는다. 첫 번째 머지 상황을 한 단계씩 진행해 본다.</p>
+
+<div class="box merge3" id="m3">
+  <div class="btns" style="align-items:center">
+    <button id="m-prev">◀ 이전</button>
+    <button id="m-next" class="primary">다음 ▶</button>
+    <div class="dots" id="m-dots"></div>
+  </div>
+  <div class="cols" id="m-cols">
+    <div class="col" id="col-ours"><h4 class="c-prj">ours = PRJ_01 끝<small>HEAD</small></h4></div>
+    <div class="col" id="col-base"><h4 class="c-base">merge-base<small>두 브랜치의 공통 조상</small></h4></div>
+    <div class="col" id="col-theirs"><h4 class="c-main">theirs = main 끝<small>git merge main</small></h4></div>
+  </div>
+  <svg id="links"></svg>
+  <div class="result hidden" id="m-result"><h4 style="margin:0 0 6px;font-size:.85rem">머지 결과 (PRJ_01의 새 머지 커밋)</h4></div>
+  <div class="stepcap" id="m-cap"></div>
+</div>
+
+<!-- ============================================================ -->
+<h2><span class="n">4</span>추론이 빗나가는 지점: 유사도</h2>
+<p>"지워진 파일"과 "새로 생긴 파일"을 짝짓는 기준은 내용 유사도다. 기본 기준은 50%다. 여기서 비교하는 건 <b>merge-base의 <code>promotion/Coupon.ts</code></b>와 <b>PRJ_01 끝의 <code>components/promotion/Coupon.ts</code></b>다. PRJ_01이 그 파일을 고친 양이 늘수록 유사도가 떨어진다.</p>
+<p>주기적으로 머지해도 이 값은 회복되지 않는다. 머지 후 base는 최신 <code>main</code> 버전으로 바뀌지만, PRJ_01 버전은 "최신 main 버전 + PRJ_01이 그동안 고친 것 전부"이기 때문이다. 즉 이 슬라이더는 <b>프로젝트 시작 이후 PRJ_01이 그 파일에 누적한 수정량</b>이다.</p>
+
+<div class="box">
+  <div class="slider"><label>PRJ_01이 바꾼 줄 수 (30줄 중)</label><input type="range" id="sim-n" min="0" max="30" value="3"><b class="mono" id="sim-nv"></b></div>
+  <div class="lines" id="sim-lines"></div>
+  <div class="slider"><label>rename 기준 (<code>-X find-renames=</code>)</label><input type="range" id="sim-t" min="10" max="90" step="5" value="50"><b class="mono" id="sim-tv"></b></div>
+  <div class="meter"><div class="fill" id="sim-fill"></div><div class="th" id="sim-th"></div></div>
+  <div class="note mono" id="sim-val"></div>
+  <div class="verdict" id="sim-verdict"></div>
+</div>
+<p class="note">Git의 실제 유사도는 줄 단위가 아니라 바이트 덩어리 단위로 계산하므로 위 숫자는 근사값이다. 경향은 같다.</p>
+<p>기준을 넘지 못하면 Git은 두 파일을 서로 다른 파일로 본다. base→ours는 "옛 파일 삭제 + 새 파일 추가", base→theirs는 "옛 파일 수정"이 되고, 둘을 합치면 "한쪽은 지웠는데 다른 쪽은 고쳤다"는 충돌이 된다. 실제 출력:</p>
+<pre><span class="c-ok">$ git merge main</span>
+<span class="c-bad">CONFLICT (modify/delete): company/promotion/Coupon.ts deleted in HEAD and modified in main.</span>
+  Version main of company/promotion/Coupon.ts left in tree.
+<span class="c-ok">$ git status --short</span>
+DU company/promotion/Coupon.ts</pre>
+<p>이 경우 옛 경로에 main 버전 파일이 통째로 되살아난다. main 쪽 변경분만 확인해서 새 경로 파일에 손으로 옮기고, 되살아난 옛 파일은 지운다.</p>
+<pre><span class="c-ok">$ git diff $(git merge-base HEAD MERGE_HEAD) MERGE_HEAD -- company/promotion/Coupon.ts</span>   # main이 바꾼 것만
+<span class="c-ok">$ vi company/components/promotion/Coupon.ts</span>                                          # 그 변경을 반영
+<span class="c-ok">$ git rm company/promotion/Coupon.ts</span></pre>
+
+<!-- ============================================================ -->
+<h2><span class="n">5</span>main 쪽 변경 종류별로 생기는 일</h2>
+<p>카드를 누르면 실제 git 출력과 이유가 펼쳐진다.</p>
+<div class="cases" id="cases"></div>
+
+<!-- ============================================================ -->
+<h2><span class="n">6</span>파일을 복사해서 여러 사본으로 나눈 경우</h2>
+<p>이동은 "지워진 파일 하나 ↔ 새로 생긴 파일 하나"의 1:1 짝짓기라 짝이 분명하다. 그런데 PRJ_01에서 <code>Coupon.ts</code>를 <code>goods/</code>와 <code>event/</code>에 복사해 각각 조금씩 고치면 1:n이 된다. 머지의 rename 감지는 1:1만 하고, 복사본은 추적하지 않는다(복사 감지는 <code>git log -C</code>, <code>git blame -C</code> 같은 조회 명령에만 있다). 그 결과는 충돌이 아니라 <b>조용한 누락</b>이다.</p>
+
+<div class="box">
+  <div class="btns" style="align-items:center">
+    <button id="cp-prev">◀ 이전</button>
+    <button id="cp-next" class="primary">다음 ▶</button>
+    <div class="dots" id="cp-dots"></div>
+  </div>
+  <div class="copies" id="cp-cards"></div>
+  <div class="stepcap" id="cp-cap"></div>
+</div>
+
+<p>두 경우 모두 git은 <code>Merge made by the 'ort' strategy.</code>만 출력하고 끝난다. 머지가 성공했다는 메시지만으로는 사본에 핫픽스가 들어갔는지 알 수 없다. 운영에서 핫픽스가 계속 들어오는 파일은 장기 브랜치에서 복사·분할하지 않는 게 낫다. 나눠야 한다면 공통 모듈 하나를 두고 사본들이 그것을 쓰게 한다. 이미 나눴다면 머지할 때마다 원본 경로에 main이 무엇을 바꿨는지 직접 보고 각 사본에 반영한다.</p>
+<pre><span class="c-ok">$ git diff $(git merge-base HEAD main) main -- company/promotion/Coupon.ts</span></pre>
+
+<!-- ============================================================ -->
+<h2><span class="n">7</span>정리</h2>
+<ul>
+  <li>Git은 이동을 저장하지 않는다. 각 커밋은 전체 스냅샷이고, 이동은 "같은 blob을 다른 tree가 가리킨다"는 형태로만 드러난다.</li>
+  <li>머지는 merge-base, ours, theirs 세 스냅샷만 본다. 이동은 머지할 때마다 내용 유사도로 다시 추론된다. 그래서 main을 몇 번이고 계속 머지할 수 있다.</li>
+  <li>main이 옛 경로 파일을 고친 것은 대부분 새 경로에 자동 반영된다. main이 옛 폴더에 새 파일을 넣으면 Git이 새 위치를 제안하며 멈추고, 확인만 하면 된다.</li>
+  <li>문제가 되는 건 PRJ_01에서 많이 고친 파일이다. merge-base 버전과 50% 이상 달라지면 짝짓기가 실패하고 modify/delete 충돌이 난다. 이 수정량은 주기적 머지로 줄어들지 않고 3개월 동안 누적된다.</li>
+  <li>복사는 추적되지 않는다. 원본을 남기고 복사하면 핫픽스는 원본에만 들어가고, 원본을 지우고 여러 사본으로 나누면 그때그때 가장 비슷한 사본 하나에만 들어간다. 어느 쪽이든 충돌 없이 조용히 빠진다.</li>
+  <li>이동 커밋을 수정 커밋과 분리해도 머지 결과는 같다. 머지는 중간 커밋을 보지 않는다. 분리가 도움이 되는 곳은 커밋 하나하나를 따라가는 <code>git log --follow</code>, <code>git blame</code> 쪽이다.</li>
+  <li>3개월 뒤 PRJ_01을 main에 넣는 마지막 머지도 같은 원리다. 방향만 바뀔 뿐 base는 마지막으로 머지해 온 main 커밋이고, 그 이후 main 변경이 적을수록 수월하다.</li>
+</ul>
+<p>머지 전에 Git이 어떤 파일을 이동으로 볼지 미리 확인하려면, merge-base와 PRJ_01 끝을 rename 감지를 켜고 비교하면 된다. <code>R</code> 뒤 숫자가 유사도다. 옛 경로가 <code>R</code>이 아니라 <code>D</code>로 나오는 파일이 위 4번 상황에 빠질 파일이다.</p>
+<pre><span class="c-ok">$ git diff --find-renames --name-status $(git merge-base main PRJ_01) PRJ_01 -- company/promotion</span>
+R095	company/promotion/Banner.ts	company/components/promotion/Banner.ts
+R095	company/promotion/Coupon.ts	company/components/promotion/Coupon.ts</pre>
+
+</main>
+
+<script>
+/* ================================================================
+   공통
+   ================================================================ */
+const $ = s => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+function h7(str){ // FNV-1a 기반 짧은 해시 (설명용)
+  let h1 = 0x811c9dc5, h2 = 0x01000193 ^ str.length;
+  for (let i = 0; i < str.length; i++){
+    h1 ^= str.charCodeAt(i); h1 = Math.imul(h1, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ str.charCodeAt(i), 2246822519) >>> 0;
+  }
+  return ((h1 ^ (h2 >>> 7)) >>> 0).toString(16).padStart(8, '0').slice(0, 7);
+}
+function dots(container, n, cur){
+  container.innerHTML = '';
+  for (let i = 0; i < n; i++) container.appendChild(el('span', i === cur ? 'on' : ''));
+}
+
+/* ================================================================
+   1. 객체 저장소
+   ================================================================ */
+const S1_INIT = {
+  'company/components/goods/Goods.ts': 'goods v1',
+  'company/components/event/Event.ts': 'event v1',
+  'company/repository/GoodsRepo.ts': 'repo v1',
+  'company/promotion/Coupon.ts': 'coupon v1',
+  'company/promotion/Banner.ts': 'banner v1',
+};
+let s1 = null;
+
+function s1Reset(){
+  s1 = { files: {...S1_INIT}, store: new Map(), commits: [], editN: 1, moved: false };
+  s1Commit('첫 커밋', '처음 커밋 상태다. 버튼을 눌러 커밋을 추가해 본다.');
+}
+function buildTree(files){
+  const root = { name: '', kids: {} };
+  for (const p of Object.keys(files)){
+    const parts = p.split('/'); let n = root;
+    parts.forEach((part, i) => {
+      if (i === parts.length - 1) n.kids[part] = { name: part, blob: true, content: files[p], path: p };
+      else { n.kids[part] = n.kids[part] || { name: part, kids: {} }; n = n.kids[part]; }
+    });
+  }
+  (function hash(n){
+    if (n.blob){ n.hash = h7('blob ' + n.content); return; }
+    const names = Object.keys(n.kids).sort();
+    names.forEach(k => hash(n.kids[k]));
+    n.hash = h7('tree ' + names.map(k => (n.kids[k].blob ? 'blob ' : 'tree ') + n.kids[k].hash + ' ' + k).join('\n'));
+  })(root);
+  return root;
+}
+function s1Commit(msg, explain){
+  const tree = buildTree(s1.files);
+  const idx = s1.commits.length;
+  const parent = idx ? s1.commits[idx - 1].hash : '';
+  const hash = h7('commit ' + tree.hash + parent + msg + idx);
+  const fresh = [];
+  (function reg(n, label){
+    const type = n.blob ? 'blob' : 'tree';
+    if (!s1.store.has(n.hash)){ s1.store.set(n.hash, { type, label, born: idx }); fresh.push(type); }
+    if (!n.blob) Object.keys(n.kids).forEach(k => reg(n.kids[k], (label ? label + '/' : '') + k));
+  })(tree, '');
+  s1.store.set(hash, { type: 'commit', label: msg, born: idx }); fresh.push('commit');
+  s1.commits.push({ hash, tree, msg, parent });
+  s1Render(explain, fresh);
+}
+function s1Render(explain, fresh){
+  const c = s1.commits[s1.commits.length - 1], idx = s1.commits.length - 1;
+  $('#s1-head').innerHTML = `HEAD → <span class="chip commit ${idx ? 'fresh' : ''}">${c.hash}</span> "${c.msg}"` + (c.parent ? ` · parent <span class="mono">${c.parent}</span>` : '');
+  const tv = $('#s1-tree'); tv.innerHTML = '';
+  (function draw(n, depth){
+    const isNew = idx > 0 && s1.store.get(n.hash).born === idx;
+    const row = el('div', 'trow' + (isNew ? ' fresh' : ''));
+    row.style.paddingLeft = (4 + depth * 16) + 'px';
+    const icon = n.blob ? '📄' : '📁';
+    const name = depth === 0 ? '(root)' : n.name + (n.blob ? '' : '/');
+    row.innerHTML = `<span class="nm">${icon} ${name}</span><span class="chip ${n.blob ? 'blob' : 'tree'} ${isNew ? 'fresh' : ''}">${n.hash}</span>`;
+    tv.appendChild(row);
+    if (!n.blob) Object.keys(n.kids).sort((a, b) => {
+      const A = n.kids[a], B = n.kids[b];
+      if (!!A.blob !== !!B.blob) return A.blob ? 1 : -1;
+      return a.localeCompare(b);
+    }).forEach(k => draw(n.kids[k], depth + 1));
+  })(c.tree, 0);
+
+  const st = $('#s1-store'); st.innerHTML = '';
+  let cnt = { blob: 0, tree: 0, commit: 0 };
+  for (const [h, o] of s1.store){
+    cnt[o.type]++;
+    const isNew = idx > 0 && o.born === idx;
+    const d = el('span', `obj ${o.type} ${isNew ? 'fresh pop' : ''}`, h);
+    d.title = o.type + ' ' + (o.label || '(root)');
+    st.appendChild(d);
+  }
+  const f = { blob: 0, tree: 0, commit: 0 }; fresh.forEach(t => f[t]++);
+  $('#s1-stat').innerHTML = ['blob', 'tree', 'commit'].map(t =>
+    `<div style="color:var(--${t})">${t}<b>${cnt[t]}</b>${idx ? `<span style="color:var(--base)">+${f[t]} 신규</span>` : '&nbsp;'}</div>`).join('');
+  $('#s1-msg').innerHTML = explain;
+  $('#s1-move').disabled = s1.moved;
+}
+$('#s1-edit').onclick = () => {
+  s1.editN++;
+  const p = s1.moved ? 'company/components/promotion/Coupon.ts' : 'company/promotion/Coupon.ts';
+  s1.files[p] = 'coupon v' + s1.editN;
+  s1Commit('Coupon.ts 수정',
+    `파일 하나를 고쳤다. 그 파일의 <b style="color:var(--blob)">blob 1개</b>가 새로 생기고, 그 blob을 가리키는 경로 위의 tree들(<code>promotion</code> → <code>company</code> → root)이 연쇄적으로 바뀐다. 나머지 blob과 tree는 이전 커밋 것을 그대로 가리킨다. 커밋이 "전체 스냅샷"이면서도 저장소가 부풀지 않는 이유다.`);
+};
+$('#s1-move').onclick = () => {
+  const next = {};
+  for (const [p, v] of Object.entries(s1.files))
+    next[p.replace(/^company\/promotion\//, 'company/components/promotion/')] = v;
+  s1.files = next; s1.moved = true;
+  s1Commit('promotion 이동',
+    `폴더를 옮겼다. <b style="color:var(--blob)">새 blob은 0개</b>다. <code>promotion/</code> tree도 해시가 그대로라서 재사용된다. 새로 생긴 건 <code>promotion</code>을 품게 된 <code>components</code> tree, 그 위의 <code>company</code>, root tree, 그리고 커밋 하나다. 저장소 어디에도 "이동"이라는 기록은 없다. 옛 경로가 사라지고 새 경로에 같은 해시가 나타났을 뿐이다.`);
+};
+$('#s1-reset').onclick = s1Reset;
+s1Reset();
+
+/* ================================================================
+   2. 커밋 그래프
+   ================================================================ */
+const Y = { main: 60, prj: 160 };
+const C = {
+  A:  { x: 40,  lane: 'main', p: [],          l: 'A' },
+  P1: { x: 110, lane: 'prj',  p: ['A'],       l: 'P1 이동' },
+  M1: { x: 150, lane: 'main', p: ['A'],       l: 'M1' },
+  P2: { x: 200, lane: 'prj',  p: ['P1'],      l: 'P2' },
+  M2: { x: 240, lane: 'main', p: ['M1'],      l: 'M2' },
+  X1: { x: 300, lane: 'prj',  p: ['P2', 'M2'], l: '머지①' },
+  P3: { x: 360, lane: 'prj',  p: ['X1'],      l: 'P3' },
+  M3: { x: 370, lane: 'main', p: ['M2'],      l: 'M3' },
+  P4: { x: 420, lane: 'prj',  p: ['P3'],      l: 'P4' },
+  M4: { x: 450, lane: 'main', p: ['M3'],      l: 'M4' },
+  X2: { x: 510, lane: 'prj',  p: ['P4', 'M4'], l: '머지②' },
+  P5: { x: 570, lane: 'prj',  p: ['X2'],      l: 'P5' },
+  F:  { x: 640, lane: 'main', p: ['M4', 'P5'], l: '배포' },
+};
+const G_STEPS = [
+  { show: ['A'], heads: { main: 'A', prj: 'A' },
+    cap: `<span class="tag c-main">main</span>A 시점에 <code>PRJ_01</code>을 만든다. 브랜치는 커밋을 가리키는 이름표일 뿐이라, 이 순간 두 이름표는 같은 커밋 A를 가리킨다. A에는 <code>company/promotion/</code>이 있다.` },
+  { show: ['A', 'P1', 'P2'], heads: { main: 'A', prj: 'P2' },
+    cap: `<span class="tag c-prj">PRJ_01</span>P1에서 폴더를 옮기고 P2에서 개발을 이어간다. 이 커밋들은 PRJ_01 쪽에만 있다.` },
+  { show: ['A', 'P1', 'P2', 'M1', 'M2'], heads: { main: 'M2', prj: 'P2' },
+    cap: `<span class="tag c-main">main</span>운영에서 M1, M2 핫픽스가 들어간다. 이 커밋들은 옛 경로 <code>promotion/Coupon.ts</code>를 고친다. main은 폴더가 옮겨진 줄 모른다.` },
+  { show: ['A', 'P1', 'P2', 'M1', 'M2'], heads: { main: 'M2', prj: 'P2' }, base: 'A', ours: 'P2', theirs: 'M2',
+    cap: `<span class="tag c-base">merge-base</span><code>git merge main</code>을 실행하면 먼저 두 끝(P2, M2)의 공통 조상을 찾는다. A다. 이제 A, P2, M2 세 스냅샷만 비교한다. P1이 "이동 커밋"이었다는 사실은 계산에 쓰이지 않는다.` },
+  { show: ['A', 'P1', 'P2', 'M1', 'M2', 'X1'], heads: { main: 'M2', prj: 'X1' },
+    cap: `<span class="tag c-prj">머지①</span>결과로 부모가 둘(P2, M2)인 머지 커밋 X1이 생긴다. 이 커밋의 존재 덕분에 이제 M2는 PRJ_01의 조상이기도 하다.` },
+  { show: ['A', 'P1', 'P2', 'M1', 'M2', 'X1', 'P3', 'M3', 'P4', 'M4'], heads: { main: 'M4', prj: 'P4' }, base: 'M2', ours: 'P4', theirs: 'M4',
+    cap: `<span class="tag c-base">merge-base</span>한 달 뒤 다시 머지한다. 공통 조상은 이제 A가 아니라 <b>M2</b>다. M1, M2의 변경은 이미 들어왔으니 다시 비교하지 않는다. 하지만 M2에도 폴더는 옛 경로에 있으므로, 이동은 이번에도 처음부터 다시 추론된다.` },
+  { show: ['A', 'P1', 'P2', 'M1', 'M2', 'X1', 'P3', 'M3', 'P4', 'M4', 'X2', 'P5'], heads: { main: 'M4', prj: 'P5' },
+    cap: `<span class="tag c-prj">머지②</span>X2가 생기고 merge-base는 다시 M4로 올라온다. 머지를 몇 번 하든 같은 일이 반복된다. 커밋이 쌓여도 머지 계산이 무거워지지 않는 이유는 언제나 세 스냅샷만 보기 때문이다.` },
+  { show: Object.keys(C), heads: { main: 'F', prj: 'P5' }, base: 'M4', ours: 'M4', theirs: 'P5',
+    cap: `<span class="tag c-main">배포</span>3개월 뒤 main에 PRJ_01을 머지한다. 방향만 바뀌었고 원리는 같다. base는 마지막으로 가져온 M4. main 입장에서는 "base→PRJ_01 사이에 promotion이 components/promotion으로 이동했다"는 변경을 받아들이는 것이다.` },
+];
+let gi = 0;
+function gRender(){
+  const s = G_STEPS[gi], svg = $('#graph'), show = new Set(s.show);
+  let out = `<text x="8" y="${Y.main - 22}" fill="var(--main)" style="fill:var(--main)">main</text>
+             <text x="8" y="${Y.prj + 34}" style="fill:var(--prj)">PRJ_01</text>`;
+  for (const [id, c] of Object.entries(C)){
+    c.p.forEach(pid => {
+      const p = C[pid], vis = show.has(id) && show.has(pid);
+      const x1 = p.x, y1 = Y[p.lane], x2 = c.x, y2 = Y[c.lane];
+      const d = y1 === y2 ? `M${x1},${y1} L${x2},${y2}` : `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
+      const col = c.p.length > 1 && pid === c.p[1] ? (c.lane === 'prj' ? 'var(--main)' : 'var(--prj)') : (c.lane === 'main' ? 'var(--main)' : 'var(--prj)');
+      out += `<path class="node" d="${d}" stroke="${col}" stroke-width="2" fill="none" opacity="${vis ? .8 : 0}" ${c.p.length > 1 && pid === c.p[1] ? 'stroke-dasharray="5 4"' : ''}/>`;
+    });
+  }
+  for (const [id, c] of Object.entries(C)){
+    const vis = show.has(id), y = Y[c.lane], col = c.lane === 'main' ? 'var(--main)' : 'var(--prj)';
+    const isBase = s.base === id;
+    const ring = isBase ? `<circle cx="${c.x}" cy="${y}" r="17" fill="none" stroke="var(--base)" stroke-width="3"><animate attributeName="r" values="14;19;14" dur="1.6s" repeatCount="indefinite"/></circle>
+      <text x="${c.x}" y="${c.lane === 'main' ? y - 26 : y + 38}" text-anchor="middle" style="fill:var(--base);font-weight:700">merge-base</text>` : '';
+    const role = s.ours === id && !isBase ? 'ours' : s.theirs === id ? 'theirs' : '';
+    const roleTxt = role ? `<text x="${c.x}" y="${c.lane === 'main' ? y - 26 : y + 38}" text-anchor="middle" style="fill:${role === 'ours' ? 'var(--prj)' : 'var(--main)'};font-weight:700">${role}</text>` : '';
+    out += `<g class="node" opacity="${vis ? 1 : 0}">${ring}${roleTxt}
+      <circle cx="${c.x}" cy="${y}" r="${c.p.length > 1 ? 10 : 8}" fill="#0f1420" stroke="${col}" stroke-width="3"/>
+      <text x="${c.x}" y="${c.lane === 'main' ? y + 24 : y - 16}" text-anchor="middle">${c.l}</text></g>`;
+  }
+  const hm = C[s.heads.main], hp = C[s.heads.prj];
+  out += `<g><rect x="${hm.x + 12}" y="${Y.main - 9}" width="40" height="17" rx="4" fill="#0e3a52" stroke="var(--main)"/><text x="${hm.x + 32}" y="${Y.main + 3}" text-anchor="middle" style="fill:var(--main)">main</text></g>`;
+  const py = s.heads.prj === 'A' ? Y.main + 26 : Y.prj;
+  out += `<g><rect x="${hp.x + 12}" y="${py - 9}" width="56" height="17" rx="4" fill="#2a1840" stroke="var(--prj)"/><text x="${hp.x + 40}" y="${py + 3}" text-anchor="middle" style="fill:var(--prj)">PRJ_01</text></g>`;
+  svg.innerHTML = out;
+  $('#g-cap').innerHTML = s.cap;
+  dots($('#g-dots'), G_STEPS.length, gi);
+  $('#g-prev').disabled = gi === 0; $('#g-next').disabled = gi === G_STEPS.length - 1;
+}
+$('#g-prev').onclick = () => { gi = Math.max(0, gi - 1); gRender(); };
+$('#g-next').onclick = () => { gi = Math.min(G_STEPS.length - 1, gi + 1); gRender(); };
+gRender();
+
+/* ================================================================
+   3. 3-way 머지
+   ================================================================ */
+const M_FILES = {
+  ours:   [['o-coupon', 'components/promotion/Coupon.ts'], ['o-banner', 'components/promotion/Banner.ts'], ['o-goods', 'components/goods/Goods.ts']],
+  base:   [['b-coupon', 'promotion/Coupon.ts'], ['b-banner', 'promotion/Banner.ts'], ['b-goods', 'components/goods/Goods.ts']],
+  theirs: [['t-coupon', 'promotion/Coupon.ts'], ['t-banner', 'promotion/Banner.ts'], ['t-point', 'promotion/Point.ts'], ['t-goods', 'components/goods/Goods.ts']],
+  result: [['r-coupon', 'components/promotion/Coupon.ts'], ['r-banner', 'components/promotion/Banner.ts'], ['r-point', 'components/promotion/Point.ts'], ['r-goods', 'components/goods/Goods.ts']],
+};
+const M_STEPS = [
+  { rows: {}, links: [],
+    cap: `세 스냅샷을 꺼낸다. 왼쪽은 PRJ_01(이동 + 수정), 가운데는 merge-base(옛 경로), 오른쪽은 main(옛 경로에서 핫픽스, 새 파일 <code>Point.ts</code> 추가). 이 단계에서 Git이 아는 건 경로와 내용뿐이다.` },
+  { rows: { 'b-coupon': ['del', '삭제'], 'b-banner': ['del', '삭제'], 'o-coupon': ['add', '추가'], 'o-banner': ['add', '추가'], 'b-goods': ['dim'], 'o-goods': ['dim'], 't-coupon': ['dim'], 't-banner': ['dim'], 't-point': ['dim'], 't-goods': ['dim'] }, links: [],
+    cap: `<span class="c-prj">base → ours</span> 경로만 맞춰 보면 PRJ_01은 <code>promotion/</code> 아래 파일 둘을 지우고, <code>components/promotion/</code> 아래에 파일 둘을 새로 만든 것으로 보인다. 저장소에 이동 기록이 없으니 일단 이렇게 보이는 게 당연하다.` },
+  { rows: { 'b-coupon': ['ren', 'R 93%'], 'b-banner': ['ren', 'R 100%'], 'o-coupon': ['ren', 'R 93%'], 'o-banner': ['ren', 'R 100%'], 'b-goods': ['dim'], 'o-goods': ['dim'], 't-coupon': ['dim'], 't-banner': ['dim'], 't-point': ['dim'], 't-goods': ['dim'] },
+    links: [['b-coupon', 'o-coupon', 'var(--prj)', '93%'], ['b-banner', 'o-banner', 'var(--prj)', '100%']],
+    cap: `<span class="c-prj">rename 감지</span> 지워진 파일과 새로 생긴 파일의 내용을 서로 비교한다. Banner는 blob 해시까지 같아 100%, Coupon은 PRJ_01이 조금 고쳐 93%. 둘 다 50%를 넘으므로 "삭제+추가"가 아니라 "이동(R)"으로 묶인다.` },
+  { rows: { 'b-coupon': ['ren', 'R'], 'b-banner': ['ren', 'R'], 'o-coupon': ['ren', 'R'], 'o-banner': ['ren', 'R'], 't-coupon': ['mod', '수정'], 't-point': ['add', '추가'], 't-banner': ['dim'], 't-goods': ['dim'], 'b-goods': ['dim'], 'o-goods': ['dim'] },
+    links: [['b-coupon', 'o-coupon', 'var(--prj)', 'R'], ['b-banner', 'o-banner', 'var(--prj)', 'R'], ['b-coupon', 't-coupon', 'var(--main)', 'M']],
+    cap: `<span class="c-main">base → theirs</span> main 쪽은 경로가 그대로라 단순하다. <code>promotion/Coupon.ts</code> 수정, <code>promotion/Point.ts</code> 추가.` },
+  { rows: { 'b-coupon': ['ren', 'R'], 'o-coupon': ['ren', 'R'], 't-coupon': ['mod', '수정'], 'b-banner': ['dim'], 'o-banner': ['dim'], 't-banner': ['dim'], 't-point': ['cfl', '어디로?'], 'b-goods': ['dim'], 'o-goods': ['dim'], 't-goods': ['dim'] },
+    links: [['b-coupon', 'o-coupon', 'var(--prj)', 'R'], ['b-coupon', 't-coupon', 'var(--main)', 'M']],
+    cap: `<span class="c-ok">합치기</span> 같은 base 파일 <code>promotion/Coupon.ts</code>에 대해 ours는 "이동(+조금 수정)", theirs는 "수정"이라고 말한다. 둘은 충돌하지 않으므로, 내용은 양쪽 수정을 줄 단위로 합치고 경로는 ours의 새 경로를 쓴다. 이 부분은 사람이 할 일이 없다.` },
+  { rows: { 'o-coupon': ['dim'], 'o-banner': ['dim'], 'b-coupon': ['ren', 'R'], 'b-banner': ['ren', 'R'], 't-point': ['cfl', '추가'], 'b-goods': ['dim'], 'o-goods': ['dim'], 't-coupon': ['dim'], 't-banner': ['dim'], 't-goods': ['dim'] }, links: [],
+    cap: `<span class="c-warn">디렉토리 이동 추론</span> <code>Point.ts</code>는 base에 없던 파일이라 짝지을 대상이 없다. 대신 Git은 "ours에서 <code>promotion/</code> 안의 파일이 전부 <code>components/promotion/</code>으로 갔다"는 점을 보고 디렉토리 자체가 이동했다고 추론한다. 그러면 main이 그 디렉토리에 새로 넣은 파일도 새 위치로 가야 할 것이다. 다만 이건 추측이라 기본 설정(<code>merge.directoryRenames=conflict</code>)에서는 새 위치에 놓되 확인을 요구하며 멈춘다.` },
+  { rows: { 'b-coupon': ['dim'], 'b-banner': ['dim'], 'b-goods': ['dim'], 'o-coupon': ['dim'], 'o-banner': ['dim'], 'o-goods': ['dim'], 't-coupon': ['dim'], 't-banner': ['dim'], 't-point': ['dim'], 't-goods': ['dim'],
+           'r-coupon': ['mod', '양쪽 수정 병합'], 'r-banner': ['ren', '그대로'], 'r-point': ['cfl', '위치 확인 필요'], 'r-goods': [''] }, links: [], result: true,
+    cap: `<span class="c-ok">결과</span> 실제 출력은 아래와 같다. Coupon은 자동 병합되어 새 경로에 들어갔고, Point는 Git이 제안한 새 경로에 놓인 채 확인을 기다린다. 위치가 맞으면 <code>git add</code> 후 커밋하면 끝이다.
+<pre>Auto-merging company/components/promotion/Coupon.ts
+<span class="c-warn">CONFLICT (file location): company/promotion/Point.ts added in main inside a directory
+that was renamed in HEAD, suggesting it should perhaps be moved to
+company/components/promotion/Point.ts.</span>
+$ git status --short
+M  company/components/promotion/Coupon.ts
+UA company/components/promotion/Point.ts</pre>` },
+];
+let mi = 0;
+(function mBuild(){
+  for (const k of ['ours', 'base', 'theirs']){
+    const col = $('#col-' + k);
+    M_FILES[k].forEach(([id, p]) => { const r = el('div', 'frow', `<span class="bd"></span>${p}`); r.id = id; col.appendChild(r); });
+  }
+  M_FILES.result.forEach(([id, p]) => { const r = el('div', 'frow', `<span class="bd"></span>${p}`); r.id = id; $('#m-result').appendChild(r); });
+})();
+function mRender(){
+  const s = M_STEPS[mi];
+  for (const k of Object.keys(M_FILES)) M_FILES[k].forEach(([id]) => {
+    const r = document.getElementById(id), spec = s.rows[id] || [];
+    r.className = 'frow ' + (spec[0] || '');
+    const b = r.querySelector('.bd');
+    b.className = 'bd ' + (spec[0] && spec[1] ? spec[0] + ' show' : '');
+    b.textContent = spec[1] || '';
+  });
+  $('#m-result').classList.toggle('hidden', !s.result);
+  $('#m-cap').innerHTML = s.cap;
+  dots($('#m-dots'), M_STEPS.length, mi);
+  $('#m-prev').disabled = mi === 0; $('#m-next').disabled = mi === M_STEPS.length - 1;
+  mLinks();
+}
+function mLinks(){
+  const svg = $('#links'), box = $('#m3').getBoundingClientRect(), s = M_STEPS[mi];
+  svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+  const colsSide = $('#col-ours').getBoundingClientRect().top === $('#col-base').getBoundingClientRect().top;
+  if (!colsSide){ svg.innerHTML = ''; return; }
+  let out = '';
+  s.links.forEach(([a, b, col, lbl], i) => {
+    const A = document.getElementById(a).getBoundingClientRect(), B = document.getElementById(b).getBoundingClientRect();
+    const toLeft = B.left < A.left;
+    const x1 = (toLeft ? A.left : A.right) - box.left, y1 = A.top + A.height / 2 - box.top;
+    const x2 = (toLeft ? B.right : B.left) - box.left, y2 = B.top + B.height / 2 - box.top;
+    const mx = (x1 + x2) / 2;
+    out += `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" stroke="${col}">
+              <animate attributeName="stroke-dashoffset" from="90" to="0" dur="1.2s" repeatCount="indefinite"/></path>
+            <circle cx="${x1}" cy="${y1}" r="3" fill="${col}"/><circle cx="${x2}" cy="${y2}" r="3" fill="${col}"/>`;
+    if (lbl) out += `<text x="${mx}" y="${(y1 + y2) / 2 - 6 + i * 2}" text-anchor="middle" fill="${col}">${lbl}</text>`;
+  });
+  svg.innerHTML = out;
+}
+$('#m-prev').onclick = () => { mi = Math.max(0, mi - 1); mRender(); };
+$('#m-next').onclick = () => { mi = Math.min(M_STEPS.length - 1, mi + 1); mRender(); };
+window.addEventListener('resize', mLinks);
+mRender();
+setTimeout(mLinks, 300);
+
+/* ================================================================
+   4. 유사도
+   ================================================================ */
+const lines = $('#sim-lines');
+for (let i = 0; i < 30; i++) lines.appendChild(el('span'));
+const ORDER = [4, 17, 9, 25, 1, 13, 21, 7, 28, 15, 3, 19, 11, 26, 6, 23, 0, 14, 29, 8, 18, 2, 24, 12, 27, 5, 20, 10, 22, 16];
+function simRender(){
+  const n = +$('#sim-n').value, t = +$('#sim-t').value;
+  const chg = new Set(ORDER.slice(0, n));
+  [...lines.children].forEach((s, i) => s.classList.toggle('chg', chg.has(i)));
+  const sim = Math.round((30 - n) / 30 * 100), ok = sim >= t;
+  $('#sim-nv').textContent = n + '줄';
+  $('#sim-tv').textContent = t + '%';
+  const fill = $('#sim-fill'); fill.style.width = sim + '%'; fill.style.background = ok ? 'var(--ok)' : 'var(--bad)';
+  const th = $('#sim-th'); th.style.left = t + '%'; th.dataset.l = '기준 ' + t + '%';
+  $('#sim-val').textContent = `유사도 ≈ ${sim}%  (merge-base의 promotion/Coupon.ts ↔ PRJ_01의 components/promotion/Coupon.ts)`;
+  const v = $('#sim-verdict');
+  v.className = 'verdict ' + (ok ? 'ok' : 'bad');
+  v.innerHTML = ok
+    ? `<b class="c-ok">rename으로 인식</b> — main이 옛 경로에 넣은 수정이 새 경로 파일에 자동으로 합쳐진다. (같은 줄을 양쪽이 고쳤다면 그 줄만 일반 내용 충돌이 난다.)`
+    : `<b class="c-bad">짝짓기 실패</b> — Git은 옛 파일이 지워지고 무관한 새 파일이 생긴 것으로 본다. main의 수정과 PRJ_01의 삭제가 부딪혀 <code>CONFLICT (modify/delete)</code>가 나고, 옛 경로에 main 버전이 되살아난다.` +
+      (t > 30 && sim >= 30 ? ` 이번 머지에 한해 <code>git merge -X find-renames=${Math.max(10, Math.floor(sim / 5) * 5)}% main</code>처럼 기준을 낮추면 다시 짝지어질 수 있다. 너무 낮추면 엉뚱한 파일끼리 묶일 수 있다.` : '');
+}
+$('#sim-n').oninput = simRender; $('#sim-t').oninput = simRender;
+simRender();
+
+/* ================================================================
+   5. 케이스
+   ================================================================ */
+const CASES = [
+  { k: 'ok', kt: '자동', t: 'main이 옛 경로의 기존 파일을 수정',
+    d: `가장 흔한 핫픽스 상황. rename 감지로 짝이 맞으면 수정이 새 경로 파일에 합쳐진다.`,
+    o: `Auto-merging company/components/promotion/Coupon.ts\nMerge made by the 'ort' strategy.` },
+  { k: 'ok', kt: '자동', t: 'main이 promotion과 무관한 곳을 수정',
+    d: `이동과 관계없는 경로는 평소 머지와 똑같다. 경로가 양쪽에서 같으니 짝짓기 자체가 필요 없다.`,
+    o: `Merge made by the 'ort' strategy.` },
+  { k: 'warn', kt: '확인 필요', t: 'main이 옛 폴더에 새 파일을 추가',
+    d: `디렉토리 이동 추론으로 새 경로에 놓이지만, 기본 설정은 확인을 요구한다. 위치가 맞으면 <code>git add</code> 후 커밋. <code>merge.directoryRenames=true</code>로 두면 묻지 않고 옮긴다.`,
+    o: `CONFLICT (file location): company/promotion/Point.ts added in main inside a directory that was renamed in HEAD, suggesting it should perhaps be moved to company/components/promotion/Point.ts.\n\nUA company/components/promotion/Point.ts` },
+  { k: 'warn', kt: '일반 충돌', t: '양쪽이 같은 파일의 같은 줄을 수정',
+    d: `rename 감지는 성공했고, 그다음 내용 병합에서 같은 줄이 부딪힌 것이다. 경로 이동과 무관한 평범한 충돌이며, 충돌 표시는 새 경로 파일에 들어간다.`,
+    o: `Auto-merging company/components/promotion/Coupon.ts\nCONFLICT (content): Merge conflict in company/components/promotion/Coupon.ts\n\nUU company/components/promotion/Coupon.ts` },
+  { k: 'bad', kt: '수동 반영', t: 'PRJ_01이 그 파일을 크게 고쳐 놓은 상태에서 main이 수정',
+    d: `유사도가 기준 아래로 떨어져 짝짓기가 실패한 경우(4번). 옛 경로에 main 버전이 되살아나므로, main의 변경분만 새 파일에 옮기고 옛 파일은 <code>git rm</code>.`,
+    o: `CONFLICT (modify/delete): company/promotion/Coupon.ts deleted in HEAD and modified in main.  Version main of company/promotion/Coupon.ts left in tree.\n\nDU company/promotion/Coupon.ts` },
+  { k: 'bad', kt: '판단 필요', t: 'main이 파일을 삭제, PRJ_01은 옮기고 수정',
+    d: `rename은 인식되지만 한쪽은 지웠고 한쪽은 옮겨서 고쳤다. 어느 쪽이 맞는지는 Git이 알 수 없으니 사람이 정한다. 경로 이동이 없었어도 생겼을 충돌이다.`,
+    o: `CONFLICT (rename/delete): company/promotion/Banner.ts renamed to company/components/promotion/Banner.ts in HEAD, but deleted in main.\nCONFLICT (modify/delete): company/components/promotion/Banner.ts deleted in main and modified in HEAD.\n\nUD company/components/promotion/Banner.ts` },
+];
+const cases = $('#cases');
+CASES.forEach(c => {
+  const d = el('div', 'case', `<span class="k ${c.k}">${c.kt}</span><h4>${c.t}</h4><div class="hint">눌러서 펼치기</div>
+    <div class="more"><p>${c.d}</p><pre>${c.o.replace(/</g, '&lt;')}</pre></div>`);
+  d.onclick = () => d.classList.toggle('open');
+  cases.appendChild(d);
+});
+
+/* ================================================================
+   6. 사본
+   ================================================================ */
+// 카드: [경로, 역할, 상태(''|'gone'), 유사도(null|숫자), 핫픽스 목록, 강조 여부]
+const CP_STEPS = [
+  { cards: [['promotion/Coupon.ts', '원본 (남겨둠)', '', null, [], 0], ['goods/Coupon.ts', 'PRJ_01 사본 · 1줄 수정', '', null, [], 0], ['event/Coupon.ts', 'PRJ_01 사본 · 1줄 수정', '', null, [], 0]],
+    cap: `<span class="tag c-prj">경우 A</span>원본은 그대로 두고 사본 둘을 만들어 각각 조금 고쳤다. base→ours로 보면 원본은 지워지지 않았으므로 "삭제된 파일"이 없다. 짝지을 대상이 없으니 사본 둘은 그냥 새 파일이다.` },
+  { cards: [['promotion/Coupon.ts', '원본 (남겨둠)', '', null, ['HOTFIX'], 1], ['goods/Coupon.ts', 'PRJ_01 사본', '', null, [], 0], ['event/Coupon.ts', 'PRJ_01 사본', '', null, [], 0]],
+    cap: `<span class="tag c-main">경우 A · 머지</span>main 핫픽스는 원본에만 들어간다. 사본 둘에는 들어가지 않는다. 출력은 <code>Merge made by the 'ort' strategy. promotion/Coupon.ts | 2 +-</code> 한 줄이고 경고는 없다.` },
+  { cards: [['promotion/Coupon.ts', '원본 (삭제)', 'gone', null, [], 0], ['goods/Coupon.ts', 'PRJ_01 사본 · 1줄 수정', '', 97, [], 0], ['event/Coupon.ts', 'PRJ_01 사본 · 5줄 수정', '', 83, [], 0]],
+    cap: `<span class="tag c-prj">경우 B</span>이번엔 원본을 지우고 사본 둘로 나눴다. 지워진 파일 하나에 새 파일 둘. rename 감지는 1:1이라 둘 중 하나만 고른다. 막대는 base 원본과의 유사도다.` },
+  { cards: [['promotion/Coupon.ts', '원본 (삭제)', 'gone', null, [], 0], ['goods/Coupon.ts', 'PRJ_01 사본', '', 97, ['HOTFIX'], 1], ['event/Coupon.ts', 'PRJ_01 사본', '', 83, [], 0]],
+    cap: `<span class="tag c-main">경우 B · 1차 머지</span>더 비슷한 goods가 원본의 이동으로 선택되어 핫픽스가 goods에 들어간다. event는 무관한 새 파일 취급이라 받지 못한다.<pre>Auto-merging goods/Coupon.ts
+Merge made by the 'ort' strategy.</pre>` },
+  { cards: [['promotion/Coupon.ts', '원본 (삭제)', 'gone', null, [], 0], ['goods/Coupon.ts', 'PRJ_01 사본 · 8줄 더 수정', '', 70, ['HOTFIX'], 0], ['event/Coupon.ts', 'PRJ_01 사본', '', 83, [], 0]],
+    cap: `<span class="tag c-prj">PRJ_01 개발</span>그 뒤 goods 쪽을 더 많이 고쳤다. 이제 base 원본과 더 비슷한 쪽은 event다. 이 비교는 머지할 때마다 새로 한다.` },
+  { cards: [['promotion/Coupon.ts', '원본 (삭제)', 'gone', null, [], 0], ['goods/Coupon.ts', 'PRJ_01 사본', '', 70, ['HOTFIX'], 0], ['event/Coupon.ts', 'PRJ_01 사본', '', 83, ['HOTFIX2'], 1]],
+    cap: `<span class="tag c-main">경우 B · 2차 머지</span>두 번째 핫픽스는 event로 간다. 핫픽스 두 개가 서로 다른 사본에 하나씩 흩어지고, 어느 사본에도 둘 다 들어 있지 않다. 이 과정에서 충돌은 한 번도 나지 않았다.<pre>Auto-merging event/Coupon.ts
+Merge made by the 'ort' strategy.</pre>` },
+];
+let ci = 0;
+function cpRender(){
+  const s = CP_STEPS[ci], box = $('#cp-cards');
+  box.innerHTML = '';
+  s.cards.forEach(([p, role, st, sim, fx, hit]) => {
+    const c = el('div', 'cpc' + (st ? ' ' + st : '') + (hit ? ' hit' : ''));
+    c.innerHTML = `<div class="role">${role}</div><div class="p">${p}</div>
+      <div class="bar"><i style="width:${sim == null ? 0 : sim}%"></i></div>
+      <div class="sv">${sim == null ? '' : '원본과 유사도 ≈ ' + sim + '%'}</div>
+      <div class="fx">${fx.length ? fx.map(f => `<span>${f}</span>`).join('') : (ci === 1 || ci === 3 || ci === 5) && !st ? '<em>핫픽스 없음</em>' : ''}</div>`;
+    box.appendChild(c);
+  });
+  $('#cp-cap').innerHTML = s.cap;
+  dots($('#cp-dots'), CP_STEPS.length, ci);
+  $('#cp-prev').disabled = ci === 0; $('#cp-next').disabled = ci === CP_STEPS.length - 1;
+}
+$('#cp-prev').onclick = () => { ci = Math.max(0, ci - 1); cpRender(); };
+$('#cp-next').onclick = () => { ci = Math.min(CP_STEPS.length - 1, ci + 1); cpRender(); };
+cpRender();
+</script>
+</body>
+</html>
